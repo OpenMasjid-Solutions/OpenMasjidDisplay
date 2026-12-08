@@ -27,6 +27,10 @@ CLAUDE.md § *The changelog has two audiences*.
   meant, in **Salah times → Iqamah times** and in scheduled changes.
 - **A volunteer who reaches the 20-report limit is told so**, instead of seeing a network error.
 
+### Changed
+- A library used only by the panel's automated tests was updated past a published security
+  warning. Nothing in the app itself changes.
+
 ## 0.72.0
 
 A security and reliability update. There is nothing to do after updating.
