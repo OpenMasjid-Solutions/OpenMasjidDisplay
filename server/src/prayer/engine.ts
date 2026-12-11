@@ -13,7 +13,7 @@
  * All trig helpers operate in degrees. Times are returned as decimal hours on
  * the masjid's local civil clock (0..24).
  */
-import type { CalcMethod, AsrMadhab, IqamahRule } from '../types';
+import type { CalcMethod, AsrMadhab, IqamahRule, Timetable } from '../types';
 
 // --- Degree-based trigonometry helpers -------------------------------------
 const dtr = (d: number) => (d * Math.PI) / 180;
@@ -45,6 +45,13 @@ export const METHODS: Record<Exclude<CalcMethod, 'Custom'>, MethodDef> = {
   Makkah: { label: 'Umm al-Qura, Makkah', fajr: 18.5, ishaMinutes: 90 },
   Karachi: { label: 'University of Islamic Sciences, Karachi', fajr: 18, isha: 18 },
 };
+
+/** The angles a timetable is actually computed with — the one place 'Custom' is resolved, shared
+ *  by the screens and the Fabric feed so what the feed advertises cannot drift from what is drawn. */
+export function resolveMethod(tt: Pick<Timetable, 'method' | 'fajrAngle' | 'ishaAngle'>): MethodDef {
+  if (tt.method === 'Custom') return { label: 'Custom', fajr: tt.fajrAngle ?? 18, isha: tt.ishaAngle ?? 17 };
+  return METHODS[tt.method] ?? METHODS.MWL;
+}
 
 export interface DateParts {
   year: number;

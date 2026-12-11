@@ -813,3 +813,54 @@ test('the docs describe the capability that actually ships', () => {
   assert.ok(doc.includes(TIMETABLE_GET_PATH), 'USING_THE_FABRIC.md must name the get path');
   assert.ok(doc.includes(String(TIMETABLE_MAX_DAYS)), 'and the day cap a consumer has to respect');
 });
+
+test('calculation: for every method, the advertised numbers reproduce the Adhan times served', () => {
+  const { prayerTimes, timezoneOffsetHours, zonedNoon, METHODS } =
+    require('./prayer/engine') as typeof import('./prayer/engine');
+  const offsets = { fajr: 3, isha: 7 };
+  const cases = [
+    ...(Object.keys(METHODS) as (keyof typeof METHODS)[]).map((method) => ({ method })),
+    { method: 'Custom', fajrAngle: 16.5, ishaAngle: 14 },
+  ];
+  for (const c of cases) {
+    for (const asrMadhab of ['Standard', 'Hanafi']) {
+      const f = buildFeed(timetable({ ...c, asrMadhab, adhanOffsets: offsets }), THURSDAY, 3);
+      const k = f.calculation;
+      assert.equal(k.method, c.method);
+      assert.equal(k.asr, asrMadhab.toLowerCase());
+      assert.deepEqual(k.adhanOffsets, { fajr: 3, dhuhr: 0, asr: 0, maghrib: 0, isha: 7 });
+      assert.equal(k.highLatitude, 'none');
+      assert.equal(k.rounding, 'floor');
+      if (c.method !== 'Custom') {
+        const def = METHODS[c.method as keyof typeof METHODS];
+        assert.equal(k.fajrAngle, def.fajr, c.method);
+        assert.equal(k.ishaMinutes, def.ishaMinutes ?? null, c.method);
+      } else {
+        assert.equal(k.fajrAngle, 16.5);
+        assert.equal(k.ishaAngle, 14);
+      }
+      assert.ok((k.ishaAngle === null) !== (k.ishaMinutes === null), `${c.method}: exactly one Isha rule`);
+      // Rebuild from the ADVERTISED numbers alone, as a consumer would, and demand the same minutes.
+      const def = {
+        label: 'advertised',
+        fajr: k.fajrAngle,
+        isha: k.ishaAngle ?? undefined,
+        ishaMinutes: k.ishaMinutes ?? undefined,
+        maghrib: k.maghribAngle ?? undefined,
+      };
+      for (const d of f.days) {
+        const [y, m, dd] = d.date.split('-').map(Number);
+        const tz = timezoneOffsetHours(zonedNoon(y, m, dd, 'America/New_York'), 'America/New_York');
+        const t = prayerTimes({ year: y, month: m, day: dd }, LAT, LNG, tz, def, k.asr === 'hanafi' ? 'Hanafi' : 'Standard');
+        for (const p of ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'] as const) {
+          assert.equal(d.prayers[p].adhan, hhmm(t[p] + k.adhanOffsets[p] / 60), `${c.method} ${asrMadhab} ${d.date} ${p}`);
+        }
+      }
+    }
+  }
+});
+
+test('calculation carries no location — Companion uses the phone\u2019s position, never the masjid\u2019s', () => {
+  const keys = Object.keys(buildFeed(timetable(), THURSDAY, 1).calculation);
+  assert.deepEqual(keys.filter((x) => /^(lat|latitude|lng|lon|longitude)$/i.test(x)), []);
+});

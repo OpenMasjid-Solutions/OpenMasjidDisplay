@@ -42,7 +42,7 @@ import { sendJson } from './httpio';
 import type { Store } from './store';
 import type { Lang, Timetable } from './types';
 import { buildModel, hijri, labels, CLOCK_EPS } from './render/svg';
-import { zonedNoon } from './prayer/engine';
+import { resolveMethod, zonedNoon } from './prayer/engine';
 import { sniffImageMime, uploadFilePath } from './render/background';
 import { checkBrokerEnvelope } from './fabricInbound';
 
@@ -206,7 +206,44 @@ export interface FabricTimetableFeed {
   /** '12' | '24' — this timetable's own DISPLAY setting. Presentation only; the times on the
    *  wire are 24-hour whatever this says. */
   hourCycle: '12' | '24';
+  /** How the Adhan times were calculated, so a consumer computing times for another place can
+   *  follow the masjid. Additive to v1. No location here on purpose. */
+  calculation: FabricCalculation;
   days: FabricDay[];
+}
+
+export interface FabricCalculation {
+  method: Timetable['method'];
+  fajrAngle: number;
+  /** null when Isha is a fixed interval after Maghrib. */
+  ishaAngle: number | null;
+  ishaMinutes: number | null;
+  /** null = Maghrib is sunset. */
+  maghribAngle: number | null;
+  asr: 'standard' | 'hanafi';
+  /** Minutes added to each astronomical Adhan — the same offsets the screens apply. */
+  adhanOffsets: Record<FabricPrayerKey, number>;
+  /** The engine has no high-latitude rule. */
+  highLatitude: 'none';
+  /** `hhmm` floors to the minute. */
+  rounding: 'floor';
+}
+
+/** Read from `resolveMethod`, the very def `prayerTimes` is handed — never a second table. */
+export function calculationOf(tt: Timetable): FabricCalculation {
+  const m = resolveMethod(tt);
+  const ao = tt.adhanOffsets ?? {};
+  return {
+    method: tt.method,
+    fajrAngle: m.fajr,
+    ishaAngle: m.ishaMinutes != null ? null : (m.isha ?? 17),
+    ishaMinutes: m.ishaMinutes ?? null,
+    maghribAngle: m.maghrib ?? null,
+    asr: tt.asrMadhab === 'Hanafi' ? 'hanafi' : 'standard',
+    adhanOffsets: { fajr: ao.fajr ?? 0, dhuhr: ao.dhuhr ?? 0, asr: ao.asr ?? 0, maghrib: ao.maghrib ?? 0, isha: ao.isha ?? 0 },
+    highLatitude: 'none',
+    rounding: 'floor',
+  };
 }
 
 const pad2 = (n: number) => String(n).padStart(2, '0');
@@ -331,6 +368,7 @@ export function buildFeed(tt: Timetable, from: { y: number; m: number; d: number
     timezone: effectiveTimeZone(tt),
     language: tt.language,
     hourCycle: tt.timeFormat === '24h' ? '24' : '12',
+    calculation: calculationOf(tt),
     days: out,
   };
 }

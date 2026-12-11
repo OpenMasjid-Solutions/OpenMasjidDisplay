@@ -296,8 +296,8 @@ those, injecting **our own** `OPENMASJID_APP_SECRET` as `X-OpenMasjid-App-Secret
 caller id as `X-OpenMasjid-Caller-App`.
 
 `get` answers with the timetable's `masjidName`, its **`timezone`** (IANA), `language`,
-`hourCycle`, and one object per day carrying `date`, `hijri.label`, `sunrise`, the five prayers as
-`{adhan, iqamah}`, and `jumuah`. The exact shape is the `Fabric*` interfaces in
+`hourCycle`, **`calculation`**, and one object per day carrying `date`, `hijri.label`, `sunrise`,
+the five prayers as `{adhan, iqamah}`, and `jumuah`. The exact shape is the `Fabric*` interfaces in
 `server/src/fabricTimetable.ts` — those are the written contract, and `fabricTimetable.test.ts`
 holds it to them.
 
@@ -316,6 +316,14 @@ Four things about that payload are load-bearing and easy to get wrong later:
   `tt.timezone`: that field is `''` for "this box's zone", and the engine also falls back to the
   host zone for a name Intl does not recognise. A consumer schedules notifications from this, so
   reporting the stored string would be silently an hour or more out for everyone.
+- **`calculation` says how the Adhan times were computed**, so a consumer working out times for
+  *another place* (Companion's "Near me", from the phone's own position) can follow the masjid:
+  `method`, the **resolved** `fajrAngle`/`ishaAngle` (named methods too; `ishaAngle` is null when
+  Isha is a fixed `ishaMinutes` after Maghrib), `maghribAngle` (null = sunset), `asr`
+  (`standard`|`hanafi`), every `adhanOffsets` key (0 where unset), `highLatitude: "none"` and
+  `rounding: "floor"`. It is read from `resolveMethod` in `prayer/engine.ts` — the very def the
+  screens compute with — and a test rebuilds the served Adhan minutes from these numbers alone,
+  for every method. It deliberately carries **no latitude/longitude**.
 - **`jumuah` is emitted only on days that are Friday in the masjid's zone**, with `adhan: null`.
   The screens carry the Jumu'ah strip on *every* day as a standing reference; repeating that here
   would assert a jamā'ah on a Tuesday. The null is a fact, not a gap — a timetable configures

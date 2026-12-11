@@ -25,6 +25,7 @@ import {
   dayOfWeek,
   parseHHMM,
   METHODS,
+  resolveMethod,
   type PrayerTimes,
 } from '../prayer/engine';
 
@@ -790,8 +791,7 @@ export function buildModel(tt: Timetable, now: Date): Model {
    * timetable feed both anchor at noon, so before this the wall and the phone disagreed.
    */
   const off = timezoneOffsetHours(zonedNoon(parts.year, parts.month, parts.day, tz), tz);
-  // A 'Custom' method uses the masjid's own Fajr/Isha sun-depression angles.
-  const method = tt.method === 'Custom' ? { label: 'Custom', fajr: tt.fajrAngle ?? 18, isha: tt.ishaAngle ?? 17 } : tt.method;
+  const method = resolveMethod(tt);
   const times = prayerTimes(parts, tt.latitude!, tt.longitude!, off, method, tt.asrMadhab);
 
   /**
@@ -1116,7 +1116,7 @@ export function widgetPayload(tt: Timetable, now: Date, opts: { date?: string; w
   const tz = tt.timezone || undefined;
   const L = labels(tt.language, tt.labels);
   const lang = (tt.language || 'en') as Lang;
-  const method = tt.method === 'Custom' ? { label: 'Custom', fajr: tt.fajrAngle ?? 18, isha: tt.ishaAngle ?? 17 } : tt.method;
+  const method = resolveMethod(tt);
   const hasLoc = tt.latitude != null && tt.longitude != null;
   // Per-prayer Adhan delay, needed here because the week table below computes its own times
   // rather than going through buildModel — see the note on `wf`.
@@ -3044,7 +3044,7 @@ export function findIqamahChange(
   if ((!hasYear && !hasSched) || tt.latitude == null || tt.longitude == null) return null;
   const tz = tt.timezone || undefined;
   const today = localParts(now, tz);
-  const method = tt.method === 'Custom' ? { label: 'Custom', fajr: tt.fajrAngle ?? 18, isha: tt.ishaAngle ?? 17 } : tt.method;
+  const method = resolveMethod(tt);
   const ao = tt.adhanOffsets ?? {};
   const todayUTC = Date.UTC(today.year, today.month - 1, today.day, 12);
 
