@@ -296,7 +296,7 @@ those, injecting **our own** `OPENMASJID_APP_SECRET` as `X-OpenMasjid-App-Secret
 caller id as `X-OpenMasjid-Caller-App`.
 
 `get` answers with the timetable's `masjidName`, its **`timezone`** (IANA), `language`,
-`hourCycle`, **`calculation`**, and one object per day carrying `date`, `hijri.label`, `sunrise`,
+`hourCycle`, **`calculation`**, **`location`**, and one object per day carrying `date`, `hijri.label`, `sunrise`,
 the five prayers as `{adhan, iqamah}`, and `jumuah`. The exact shape is the `Fabric*` interfaces in
 `server/src/fabricTimetable.ts` — those are the written contract, and `fabricTimetable.test.ts`
 holds it to them.
@@ -323,7 +323,11 @@ Four things about that payload are load-bearing and easy to get wrong later:
   (`standard`|`hanafi`), every `adhanOffsets` key (0 where unset), `highLatitude: "none"` and
   `rounding: "floor"`. It is read from `resolveMethod` in `prayer/engine.ts` — the very def the
   screens compute with — and a test rebuilds the served Adhan minutes from these numbers alone,
-  for every method. It deliberately carries **no latitude/longitude**.
+  for every method. The position is not in it — that is `location`.
+- **`location` is `{latitude, longitude}`, the stored coordinates the engine computes with,
+  unrounded** — a masjid's position is public (Companion hides "Near me" within a mile of it). It
+  is `null` when either is unset, though `get` answers `409 no_location` for such a timetable, so a
+  successful `get` always carries it.
 - **`jumuah` is emitted only on days that are Friday in the masjid's zone**, with `adhan: null`.
   The screens carry the Jumu'ah strip on *every* day as a standing reference; repeating that here
   would assert a jamā'ah on a Tuesday. The null is a fact, not a gap — a timetable configures

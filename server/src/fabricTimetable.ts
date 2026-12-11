@@ -207,8 +207,11 @@ export interface FabricTimetableFeed {
    *  wire are 24-hour whatever this says. */
   hourCycle: '12' | '24';
   /** How the Adhan times were calculated, so a consumer computing times for another place can
-   *  follow the masjid. Additive to v1. No location here on purpose. */
+   *  follow the masjid. Additive to v1. */
   calculation: FabricCalculation;
+  /** Where the times are computed for — the stored coordinates, unrounded; a masjid's position is
+   *  public. null when either is unset (`get` itself answers no_location then). Additive to v1. */
+  location: { latitude: number; longitude: number } | null;
   days: FabricDay[];
 }
 
@@ -369,6 +372,7 @@ export function buildFeed(tt: Timetable, from: { y: number; m: number; d: number
     language: tt.language,
     hourCycle: tt.timeFormat === '24h' ? '24' : '12',
     calculation: calculationOf(tt),
+    location: hasLocation(tt) ? { latitude: tt.latitude!, longitude: tt.longitude! } : null,
     days: out,
   };
 }

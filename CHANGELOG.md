@@ -16,7 +16,9 @@ CLAUDE.md § *The changelog has two audiences*.
 - **The Companion app can now follow your masjid's calculation.** When another OpenMasjid app reads
   a timetable, it is now also told how the prayer times are calculated — the method and its Fajr
   and Isha angles, the Asr school and your Adhan delays — so a phone working out times wherever it
-  is can match the screens in your masjid. Your masjid's location is not shared.
+  is can match the screens in your masjid.
+- **The Companion app can tell when someone is at your masjid.** It is now also given the masjid's
+  location as set in the timetable, so it can tell when a phone is close by.
 
 ### Fixed
 - **A scheduled change now names every prayer it moves.** When a change set a prayer back to the

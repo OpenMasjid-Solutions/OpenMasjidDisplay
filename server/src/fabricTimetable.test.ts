@@ -860,7 +860,21 @@ test('calculation: for every method, the advertised numbers reproduce the Adhan 
   }
 });
 
-test('calculation carries no location — Companion uses the phone\u2019s position, never the masjid\u2019s', () => {
-  const keys = Object.keys(buildFeed(timetable(), THURSDAY, 1).calculation);
-  assert.deepEqual(keys.filter((x) => /^(lat|latitude|lng|lon|longitude)$/i.test(x)), []);
+test('location is exactly the coordinates the engine computes with, unrounded', () => {
+  const f = buildFeed(timetable({ latitude: 52.636912345, longitude: -1.139812345 }), THURSDAY, 1);
+  assert.deepEqual(f.location, { latitude: 52.636912345, longitude: -1.139812345 });
+  // And the served times are the ones computed at that very point.
+  const { prayerTimes, timezoneOffsetHours, zonedNoon, resolveMethod } =
+    require('./prayer/engine') as typeof import('./prayer/engine');
+  const tz = timezoneOffsetHours(zonedNoon(2026, 8, 20, 'America/New_York'), 'America/New_York');
+  const t = prayerTimes({ year: 2026, month: 8, day: 20 }, f.location!.latitude, f.location!.longitude, tz, resolveMethod(timetable()), 'Standard');
+  assert.equal(f.days[0].prayers.fajr.adhan, hhmm(t.fajr));
+});
+
+test('location is null, not absent, when either coordinate is unset', () => {
+  for (const over of [{ latitude: null }, { longitude: null }, { latitude: null, longitude: null }]) {
+    const f = buildFeed(timetable(over), THURSDAY, 0);
+    assert.ok('location' in f);
+    assert.equal(f.location, null, JSON.stringify(over));
+  }
 });
