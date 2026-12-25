@@ -97,6 +97,7 @@ CLAUDE.md § *The changelog has two audiences*.
   out on long pages.
 - **On a phone, the Screens page no longer slides sideways** when a screen has a long link, and the date
   shows under the clock.
+- **On a phone, the time at the top stays on one line** whatever lettering the phone uses.
 - **On a phone, a Raspberry Pi's own panel no longer slides sideways.**
 - Tools used only to build and test the panel were updated past published security warnings, and the
   server's own libraries are now checked for such warnings on every change.

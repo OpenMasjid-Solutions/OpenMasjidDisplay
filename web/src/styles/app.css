@@ -76,7 +76,7 @@ h1, h2, h3, p { margin: 0; }
   -webkit-mask: linear-gradient(#000 70%, transparent); mask: linear-gradient(#000 70%, transparent);
 }
 @media (max-width: 520px) { .topbar { padding-inline: 1rem; } }
-.brand { display: flex; align-items: center; gap: 0.6rem; color: var(--color-primary); font-weight: 700; }
+.brand { display: flex; align-items: center; gap: 0.6rem; white-space: nowrap; color: var(--color-primary); font-weight: 700; }
 /* Brand mark: the crescent+dome logo, painted in currentColor via a CSS mask so it
    themes (light/dark) and scales crisply. Used everywhere via <MasjidMark>. */
 .masjid-mark {
@@ -86,12 +86,19 @@ h1, h2, h3, p { margin: 0; }
   -webkit-mask-size: contain; mask-size: contain;
 }
 /* Live clock, top-right beside the profile menu (OpenMasjidOS / Donations-style) */
-.topclock { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.12; text-shadow: var(--text-shadow-scene); }
+.topclock { flex-shrink: 0; white-space: nowrap; display: flex; flex-direction: column; align-items: flex-end; line-height: 1.12; text-shadow: var(--text-shadow-scene); }
 .topclock-time { font-weight: 700; font-size: 0.95rem; color: var(--color-ink); font-variant-numeric: tabular-nums; }
 .topclock-date { font-size: 0.72rem; color: var(--color-ink-muted); }
 /* A Raspberry Pi's header also says Standalone or Managed; on a phone the logo alone makes room for it. */
-@media (max-width: 420px) { .brand:has(+ .pill) b { display: none; } }
+@media (max-width: 480px) { .brand:has(+ .pill) b { display: none; } }
 .brand b { color: var(--color-ink); font-family: var(--font-display); letter-spacing: -0.01em; }
+/* A phone: name, clock and account button on one line, down to 320px and in a wide system font. */
+@media (max-width: 480px) {
+  .topbar { gap: 0.4rem; padding-inline: 0.75rem; }
+  .brand { gap: 0.4rem; }
+  .brand b { font-size: clamp(0.76rem, 3.8vw, 1rem); }
+  .topclock-time { font-size: clamp(0.82rem, 3.8vw, 0.95rem); }
+}
 
 /* ── Top-right account/profile menu ─────────────────────────────────────── */
 .profile { position: relative; flex-shrink: 0; }
@@ -127,6 +134,8 @@ h1, h2, h3, p { margin: 0; }
 .spacer { flex: 1; }
 .page-head { margin-block: 0.5rem 1.25rem; }
 .page-head .btn { flex-shrink: 0; white-space: nowrap; }
+/* The narrowest phones have no room for a title and its button side by side. */
+@media (max-width: 360px) { .page-head { flex-wrap: wrap; } }
 .page-title { font-family: var(--font-display); font-size: 1.6rem; font-weight: 700; letter-spacing: -0.02em; }
 .page-sub { color: var(--color-ink-muted); margin-block-start: 0.25rem; font-size: 0.95rem; }
 .section-title { font-family: var(--font-display); font-size: 1.1rem; font-weight: 600; margin-block: 1.5rem 0.8rem; }
@@ -495,10 +504,10 @@ span.tl--min:hover { filter: none; transform: none; }
 .dock .nav-item svg { flex-shrink: 0; }
 .dock .nav-item.is-active { color: var(--color-primary); background: var(--color-primary-subtle); }
 .dock .nav-item:active { transform: scale(0.92); }
-/* A phone: five equal places across, each name under its icon. */
+/* A phone: across the full width, each name under its icon, and a longer name gets a wider place. */
 @media (max-width: 40rem) {
   .dock { width: 100%; gap: 0.1rem; padding: 0.35rem; }
-  .dock .nav-item { flex: 1 1 0; min-width: 0; height: 3.1rem; padding: 0; flex-direction: column; gap: 0.2rem; font-size: 0.7rem; }
+  .dock .nav-item { flex: 1 1 auto; min-width: 0; height: 3.1rem; padding: 0; flex-direction: column; gap: 0.2rem; font-size: 0.7rem; }
 }
 
 /* ── Timetable studio (live editor) ─────────────────────────────────────── */
