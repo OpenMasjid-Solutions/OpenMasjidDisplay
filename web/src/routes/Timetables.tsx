@@ -496,7 +496,7 @@ export function TimetableEditor({ state, tt, onClose, onSaved }: { state: AppSta
     if (!tt) return;
     readImageForUpload(file, 1920)
       .then(async (dataUrl) => {
-        const u = await api.uploadAnnouncement(tt.id, dataUrl);
+        const u = await api.uploadAnnouncement(tt.id, dataUrl, file.name);
         setAnn({ images: u.announcements?.images ?? ann.images });
         toast('Image added.');
       })

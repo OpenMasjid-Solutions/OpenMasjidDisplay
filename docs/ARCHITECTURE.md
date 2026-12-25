@@ -238,7 +238,9 @@ behaves exactly as a standalone install. Full contract in [`FABRIC.md`](FABRIC.m
   WhatsApp menu, presenting *our own* app secret plus `X-OpenMasjid-Caller-App: omos:platform`; both are
   required, and a request carrying any `x-forwarded-*` is refused, because a genuine platform call is
   direct and LAN-only. `iqamahWizard.ts` holds the conversation behind it — a follow-up token per sender,
-  drafts that expire, and nothing written to the timetable until the admin sends `save`.
+  drafts that expire, and nothing written to the timetable until the admin sends `save`. `slideCommands.ts`
+  lists, adds and removes the pictures of a timetable's announcement slideshow; an added picture is redrawn
+  as a plain PNG by ffmpeg before it is stored.
 - **WhatsApp** (`whatsapp: true`) — the app posts the Iqāmah-change notice to a group the admin approved,
   via `GET/POST <base>/api/fabric/whatsapp` and `GET .../groups` (`fabric.ts`). The **platform owns the
   sending**: one queue shared by every installed app. The app never learns the gateway address, its key,

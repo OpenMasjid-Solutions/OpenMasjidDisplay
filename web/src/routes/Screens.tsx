@@ -431,7 +431,7 @@ function ScreenCard({
             : ' Turn on remote access in OpenMasjidOS to also get a link that works in another building.'}
         </div>
       ) : (
-        localHost && (
+        localHost && !isPi && (
           <div className="hint">
             You're viewing this on the server itself — open this panel from another device using this
             server's network address, and the link will use that address for your screens.

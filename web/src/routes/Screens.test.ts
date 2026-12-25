@@ -17,6 +17,20 @@ const state = (kind: 'pi' | 'rtsp') =>
     sources: [], schedules: [], statuses: [], rtsp: { port: 8554 }, settings: { webScreensBeta: true },
   }) as unknown as AppState;
 
+for (const kind of ['pi', 'rtsp'] as const) {
+  test(`a panel opened on the server itself ${kind === 'pi' ? 'says nothing about links on a Pi card, which has none' : 'warns that an rtsp link is no use elsewhere'}`, async (t) => {
+    const real = Object.getOwnPropertyDescriptor(globalThis, 'location')!;
+    Object.defineProperty(globalThis, 'location', { value: new URL('http://localhost:7860/'), configurable: true });
+    const m = await mount(createElement(ToastProvider, null, createElement(Screens, { state: state(kind), refetch: async () => {} })));
+    t.after(async () => {
+      await m.unmount();
+      Object.defineProperty(globalThis, 'location', real);
+    });
+    assert.match(document.body.textContent ?? '', /Hall/);
+    assert.equal(/viewing this on the server itself/.test(document.body.textContent ?? ''), kind === 'rtsp');
+  });
+}
+
 const hung = () =>
   [...document.body.querySelectorAll('select')].find((s) => [...s.options].some((o) => /turned clockwise/.test(o.text)));
 

@@ -226,7 +226,8 @@ The envelope, all of which is load-bearing:
   route also refuses any request carrying `x-forwarded-*` or `forwarded` — the platform builds its
   header set from scratch, so a genuine call never has them, while anything through the tunnel does.
 - **10 s to answer, and we cap the request body at 8 KB** (the platform caps its own at 4 KB, and its
-  reply cap is 16 KB). Someone is holding a phone. Reply text is plain, ≤1000 chars.
+  reply cap is 16 KB). A caller whose headers are right may send up to 6,998,508 bytes, which is a 5 MB
+  picture for `slides-add`; the headers are checked before the body is read. Someone is holding a phone. Reply text is plain, ≤1000 chars.
 - `404 {code:'unknown_command'}` for an id we don't serve, `503 {code:'not_ready'}` before we have a
   secret, `200 {ok:false,error}` for a refusal we can explain — an HTTP error there would become a
   generic "that did not work" instead of our own words.
@@ -255,9 +256,66 @@ Four rules, all of which this app depends on:
   the conversation above us and we are never called, so it must never be a "save" word here — the
   change would vanish while the admin believed they had saved it. We ask for `save`.
 
-**`confirm: true` is deliberately OFF.** The platform's confirmation fires per call, so it would
+**`confirm: true` is deliberately OFF for the wizard.** The platform's confirmation fires per call, so it would
 demand a code before *every* step. The wizard's own `save` is the confirmation, and nothing is
 written before it. `argument.required` is **false**, which is what makes a bare `!display 1` legal.
+
+#### Slideshow pictures: `slides-list`, `slides-add`, `slides-remove`
+
+Same route, same headers (`server/src/slideCommands.ts`). Every field below is optional beside `command`
+unless it says otherwise, and every answer we can explain is HTTP 200.
+
+| Request field | Type | Used by | Meaning |
+|---|---|---|---|
+| `command` | string, required | all | `slides-list`, `slides-add` or `slides-remove` |
+| `text` | string | all | what the admin typed: a timetable name, and for `slides-remove` the numbers after it (`Main hall 1,3`) |
+| `timetable` | string | all | a timetable id, or its name in any case. Used instead of a name in `text` |
+| `attachment` | object, required | `slides-add` | `{ "mimeType": "image/jpeg", "base64": "…", "filename": "eid.jpg" }`. `base64` is plain base64, no `data:` prefix. `filename` becomes the title. `mimeType` is not trusted: the bytes decide |
+| `selection` | string, number or list | `slides-remove` | `"1"`, `"1,3"`, `"1 and 3"`, `"#5"`, `"all"`, `[1, 3]`. Used instead of numbers in `text` |
+| `dryRun` | boolean | `slides-remove`, `slides-add` | say what would happen and change nothing |
+| `expect` | list of strings | `slides-remove` | the slide `id`s the admin was shown, in the order the dry run gave them. If they no longer match, nothing is removed |
+
+With one timetable, naming it is never needed. A slide is:
+
+```json
+{ "number": 1, "id": "tt_x.ann.0123456789.eid.png", "title": "eid", "source": "uploaded", "added": "2026-12-25T10:00:00.000Z" }
+```
+
+`source` is `uploaded` or `donation QR`; `added` is null if the file is missing; `id` stays with the picture
+when its number changes. Title is `Unnamed picture` when we never knew the file's name.
+
+```jsonc
+// slides-list
+{ "ok": true, "text": "*Slideshow pictures on Main hall*\n\n1. eid (source: uploaded, added Dec 25, 2026)",
+  "timetable": { "id": "tt_x", "name": "Main hall" }, "enabled": true, "slides": [ /* every slide */ ] }
+// slides-add
+{ "ok": true, "text": "Added as picture 3 on Main hall.", "timetable": {…}, "slide": {…}, "count": 3 }
+// slides-remove with dryRun: true
+{ "ok": true, "dryRun": true, "text": "This will remove 2 of 3 pictures from Main hall:…",
+  "timetable": {…}, "slides": [ /* the ones chosen */ ], "remaining": 1 }
+// slides-remove
+{ "ok": true, "text": "Removed 2 pictures from Main hall:…", "timetable": {…}, "removed": [ … ], "remaining": 1 }
+// a refusal, in words for the admin. Nothing was changed.
+{ "ok": false, "error": "There is no picture 9. Choose from 1 to 3. Nothing was removed." }
+```
+
+- **No timetable named, and there are several** (or the name matches none, or two): the answer carries
+  `timetables: [{ id, name }]`. `slides-list` asks, with `ok: true` and a `followUp` token, so a plain reply
+  with the name carries on. The other two answer `ok: false`, because the picture or the numbers would be lost.
+- **`text` is cut to 1000 characters with "…and 4 more"; `slides` is always complete.**
+- **To confirm a removal by name:** call with `dryRun: true`, show `slides[].title`, and after the admin says
+  yes call again with the same `selection` and `expect` set to those ids. Numbers can move in between,
+  because a donation QR slide leaves by itself when its appeal closes. `slides-remove` is `confirm: true` in
+  the manifest, so a platform that only knows its own confirmation still asks.
+- **Pictures:** JPEG, PNG or WebP, at most 5 MB decoded (5,242,880 bytes) and 24 megapixels; anything else,
+  including SVG, GIF, PDF and a moving WebP, is refused. It is redrawn as a plain PNG no larger than
+  1920 px a side, the right way up and without the photo's hidden details (such as where it was taken).
+- **Adding turns the slideshow on if it was off,** and the reply says so. At most 30 pictures.
+- **`slides-add` is not safe to repeat blindly.** If the call times out, ask for the list first: the picture
+  may have been added after the platform stopped waiting.
+- **What the platform must do for `slides-add`:** fetch the picture from the chat, send it as `attachment`,
+  and allow a request of about 7 MB on this route. Until then the command answers "Send the picture together
+  with this command".
 
 ### 8. Providing `timetable` to other apps (implemented — keep it)
 

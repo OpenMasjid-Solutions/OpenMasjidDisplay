@@ -452,9 +452,14 @@ export function createApi(deps: Deps) {
       if (pathname === '/fabric/commands/run' && method === 'POST') {
         if (!commands) return sendJson(res, 503, { ok: false, code: 'not_ready' });
         if (!commandLimiter.allow(req)) return sendJson(res, 429, { ok: false, error: 'Too many requests.' });
-        // The platform caps its own request at 4 KB; ours is the same order, and a body that
-        // large from here would already be a bug rather than an admin typing a prayer time.
-        const body = await readBody(req, 8_000).catch(() => null);
+        // Only the platform may send more than a few KB (a slideshow picture), and its headers are
+        // checked for that before the body is read.
+        let large = false;
+        const body = await readBody(req, commands.bodyLimit(req)).catch((e) => {
+          large = (e as { code?: string })?.code === BODY_TOO_LARGE;
+          return null;
+        });
+        if (large) return commands.tooLarge(req, res);
         if (!body) return sendJson(res, 400, { ok: false, error: 'Could not read that request.' });
         return commands.handle(req, res, body);
       }
@@ -1520,7 +1525,7 @@ export function createApi(deps: Deps) {
         }
         const chk = checkUploadedImage(buf);
         if ('error' in chk) return sendJson(res, 400, { error: chk.error });
-        const file = saveAnnouncement(id, chk.mime, buf);
+        const file = saveAnnouncement(id, chk.mime, buf, typeof body.name === 'string' ? body.name : '');
         store.update((db) => {
           const t = byId(db.timetables, id);
           if (!t) return;

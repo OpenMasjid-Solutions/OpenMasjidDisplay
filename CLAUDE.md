@@ -543,7 +543,11 @@ this file.
     `/display/../fabric/commands/run` collapses onto the bare path and matches. This route closes
     that by refusing any request carrying `x-forwarded-*`/`forwarded` — the platform builds its
     header set from scratch, so a genuine call never has them. Keep both tests.
-  - **Nothing is written before `save`.** The exchange can end without us (idle, turn cap, an exit
+  - **Only the platform may send a large body.** `slides-add` carries a picture, so `bodyLimit` checks
+    the headers BEFORE the body is read; everybody else still gets 8 KB. The picture is judged by its
+    bytes (JPEG, PNG, WebP), then redrawn by ffmpeg with `-protocol_whitelist pipe` and a named
+    demuxer, never stored as it came: that is what strips a phone photo's location.
+  - **The Iqamah wizard writes nothing before `save`.** The exchange can end without us (idle, turn cap, an exit
     word, a new `!` command) and we are never told, so a half-answered flow must leave a draft that
     expires, never a partial change.
 - **`POST /fabric/timetable/{list,get,logo}`** (v0.70.0) is ANOTHER APP — OpenMasjidCompanion

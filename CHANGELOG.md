@@ -13,6 +13,11 @@ CLAUDE.md § *The changelog has two audiences*.
 ## Unreleased
 
 ### Added
+- **Manage slideshow pictures by message.** From `!display` you can now see a timetable's slideshow
+  pictures as a numbered list, and remove some or all of them. Adding a picture by message works too, once
+  OpenMasjidOS can pass the picture on. A donation QR slide you remove this way does not come back.
+- **Pictures you add from the panel keep their file name**, so that list can tell you which is which.
+  Pictures added before this show as "Unnamed picture".
 - **Turn the picture for a TV hung upright.** On a Raspberry Pi screen, open **Screens → Edit** and choose
   how the TV is hung. A portrait timetable then fills the whole TV instead of a strip down the middle, and
   cameras and messages turn with it. Every screen starts as it was until you choose.
@@ -43,6 +48,8 @@ CLAUDE.md § *The changelog has two audiences*.
   off the wall.
 
 ### Fixed
+- **Raspberry Pi screens no longer show a note about a link they do not have.** The note about opening the
+  panel from another device now appears only on screens that give you a link to copy.
 - **The Arabic prayer names no longer run into the English ones** in the Modern design, including names you
   have changed yourself. A very long name is made smaller, so it stays clear of the times.
 - **A Raspberry Pi on a 4K TV keeps up.** It took about twenty seconds to draw each picture. It now draws

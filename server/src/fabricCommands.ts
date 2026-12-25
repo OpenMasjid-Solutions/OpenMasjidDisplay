@@ -6,7 +6,7 @@
  * Every other Fabric call in this app goes outward: we present our secret to OpenMasjidOS.
  * This one is the reverse — the platform presents *our own* secret back to us and asks us to
  * run a command an admin picked from a WhatsApp menu. It is the only inbound route that can
- * WRITE (it drives the Iqamah wizard), so the envelope is the strictest one here:
+ * WRITE (the Iqamah wizard, and the slideshow pictures in slideCommands.ts), so the envelope is the strictest one here:
  *
  *  - **Both headers, or nothing.** `X-OpenMasjid-App-Secret` must equal our own
  *    `OPENMASJID_APP_SECRET`, compared in constant time, and `X-OpenMasjid-Caller-App` must be
@@ -22,7 +22,10 @@
  *    never carries `x-forwarded-*`, while anything arriving through the tunnel does. Refusing on
  *    their presence is what makes "LAN-only" a rule rather than an accident of routing.
  *  - **Answer fast.** The platform gives us 10 s and someone is standing there holding a
- *    phone. Everything this does is in-memory plus one debounced store write.
+ *    phone. Everything this does is in-memory plus one debounced store write, except adding a
+ *    picture, which converts it first and gives up after 8 s.
+ *  - **Only the platform may send a large body.** `bodyLimit` looks at the headers before the body
+ *    is read, so nobody else on the network can make this process hold megabytes.
  *  - **Never echo the request back.** The platform strips control characters and clamps our
  *    text to 1000 characters, and never logs our body — we log the command id and nothing else.
  *
@@ -40,6 +43,7 @@ import { makeLog } from './logger';
 import { sendJson } from './httpio';
 import type { Store } from './store';
 import { IqamahCommand } from './iqamahWizard';
+import { SlideCommands, SLIDE_BODY_MAX, TOO_LARGE } from './slideCommands';
 import { header, secretMatches } from './fabricInbound';
 
 const log = makeLog('commands');
@@ -54,11 +58,12 @@ const FORWARDED_HEADERS = ['x-forwarded-for', 'x-forwarded-host', 'x-forwarded-p
 
 /** The command ids we declare in manifest.yaml. Anything else is a 404 `unknown_command`,
  *  which the platform turns into "that isn't one of the options". */
-export const COMMAND_IDS = ['iqamah-change'] as const;
+export const COMMAND_IDS = ['iqamah-change', 'slides-list', 'slides-add', 'slides-remove'] as const;
 
 export interface CommandDeps {
   store: Store;
   now?: () => number;
+  slides?: SlideCommands;
 }
 
 /**
@@ -69,15 +74,37 @@ export interface CommandDeps {
  */
 export class FabricCommands {
   private readonly iqamah: IqamahCommand;
+  private readonly slides: SlideCommands;
 
   constructor(deps: CommandDeps) {
     this.iqamah = new IqamahCommand(deps.store, deps.now);
+    this.slides = deps.slides ?? new SlideCommands(deps.store);
   }
 
   /** Is this app able to serve commands at all? Without the platform's secret we cannot
    *  authenticate anyone, so the endpoint stays shut rather than open. */
   private get configured(): boolean {
     return !!config.omosAppSecret;
+  }
+
+  /** Is this the platform itself: directly, with our secret and its own name? */
+  private fromPlatform(req: IncomingMessage): boolean {
+    return (
+      !FORWARDED_HEADERS.some((h) => req.headers[h] !== undefined) &&
+      secretMatches(header(req, 'x-openmasjid-app-secret'), config.omosAppSecret) &&
+      header(req, 'x-openmasjid-caller-app') === PLATFORM_CALLER
+    );
+  }
+
+  /** How much of this request to read. A picture is allowed from the platform and from nobody else. */
+  bodyLimit(req: IncomingMessage): number {
+    return this.fromPlatform(req) ? SLIDE_BODY_MAX : 8_000;
+  }
+
+  /** The answer to a body over `bodyLimit`: in our words for the platform, which passes them on. */
+  tooLarge(req: IncomingMessage, res: ServerResponse): void {
+    if (this.fromPlatform(req)) return sendJson(res, 200, { ok: false, error: TOO_LARGE });
+    sendJson(res, 413, { ok: false, error: 'Could not read that request.' });
   }
 
   async handle(req: IncomingMessage, res: ServerResponse, body: Record<string, unknown>): Promise<void> {
@@ -92,8 +119,7 @@ export class FabricCommands {
       log.warn('refused a commands call that arrived through a proxy — this route is LAN-only');
       return sendJson(res, 403, { ok: false, error: 'Not allowed.' });
     }
-    if (!secretMatches(header(req, 'x-openmasjid-app-secret'), config.omosAppSecret) ||
-        header(req, 'x-openmasjid-caller-app') !== PLATFORM_CALLER) {
+    if (!this.fromPlatform(req)) {
       // Deliberately not "which one was wrong".
       return sendJson(res, 403, { ok: false, error: 'Not allowed.' });
     }
@@ -111,6 +137,7 @@ export class FabricCommands {
     // command text is never logged is worth keeping unconditional.
     log.info(`running ${command}`);
     try {
+      if (command !== 'iqamah-change') return sendJson(res, 200, await this.slides.run(command, body));
       const r = this.iqamah.run(text, followUpToken);
       if (!r.ok) return sendJson(res, 200, { ok: false, error: r.text });
       // `followUp` is what makes the sender's next PLAIN message come back to us — without it

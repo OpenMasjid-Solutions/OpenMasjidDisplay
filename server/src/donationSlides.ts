@@ -16,7 +16,7 @@
  *  - **The records live beside the timetables, not in them.** A timetable is sent whole to every
  *    screen, and the name of an appeal the masjid switched off must not reach the public.
  */
-import type { DB, QrSlide } from './types';
+import type { Announcements, DB, QrSlide } from './types';
 import type { Store } from './store';
 import { callApp, isPrivateHost, type AppAnswer } from './fabric';
 import { saveAnnouncement, removeAnnouncement, uploadFilePath } from './render/background';
@@ -29,7 +29,9 @@ const REFRESH_MS = 60 * 60_000;
 /** After no answer, or one that took cards down: soon, so a card is not missing for an hour. */
 const RETRY_MS = 5 * 60_000;
 /** The slideshow's own limit, as for uploaded pictures. */
-const MAX_IMAGES = 30;
+export const MAX_IMAGES = 30;
+/** A slideshow nobody has set up yet. */
+export const emptySlideshow = (): Announcements => ({ enabled: false, images: [], start: '', end: '', everySeconds: 60, forSeconds: 20, imageSeconds: 8 });
 
 export interface Appeal {
   id: string;
@@ -187,7 +189,7 @@ export async function addQrSlide(store: Store, timetableId: string, appealId: st
   const file = saveAnnouncement(timetableId, 'image/png', renderQrCardPng(slide));
   store.update((db) => {
     const t = db.timetables.find((x) => x.id === timetableId)!;
-    const s = (t.announcements ??= { enabled: false, images: [], start: '', end: '', everySeconds: 60, forSeconds: 20, imageSeconds: 8 });
+    const s = (t.announcements ??= emptySlideshow());
     // The first picture is a clear request to see it. With others already there, a slideshow that is
     // off was switched off by somebody, and turning it on would bring those back too.
     if (s.images.length === 0) s.enabled = true;

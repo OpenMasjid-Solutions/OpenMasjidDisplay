@@ -106,8 +106,8 @@ export const api = {
    *  linking straight to it. */
   iqamahChangeImageUrl: (id: string) => withBase(`/api/timetables/${id}/iqamah-change.png`),
 
-  uploadAnnouncement: (id: string, dataUrl: string) =>
-    req<Timetable>('POST', `/api/timetables/${id}/announcements`, { data: dataUrl }),
+  uploadAnnouncement: (id: string, dataUrl: string, name: string) =>
+    req<Timetable>('POST', `/api/timetables/${id}/announcements`, { data: dataUrl, name }),
   removeAnnouncement: (id: string, file: string) =>
     req<Timetable>('DELETE', `/api/timetables/${id}/announcements/${encodeURIComponent(file)}`),
   /** What OpenMasjid Donations is collecting for, or why there is nothing to choose from. */

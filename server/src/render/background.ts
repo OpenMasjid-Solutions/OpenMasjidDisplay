@@ -197,7 +197,7 @@ export function copyAsset(srcFile: string, newId: string, kind: 'bg' | 'logo' | 
   } catch {
     return '';
   }
-  return kind === 'ann' ? saveAnnouncement(newId, info.mime, data) : saveAsset(newId, kind, info.mime, data);
+  return kind === 'ann' ? saveAnnouncement(newId, info.mime, data, announcementLabel(srcFile)) : saveAsset(newId, kind, info.mime, data);
 }
 
 /** The full path of an uploaded file if its name is safe and it exists, else null
@@ -226,17 +226,21 @@ export const removeLogo = (id: string): void => removeAsset(id, 'logo');
 
 // ── Announcement images (many per timetable, each its own file) ──────────────
 export const announcementDataUri = (file: string): string | null => dataUri(file);
-/** Store one announcement image; returns its unique filename `<id>.ann.<rand>.<ext>`. */
-export function saveAnnouncement(id: string, mime: string, data: Buffer): string {
+/** Store one announcement image; returns its unique filename `<id>.ann.<rand>[.<label>].<ext>`.
+ *  The label is what the file was called, kept so a list of pictures can name them. */
+export function saveAnnouncement(id: string, mime: string, data: Buffer, called = ''): string {
   const safeId = safeName(id);
   if (!safeId) throw new Error('invalid id');
   const ext = EXT_BY_MIME[mime] ?? '.png';
   fs.mkdirSync(uploadsDir(), { recursive: true });
-  const name = `${safeId}.ann.${crypto.randomBytes(5).toString('hex')}${ext}`;
+  const label = called.replace(/^.*[\\/]/, '').replace(/\.\w{1,5}$/, '').replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-+/, '').slice(0, 40).replace(/-+$/, '');
+  const name = `${safeId}.ann.${crypto.randomBytes(5).toString('hex')}${label ? `.${label}` : ''}${ext}`;
   fs.writeFileSync(path.join(uploadsDir(), name), data);
   cache.delete(name);
   return name;
 }
+/** What an announcement image was called when it was added, or ''. */
+export const announcementLabel = (file: string): string => /\.ann\.[0-9a-f]{10}\.([\w-]+)\.\w+$/.exec(file)?.[1] ?? '';
 /** Delete a single announcement image by its (validated) filename. */
 export function removeAnnouncement(file: string): void {
   const name = safeName(file);
