@@ -17,6 +17,8 @@ export interface UseApp {
   /** whether the OpenMasjidOS platform was reachable on the last session check
    *  (false → SSO can't complete right now; offer the local-password recovery) */
   ssoReachable: boolean;
+  /** the OpenMasjidOS address, for a link on the sign-in page; '' when there is none */
+  omosBase: string;
   /** what the host serving this panel supports — a Pi serves the same app with less of it on */
   caps: Capabilities;
   /** first run on a screen that wants the code off its own television before it will be claimed */
@@ -34,6 +36,7 @@ export function useAppState(): UseApp {
   const [hasPassword, setHasPassword] = useState(false);
   const [ssoEnabled, setSsoEnabled] = useState(false);
   const [ssoReachable, setSsoReachable] = useState(true);
+  const [omosBase, setOmosBase] = useState('');
   const [caps, setCaps] = useState<Capabilities>(ALL_CAPABILITIES);
   const [setupCodeRequired, setSetupCodeRequired] = useState(false);
   const [passwordSignIn, setPasswordSignIn] = useState(true);
@@ -59,6 +62,7 @@ export function useAppState(): UseApp {
       setHasPassword(!!s.hasPassword);
       setSsoEnabled(!!s.sso?.enabled);
       setSsoReachable(s.sso?.reachable !== false);
+      setOmosBase(s.sso?.dashboard ?? '');
       // A host too old to answer keeps every feature, which is what it had.
       if (s.capabilities) setCaps(s.capabilities);
       setSetupCodeRequired(!!s.setupCodeRequired);
@@ -130,5 +134,5 @@ export function useAppState(): UseApp {
     void checkSession();
   }, [checkSession]);
 
-  return { state, authed, hasPassword, ssoEnabled, ssoReachable, caps, setupCodeRequired, passwordSignIn, loading, refetch, onAuthed };
+  return { state, authed, hasPassword, ssoEnabled, ssoReachable, omosBase, caps, setupCodeRequired, passwordSignIn, loading, refetch, onAuthed };
 }

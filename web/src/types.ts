@@ -436,7 +436,27 @@ export interface AppState {
   pi?: Pick<PiDeviceInfo, 'id' | 'net' | 'networks' | 'wifiResult'>;
   /** changes are not reaching the disk, so a restart would lose them */
   saveFailed?: boolean;
+  /** which slideshow pictures are QR cards for a donation appeal, and any taken off for now */
+  qrSlides?: QrSlide[];
   serverNow: number;
+}
+
+/** An appeal OpenMasjid Donations says can take money now. */
+export interface DonationAppeal {
+  id: string;
+  title: string;
+  type: string;
+  url: string;
+  testMode: boolean;
+}
+
+/** A slideshow picture drawn from an appeal (server/src/donationSlides.ts). */
+export interface QrSlide {
+  timetableId: string;
+  file: string;
+  appealId: string;
+  title: string;
+  hidden?: 'closed' | 'not-ready' | 'offline' | 'deleted' | 'unavailable';
 }
 
 /** One release section of the shipped CHANGELOG.md, as parsed by the server

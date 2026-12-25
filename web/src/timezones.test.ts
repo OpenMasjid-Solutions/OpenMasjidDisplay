@@ -34,6 +34,17 @@ test('a new timetable starts in the masjid’s zone, not a blank one', () => {
   assert.ok(validZone(browserZone()));
 });
 
+test('a second timetable starts with what the first one knows about the masjid', () => {
+  const first = {
+    masjidName: 'Masjid An-Noor', location: 'Toronto', latitude: 43.7, longitude: 0, method: 'ISNA', fajrAngle: 15, ishaAngle: 15,
+    asrMadhab: 'Standard', adhanOffsets: { fajr: 2 }, timezone: 'America/Toronto', timeFormat: '24h', language: 'ar', hijriOffset: -1,
+  };
+  const f = toForm(null, { settings: { scheduleTimezone: 'Asia/Karachi' }, timetables: [first] } as unknown as AppState);
+  assert.deepEqual(Object.fromEntries(Object.keys(first).map((k) => [k, f[k as keyof typeof f]])), { ...first, latitude: '43.7', longitude: '0' });
+  const bare = toForm(null, { settings: {}, timetables: [{ latitude: null, longitude: null }] } as unknown as AppState);
+  assert.deepEqual([bare.latitude, bare.longitude, bare.method], ['', '', 'MWL'], 'not "null"');
+});
+
 test('coordinates are sent as typed, so the server can refuse a bad one', () => {
   // Number("40.7N") is NaN, which JSON turns into null: the location vanished and it said "saved".
   const f = { ...toForm(null, { settings: {}, timetables: [] } as unknown as AppState), latitude: ' 40.7N ', longitude: '' };

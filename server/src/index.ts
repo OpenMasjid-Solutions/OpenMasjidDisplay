@@ -20,6 +20,7 @@ import { MediaMtxServer } from './mediamtxServer';
 import { notify } from './fabric';
 import { WhatsAppAnnouncer } from './whatsappAnnounce';
 import { FabricCommands } from './fabricCommands';
+import { DonationSlides } from './donationSlides';
 import { regenerateReportFrames } from './render/reportFrames';
 import { fromAnotherSite } from './httpio';
 
@@ -158,12 +159,17 @@ async function main(): Promise<void> {
 
   whatsapp.start();
 
+  // Keeps the QR slides true to OpenMasjid Donations: a closed appeal leaves the slideshow by itself.
+  const donationSlides = new DonationSlides(store);
+  donationSlides.start();
+
   // Build the incorrect-parking alert frames from any existing volunteer reports.
   regenerateReportFrames(store);
 
   const shutdown = () => {
     log.info('shutting down');
     whatsapp.stop();
+    donationSlides.stop();
     render.stopAll();
     mediamtx.stop();
     server.close();

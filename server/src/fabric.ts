@@ -46,7 +46,7 @@ export function omosInstall(): boolean {
  * else is treated as a PUBLIC host. We err on the side of "safe" only for these
  * well-known private cases — an unrecognised host is considered public.
  */
-function isPrivateHost(host: string): boolean {
+export function isPrivateHost(host: string): boolean {
   const h = host.toLowerCase().replace(/^\[/, '').replace(/\]$/, ''); // strip IPv6 brackets
   if (h === 'localhost' || h === '::1' || h === '0.0.0.0') return true;
   if (h.endsWith('.local') || h.endsWith('.lan')) return true;
@@ -187,6 +187,86 @@ export async function siteInfo(): Promise<SiteInfo | null> {
   } catch (err) {
     log.debug(`fabric site lookup failed: ${err instanceof Error ? err.message : err}`);
     return null;
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+/** What OpenMasjidOS shows the public about how it looks. Presentation only, never an identity. */
+export type PlatformAppearance = Partial<Record<'theme' | 'wallpaper' | 'wallpaperImage' | 'accent' | 'lang', string>>;
+const APPEARANCE_KEYS = ['theme', 'wallpaper', 'wallpaperImage', 'accent', 'lang'] as const;
+const APPEARANCE_CACHE_MS = 20_000;
+let appearanceCache: { at: number; value: PlatformAppearance } = { at: 0, value: {} };
+let appearanceInFlight: Promise<PlatformAppearance> | null = null;
+
+/**
+ * The dashboard's look, fetched HERE so the panel can read it from its own address.
+ *
+ * The browser used to ask the platform itself. The panel is served over https and the platform's
+ * address is plain http on the LAN, so the browser blocked that as mixed content, silently — and
+ * nothing asked at all before sign-in. Anybody may call this (it answers the sign-in page), so
+ * callers share one cached fetch however many ask. FAILS SOFT: the last look we had, or `{}`.
+ */
+export async function platformAppearance(): Promise<PlatformAppearance> {
+  if (!config.omosBaseUrl) return {};
+  if (appearanceCache.at && nowMs() - appearanceCache.at < APPEARANCE_CACHE_MS) return appearanceCache.value;
+  appearanceInFlight ??= (async () => {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 4000);
+    let value = appearanceCache.value;
+    try {
+      // Public at the platform too, so no secret goes with it.
+      const res = await fetch(`${config.omosBaseUrl}/api/public/appearance`, { signal: ctrl.signal, redirect: 'error' });
+      if (res.ok) {
+        const j = (await res.json()) as Record<string, unknown> | null;
+        value = {};
+        for (const k of APPEARANCE_KEYS) if (typeof j?.[k] === 'string') value[k] = (j[k] as string).slice(0, 2048);
+      }
+    } catch (err) {
+      log.debug(`platform appearance lookup failed: ${err instanceof Error ? err.message : err}`);
+    } finally {
+      clearTimeout(t);
+      // Stamped on failure too, or an outage makes every sign-in page wait out its own timeout.
+      appearanceCache = { at: nowMs(), value };
+      appearanceInFlight = null;
+    }
+    return value;
+  })();
+  return appearanceInFlight;
+}
+
+/**
+ * What came of asking another app something through the platform's app-to-app broker.
+ *
+ * `unavailable` is an ANSWER: that app is not installed, or is too old to offer this. `unknown` is
+ * not one — an outage, a timeout, a rate limit, an app still starting — and nothing may be taken
+ * down because of it.
+ */
+export type AppAnswer = { state: 'ok'; data: unknown } | { state: 'unavailable' } | { state: 'unknown' };
+
+/** Call `target`'s capability method. The target must be in manifest.yaml's `fabric.consumes`.
+ *  FAILS SOFT — never throws. */
+export async function callApp(target: string, method: string, body: unknown): Promise<AppAnswer> {
+  if (!config.omosBaseUrl || !config.omosAppSecret) return { state: 'unavailable' };
+  warnIfCleartextSecret();
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), 12_000); // the broker gives the other app 10 s
+  try {
+    const res = await fetch(`${config.omosBaseUrl}/api/fabric/app/${target}/${method}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-openmasjid-app-secret': config.omosAppSecret },
+      body: JSON.stringify(body),
+      signal: ctrl.signal,
+      redirect: 'error',
+    });
+    const data = (await res.json().catch(() => null)) as { fabric_error?: { code?: unknown } } | null;
+    if (res.ok && data && !data.fabric_error) return { state: 'ok', data };
+    const code = data?.fabric_error?.code;
+    log.debug(`${target}/${method} did not answer: HTTP ${res.status} ${typeof code === 'string' ? code.slice(0, 40) : ''}`);
+    return { state: code === 'not_granted' || code === 'target_not_installed' ? 'unavailable' : 'unknown' };
+  } catch (err) {
+    log.debug(`${target}/${method} could not be reached: ${err instanceof Error ? err.message : err}`);
+    return { state: 'unknown' };
   } finally {
     clearTimeout(t);
   }

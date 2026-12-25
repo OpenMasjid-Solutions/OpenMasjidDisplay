@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useAppState } from './state';
 import { api } from './api';
-import { withBase } from './base';
+import { dashboardUrl, withBase } from './base';
 import { usePrefs, prefsStore, resolveTheme, useOmosAppearanceSync, useReadableTheme } from './prefs';
 import {
   ToastProvider,
@@ -18,6 +18,7 @@ import {
   IconPower,
   IconUser,
   IconSparkle,
+  IconHome,
   Spinner,
 } from './ui';
 import { WhatsNewModal } from './whatsnew';
@@ -100,7 +101,9 @@ function EditorPage({ id, state, refetch }: { id: string; state: AppState; refet
 }
 
 function Root() {
-  const { state, authed, hasPassword, ssoEnabled, ssoReachable, caps, setupCodeRequired, passwordSignIn, loading, refetch, onAuthed } = useAppState();
+  const { state, authed, hasPassword, ssoEnabled, ssoReachable, omosBase, caps, setupCodeRequired, passwordSignIn, loading, refetch, onAuthed } = useAppState();
+  // Here, not in Shell, so the sign-in page already looks like the dashboard it was opened from.
+  useOmosAppearanceSync(loading || ssoEnabled);
   const [tab, setTab] = useState<Tab>('screens');
   const editId = new URLSearchParams(window.location.search).get('edit');
 
@@ -163,6 +166,7 @@ function Root() {
       onDone={onAuthed}
       ssoEnabled={ssoEnabled}
       ssoReachable={ssoReachable}
+      omosBase={omosBase}
       hasPassword={hasPassword}
       passwordSignIn={passwordSignIn}
     />
@@ -240,12 +244,15 @@ function ProfileMenu({
   onSettings,
   onWhatsNew,
   onLogout,
+  dashboard,
 }: {
   dark: boolean;
   onToggleTheme: () => void;
   onSettings: () => void;
   onWhatsNew: () => void;
   onLogout?: () => void;
+  /** the OpenMasjidOS dashboard, '' without one */
+  dashboard: string;
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -291,6 +298,12 @@ function ProfileMenu({
             <IconCog size={17} />
             <span>Settings</span>
           </button>
+          {dashboard && (
+            <a className="menu-item" role="menuitem" href={dashboard}>
+              <IconHome size={17} />
+              <span>OpenMasjidOS dashboard</span>
+            </a>
+          )}
           {onLogout && (
             <button className="menu-item" role="menuitem" onClick={onLogout}>
               <IconPower size={17} />
@@ -362,7 +375,6 @@ function Shell({
   setTab: (t: Tab) => void;
 }) {
   const prefs = usePrefs();
-  useOmosAppearanceSync(state.omosBase);
   // Held here, not inside ProfileMenu: the menu is a positioned, backdrop-filtered box, and
   // a `position: fixed` scrim rendered inside it would resolve against the menu instead of
   // the viewport — covering a corner of the page rather than the page.
@@ -395,6 +407,7 @@ function Shell({
           onSettings={() => setTab('settings')}
           onWhatsNew={() => setWhatsNew(true)}
           onLogout={state.authRequired ? logout : undefined}
+          dashboard={dashboardUrl(state.omosBase)}
         />
       </header>
 
@@ -423,18 +436,21 @@ export function Login({
   onDone,
   ssoEnabled,
   ssoReachable,
+  omosBase = '',
   hasPassword,
   passwordSignIn,
 }: {
   onDone: () => void;
   ssoEnabled: boolean;
   ssoReachable: boolean;
+  omosBase?: string;
   hasPassword: boolean;
   passwordSignIn: boolean;
 }) {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const dashboard = dashboardUrl(omosBase);
 
   // Under OpenMasjidOS with no local password there's nothing to type: open the app from the
   // dashboard (which carries the platform session). If the platform is unreachable, say so. A
@@ -461,7 +477,10 @@ export function Login({
               dashboard to continue.
             </p>
           )}
-          <button className="btn btn--primary btn--block" onClick={onDone}>
+          {dashboard && !unreachable && (
+            <a className="btn btn--primary btn--block" href={dashboard} style={{ marginBlockEnd: '0.6rem' }}>Open OpenMasjidOS</a>
+          )}
+          <button className={`btn btn--block${dashboard && !unreachable ? '' : ' btn--primary'}`} onClick={onDone}>
             {unreachable ? 'Try again' : 'I’ve signed in — continue'}
           </button>
         </div>
@@ -505,7 +524,7 @@ export function Login({
         </button>
         {ssoEnabled && (
           <p className="hint" style={{ textAlign: 'center', marginBlockStart: '0.8rem' }}>
-            Tip: open this app from your OpenMasjidOS dashboard to sign in automatically.
+            Tip: open this app from your {dashboard ? <a className="text-link" href={dashboard}>OpenMasjidOS dashboard</a> : 'OpenMasjidOS dashboard'} to sign in automatically.
           </p>
         )}
       </form>

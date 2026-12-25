@@ -180,6 +180,7 @@ function freshDB(): DB {
     tvs: [],
     schedules: [],
     reports: [],
+    qrSlides: [],
   };
 }
 

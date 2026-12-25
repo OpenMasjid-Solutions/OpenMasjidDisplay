@@ -10,7 +10,9 @@ canonical spec is OpenMasjidAPPS `docs/BUILDING_AN_APP.md` §7.
 **Wire identifiers (never rename):** env `OPENMASJID_BASE_URL`, `OPENMASJID_APP_ID`,
 `OPENMASJID_APP_SECRET`; header `X-OpenMasjid-App-Secret`; cookie `omos_session`.
 **Golden rule:** read those env vars **every process start**; never persist them (or anything fetched
-from the Fabric) to the data volume — the platform changes them across restarts/migrations.
+from the Fabric) to the data volume — the platform changes them across restarts/migrations. One
+exception, on purpose: a donation QR slide keeps the appeal it was drawn from (§9), so an outage does not
+take it off a wall.
 
 ## What Display uses today
 
@@ -22,9 +24,11 @@ domain: true         # learn our PUBLIC url behind the admin's tunnel (widget + 
 https: true          # serve the control panel through the platform's TLS proxy
 whatsapp: true       # post the Iqamah-change notice to a group the admin approved
 commands:            # things an admin can run by messaging the masjid's number (!display)
-fabric:              # what we PROVIDE to other apps: `timetable`, over the app-to-app broker
+fabric:              # apps talking to each other, over the app-to-app broker
   provides:
     - capability: timetable
+  consumes:
+    - donations/appeals
 ```
 
 ### 1. Single sign-on (implemented — keep it)
@@ -43,8 +47,11 @@ Two things there are load-bearing and must not be simplified away:
 
 ### 2. Appearance (implemented — keep it)
 
-Match the dashboard's theme/wallpaper via the `#omos=` hash + `GET /api/public/appearance`
-(`web/src/prefs.ts`).
+Match the dashboard's theme/wallpaper via the `#omos=` hash (`web/src/prefs.ts`) and our own
+`GET /api/appearance`, which is `GET ${OPENMASJID_BASE_URL}/api/public/appearance` fetched by the SERVER
+(`platformAppearance()` in `server/src/fabric.ts`, cached 20 s). The browser must not ask the platform
+itself: the panel is https and that address is http, so it is blocked as mixed content. The route answers
+without a session because the sign-in page uses it; it passes on five presentation fields and nothing else.
 
 ### 3. Notifications (implemented — keep it)
 
@@ -254,7 +261,7 @@ written before it. `argument.required` is **false**, which is what makes a bare 
 
 ### 8. Providing `timetable` to other apps (implemented — keep it)
 
-This is the only thing Display **provides**. Everything else above is Display consuming the
+This is the only thing Display **provides**. Everything above is Display consuming the
 platform; here another app on the same box consumes Display, through the platform's **app-to-app
 broker**, and the platform is the only route between them.
 
@@ -424,6 +431,24 @@ direction, on the public route, would expose ones they never published.
 
 **Adding a field is additive and bumps nothing; changing or removing one is a new `v`.** A
 consumer must ignore fields it does not know.
+
+### 9. Donation QR slides, from Donations' `appeals` (implemented — keep it)
+
+"Add a donation QR slide" asks OpenMasjid Donations what it is collecting for:
+`POST ${OPENMASJID_BASE_URL}/api/fabric/app/donations/appeals/list` with `{}` (`callApp()` in
+`server/src/fabric.ts`; the rest is `server/src/donationSlides.ts`). The card is drawn here and saved as an
+ordinary slideshow picture, so no screen needs an update to show it. What holds here:
+
+- **The browser sends an appeal's id and nothing else.** The link is read from Donations' answer, and used
+  only if it is `https://`, on a public domain name, and under that answer's `publicBaseUrl`. Never a LAN
+  address: it opens nothing on a phone using mobile data.
+- **Only an answer takes a card down.** A closed, deleted or not-ready appeal, `online: false`, or
+  `not_granted` / `target_not_installed` hides it, and it comes back when that passes. A `503`, a timeout, a
+  `429`, `readyReason: "unreachable"`, or an appeal missing from a `truncated` list changes nothing.
+- **A hidden appeal's name stays in the admin panel.** The records are `qrSlides` in `db.json`, beside the
+  timetables and not in them, because a timetable is sent whole to every screen.
+- Asked hourly, and only while a slide exists; every five minutes while Donations is not answering or not
+  online.
 
 ## What Display does NOT need — but exists
 

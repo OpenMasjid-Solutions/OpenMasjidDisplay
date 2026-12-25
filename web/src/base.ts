@@ -25,6 +25,14 @@ export const BASE = baseFrom(typeof window !== 'undefined' ? window.__OMD_BASE__
 /** An absolute in-app path ("/api/x") under the base path; anything else is returned as-is. */
 export const withBase = (p: string): string => (p.startsWith('/') && !p.startsWith('//') ? BASE + p : p);
 
+/**
+ * Where a link to the OpenMasjidOS dashboard goes, or '' when this is not an OpenMasjidOS app.
+ * From outside the masjid the dashboard is the root of this same hostname; its LAN address opens
+ * nothing there.
+ */
+export const dashboardUrl = (omosBase: string | undefined): string =>
+  !omosBase ? '' : BASE ? '/' : /^https?:\/\//i.test(omosBase) ? omosBase : '';
+
 /** A WebSocket on this page's own host for an in-app path, under the base path. */
 export const wsUrl = (p: string): string =>
   `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}${withBase(p)}`;

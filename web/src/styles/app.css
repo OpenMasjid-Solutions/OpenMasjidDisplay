@@ -118,6 +118,7 @@ h1, h2, h3, p { margin: 0; }
   display: flex; flex-direction: column; gap: 0.1rem; animation: menuIn 0.16s ease both;
 }
 @keyframes menuIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+a.menu-item { text-decoration: none; }
 .menu-item {
   display: flex; align-items: center; gap: 0.7rem; width: 100%; text-align: start;
   padding: 0.6rem 0.7rem; border: 0; background: transparent; color: var(--color-ink);
@@ -128,6 +129,7 @@ h1, h2, h3, p { margin: 0; }
 .menu-item svg { color: var(--color-ink-muted); flex-shrink: 0; }
 .menu-sep { height: 1px; background: var(--color-border); margin: 0.35rem 0.3rem; }
 .menu-version { padding: 0.3rem 0.7rem 0.4rem; color: var(--color-ink-muted); font-size: 0.78rem; line-height: 1.5; }
+.text-link { color: var(--color-primary); font-weight: 600; text-decoration: underline; text-underline-offset: 0.15em; }
 .menu-source-link { color: var(--color-primary); text-decoration: none; }
 .menu-source-link:hover { text-decoration: underline; }
 @media (prefers-reduced-motion: reduce) { .profile-menu { animation: none; } }

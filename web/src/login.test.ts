@@ -54,6 +54,13 @@ test('OpenMasjidOS down: the page says so and never offers to choose a first pas
   assert.equal(hasPasswordBox(render({ hasPassword: true, ssoReachable: false })), true, 'a password saved before still works');
 });
 
+test('both sign-in pages link to the dashboard, and never to anything but a web address', () => {
+  const at = { omosBase: 'http://192.168.1.10' };
+  assert.match(render({ ...at, hasPassword: false }), /<a [^>]*href="http:\/\/192\.168\.1\.10"[^>]*>Open OpenMasjidOS/);
+  assert.match(render(at), /<a [^>]*href="http:\/\/192\.168\.1\.10"[^>]*>OpenMasjidOS dashboard/);
+  for (const omosBase of ['', 'javascript:alert(1)']) assert.doesNotMatch(render({ omosBase }), /<a /);
+});
+
 test('on the masjid’s network the password box is still there', () => {
   assert.equal(hasPasswordBox(render({ hasPassword: true, passwordSignIn: true })), true);
   assert.equal(hasPasswordBox(render({ hasPassword: true, ssoEnabled: false })), true);

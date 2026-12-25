@@ -60,6 +60,31 @@ test('on a screen running on its own: no empty Notifications section, and Wi-Fi 
   assert.doesNotMatch(m.html(), /WhatsApp|TV player|Alert connection/);
 });
 
+test('where Settings says to go to OpenMasjidOS, it is a link to it', async (t) => {
+  const m = await open(ALL_CAPABILITIES, { omosBase: 'https://omos.example' });
+  t.after(() => m.unmount());
+  await m.click('Notifications');
+  const links = [...document.querySelectorAll<HTMLAnchorElement>('a.text-link')];
+  assert.deepEqual([...new Set(links.map((a) => a.getAttribute('href')))], ['https://omos.example']);
+  assert.ok(links.some((a) => a.textContent === 'OpenMasjidOS → Settings → Alerts'));
+  assert.ok(links.filter((a) => a.textContent === 'OpenMasjidOS → Settings → WhatsApp').length >= 2, 'and in the reason it cannot send');
+});
+
+test('the schedule time zone is offered from the first timetable, unless a schedule already runs without one', async () => {
+  const shown = async (zone: string, schedules: unknown[]) => {
+    const m = await open(ALL_CAPABILITIES, {
+      settings: { ...state.settings, scheduleTimezone: zone }, timetables: [{ id: 't', name: 'T', timezone: 'Asia/Karachi' }], schedules,
+    } as unknown as Partial<AppState>);
+    await m.click('Advanced');
+    const out = [/Filled in from your first timetable/.test(m.html()), /Your first timetable uses Asia\/Karachi/.test(m.html())];
+    await m.unmount();
+    return out;
+  };
+  assert.deepEqual(await shown('', []), [true, false]);
+  assert.deepEqual(await shown('', [{ id: 'r' }]), [false, true]);
+  assert.deepEqual(await shown('Europe/London', []), [false, false]);
+});
+
 test('a half-typed PIN survives a look at another section', async (t) => {
   const m = await open(ALL_CAPABILITIES);
   t.after(() => m.unmount());

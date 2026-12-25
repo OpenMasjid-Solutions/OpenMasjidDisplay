@@ -2,7 +2,7 @@
 // Copyright (C) 2026 OpenMasjid-Solutions
 import { useEffect, useState, type ReactNode } from 'react';
 import { api } from '../api';
-import { BASE } from '../base';
+import { BASE, dashboardUrl } from '../base';
 import type { AppState, Settings, WhatsAppStatus, WhatsAppReason, WhatsAppLogEntry } from '../types';
 import { Field, Toggle, Spinner, IconAlert, IconBell, IconCheck, IconSliders, IconSun, IconUser, useToast } from '../ui';
 import { usePrefs, prefsStore, WALLPAPERS, fetchOmosAppearance } from '../prefs';
@@ -20,6 +20,14 @@ interface Props {
 }
 
 type SectionId = 'appearance' | 'volunteers' | 'notifications' | 'advanced';
+
+/** "OpenMasjidOS → Settings → Alerts", as a link to the dashboard: it has no address for one of its
+ *  settings pages, so the words still say where to go once there. A new tab, to keep what is typed here. */
+function OmosLink({ to, omosBase }: { to: string; omosBase: string }) {
+  const href = dashboardUrl(omosBase);
+  const words = `OpenMasjidOS → ${to}`;
+  return href ? <a className="text-link" href={href} target="_blank" rel="noreferrer">{words}</a> : <b>{words}</b>;
+}
 
 /** One setting: what it is, one line about it, and its switch or button at the end. */
 function SettingRow({ title, hint, children }: { title: string; hint: ReactNode; children?: ReactNode }) {
@@ -76,7 +84,7 @@ export function SettingsPage({ state, refetch }: Props) {
           id: 'notifications' as const, label: 'Notifications', Icon: IconBell,
           pane: (
             <>
-              {caps.notifications && <NotificationsPanel result={alertTest} onResult={setAlertTest} />}
+              {caps.notifications && <NotificationsPanel omosBase={state.omosBase} result={alertTest} onResult={setAlertTest} />}
               {caps.whatsapp && <WhatsAppPanel state={state} refetch={refetch} />}
             </>
           ),
@@ -131,7 +139,7 @@ function AppearancePanel({ state }: { state: AppState }) {
             label="Match OpenMasjidOS"
             onChange={(on) => {
               prefsStore.patch({ followOmos: on });
-              if (on) void fetchOmosAppearance(state.omosBase);
+              if (on) void fetchOmosAppearance();
             }}
           />
         </SettingRow>
@@ -255,7 +263,10 @@ function AdvancedPane({ state, refetch, alertTest }: Props & { alertTest: Notify
 function DefaultsPanel({ state, refetch }: Props) {
   const toast = useToast();
   const [quality, setQuality] = useState<Settings['defaultQuality']>(state.settings.defaultQuality);
-  const [tz, setTz] = useState(state.settings.scheduleTimezone);
+  // Never set: offer the first timetable's. Not once a schedule exists, because that one already runs
+  // on the server's clock and saving this would move it — there the admin is told instead.
+  const masjidZone = state.settings.scheduleTimezone ? '' : state.timetables[0]?.timezone ?? '';
+  const [tz, setTz] = useState(state.settings.scheduleTimezone || (state.schedules?.length ? '' : masjidZone));
   const [busy, setBusy] = useState(false);
 
   const save = async () => {
@@ -284,6 +295,9 @@ function DefaultsPanel({ state, refetch }: Props) {
         </Field>
         <Field label="Time zone for the Schedule page" hint="Decides when a scheduled change happens. Choose your masjid’s own time zone." inlineHint>
           <TimezonePicker value={tz} blank="The display server’s own clock (usually UTC)" onChange={setTz} />
+          {masjidZone && (tz === masjidZone
+            ? <p className="hint">Filled in from your first timetable. Press Save changes to keep it.</p>
+            : <p className="hint">Your first timetable uses {masjidZone}. If you change this, check the times on your Schedule page.</p>)}
         </Field>
       </div>
       <button className="btn btn--primary" onClick={save} disabled={busy}><IconCheck size={16} /> Save changes</button>
@@ -294,14 +308,14 @@ function DefaultsPanel({ state, refetch }: Props) {
 type NotifyTest = Awaited<ReturnType<typeof api.testNotification>>;
 
 /** Map a notify-test result to one clear, friendly sentence + ok/err. */
-function notifyAdvice(r: NotifyTest): { ok: boolean; msg: string } {
+function notifyAdvice(r: NotifyTest, omosBase: string): { ok: boolean; msg: ReactNode } {
   if (r.delivered) return { ok: true, msg: 'Sent. Check the place your masjid gets its alerts for the test message.' };
   if (!r.baseUrlSet || !r.hasSecret)
     return { ok: false, msg: 'OpenMasjidOS has not given this app permission to send alerts yet. Update OpenMasjidOS first, then update OpenMasjid Display from its dashboard.' };
   if (r.baseUrlLoopback)
     return { ok: false, msg: 'OpenMasjidOS gave this app an address it cannot reach. Ask whoever looks after your server to check the address shown under Advanced → Alert connection.' };
   if (r.reason === 'disabled')
-    return { ok: false, msg: 'OpenMasjidOS has nowhere to send alerts yet. Add a place in OpenMasjidOS → Settings → Alerts, then try again.' };
+    return { ok: false, msg: <>OpenMasjidOS has nowhere to send alerts yet. Add a place in <OmosLink to="Settings → Alerts" omosBase={omosBase} />, then try again.</> };
   if (r.reason === 'http_403')
     return { ok: false, msg: 'OpenMasjidOS has not given this app permission to send alerts. Update OpenMasjid Display from the OpenMasjidOS dashboard, then try again.' };
   if (r.reason === 'rate_limited') return { ok: false, msg: 'Too many messages just now — wait a minute and try again.' };
@@ -312,10 +326,10 @@ function notifyAdvice(r: NotifyTest): { ok: boolean; msg: string } {
 
 /** Alerts (e.g. a screen going offline) relay through OpenMasjidOS to the masjid's configured
  *  destination; this sends a test and explains what came back. */
-function NotificationsPanel({ result, onResult }: { result: NotifyTest | null; onResult: (r: NotifyTest | null) => void }) {
+function NotificationsPanel({ omosBase, result, onResult }: { omosBase: string; result: NotifyTest | null; onResult: (r: NotifyTest | null) => void }) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
-  const advice = result && notifyAdvice(result);
+  const advice = result && notifyAdvice(result, omosBase);
 
   const test = async () => {
     setBusy(true);
@@ -333,7 +347,7 @@ function NotificationsPanel({ result, onResult }: { result: NotifyTest | null; o
     <Card title="Screen alerts" sub="Hear about a screen that has stopped before the congregation does.">
       <SettingRow
         title="When a screen stops working"
-        hint={<>You get a message when a screen goes off, and another when it is back. OpenMasjidOS sends it: choose where in <b>OpenMasjidOS → Settings → Alerts</b>.</>}
+        hint={<>You get a message when a screen goes off, and another when it is back. OpenMasjidOS sends it: choose where in <OmosLink to="Settings → Alerts" omosBase={omosBase} />.</>}
       >
         <span className="pill pill--ok">Always on</span>
       </SettingRow>
@@ -352,14 +366,14 @@ function NotificationsPanel({ result, onResult }: { result: NotifyTest | null; o
 /** The sentence to show when this masjid cannot send. Each `reason` has a different fix, and
  *  none of them are this app's to guess at — so each gets its own words and points at the
  *  place the admin actually has to go. */
-const WA_REASON_TEXT: Record<WhatsAppReason, string> = {
+const waReasonText = (link: ReactNode): Record<WhatsAppReason, ReactNode> => ({
   ready: '',
-  'not-configured': 'WhatsApp isn’t set up on this server yet. An admin can add it in OpenMasjidOS → Settings → WhatsApp.',
-  'not-linked': 'WhatsApp is set up, but no phone is linked yet. Link one in OpenMasjidOS → Settings → WhatsApp.',
-  unreachable: 'The WhatsApp gateway isn’t responding. Check it in OpenMasjidOS → Settings → WhatsApp.',
+  'not-configured': <>WhatsApp isn’t set up on this server yet. An admin can add it in {link}.</>,
+  'not-linked': <>WhatsApp is set up, but no phone is linked yet. Link one in {link}.</>,
+  unreachable: <>The WhatsApp gateway isn’t responding. Check it in {link}.</>,
   'not-allowed': 'OpenMasjidOS hasn’t allowed this app to send WhatsApp messages. Update OpenMasjid Display there, then reopen this page.',
   'no-fabric': 'This works only when OpenMasjid Display is running under OpenMasjidOS.',
-};
+});
 
 /**
  * Post the "Iqāmah times are changing" notice to the masjid's WhatsApp group.
@@ -440,16 +454,16 @@ function WhatsAppPanel({ state, refetch }: Props) {
   return (
     <Card
       title="WhatsApp"
-      sub={<>Tell a WhatsApp group when an Iqāmah time is about to change. It is sent from your masjid’s own number, which you link in <b>OpenMasjidOS → Settings → WhatsApp</b>.</>}
+      sub={<>Tell a WhatsApp group when an Iqāmah time is about to change. It is sent from your masjid’s own number, which you link in <OmosLink to="Settings → WhatsApp" omosBase={state.omosBase} />.</>}
     >
 
       {loading ? (
         <div className="hint"><Spinner /> Checking WhatsApp…</div>
       ) : !status?.available ? (
-        <Warning title="WhatsApp messages can’t be sent just now">{WA_REASON_TEXT[status?.reason ?? 'unreachable']}</Warning>
+        <Warning title="WhatsApp messages can’t be sent just now">{waReasonText(<OmosLink to="Settings → WhatsApp" omosBase={state.omosBase} />)[status?.reason ?? 'unreachable']}</Warning>
       ) : groups.length === 0 && !chosenMissing ? (
         <Warning title="Choose a group in OpenMasjidOS first">
-          In <b>OpenMasjidOS → Settings → WhatsApp → Groups</b>, press <b>Find my groups</b> and approve the one you want
+          In <OmosLink to="Settings → WhatsApp → Groups" omosBase={state.omosBase} />, press <b>Find my groups</b> and approve the one you want
           announcements posted to.
         </Warning>
       ) : (

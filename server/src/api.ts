@@ -20,7 +20,8 @@ import {
   clearCookieHeader,
   isSecureRequest,
 } from './auth';
-import { probePlatform, omosInstall, notify, siteInfo, whatsappAvailability, whatsappGroups } from './fabric';
+import { probePlatform, omosInstall, notify, siteInfo, platformAppearance, whatsappAvailability, whatsappGroups } from './fabric';
+import { addQrSlide, fetchAppeals, forgetQrSlides, offerable, whyNothing } from './donationSlides';
 import { decideAnnounce, announceMessage, announceCaptionFor, type WhatsAppAnnouncer } from './whatsappAnnounce';
 import type { FabricCommands } from './fabricCommands';
 import { handleFabricTimetable, TIMETABLE_METHOD_BY_PATH, TIMETABLE_MAX_BODY_BYTES } from './fabricTimetable';
@@ -111,7 +112,7 @@ import { parseIqamahCsv, toCsv, templateCsv, normalizeIqamahYear } from './iqama
 import { normalizeIqamahSchedule } from './iqamahSchedule';
 import { renderMonthPrintHtml } from './print';
 import { localParts, zonedNoon } from './prayer/engine';
-import { resolveTv } from './scheduler';
+import { resolveTv, adoptScheduleZone } from './scheduler';
 import {
   normTimetable,
   normSource,
@@ -1068,11 +1069,17 @@ export function createApi(deps: Deps) {
           hasPassword: !!store.db.admin,
           // False from outside, so the panel offers no password form the server would refuse.
           passwordSignIn: atRoot,
-          sso: { enabled: omosInstall(), reachable, username },
+          // `dashboard` is where OpenMasjidOS is, for a link. From outside it is the root of the same
+          // hostname, and the platform's LAN address is nobody's business there.
+          sso: { enabled: omosInstall(), reachable, username, dashboard: panelBase ? '/' : config.omosBaseUrl },
           // What this host supports. The Raspberry Pi serves the same panel from the same
           // bundle and answers 'pi' here, which is the only thing that makes the two differ.
           capabilities: capabilitiesFor('server'),
         });
+      }
+      // The dashboard's look, for the sign-in page too: presentation only, public at the platform.
+      if (pathname === '/api/appearance' && method === 'GET') {
+        return sendJson(res, 200, await platformAppearance());
       }
       if (pathname === '/api/setup' && method === 'POST') {
         if (!passwordSignInHere()) return;
@@ -1217,6 +1224,9 @@ export function createApi(deps: Deps) {
         const badLocation = locationError(body);
         if (badLocation) return sendJson(res, 400, { error: badLocation });
         const tt = normTimetable(body);
+        // A second timetable is the same masjid's: it starts with a copy of the first one's logo.
+        const logo = store.db.timetables[0]?.logoImage;
+        if (logo) tt.logoImage = copyAsset(logo, tt.id, 'logo');
         store.update((db) => void db.timetables.push(tt));
         return sendJson(res, 200, tt);
       }
@@ -1238,12 +1248,20 @@ export function createApi(deps: Deps) {
         const { adhanClip = '', iqamahClip = '' } = src.sound ?? {};
         copy.sound.adhanClip = adhanClip ? copySoundClip(adhanClip, copy.id) : '';
         copy.sound.iqamahClip = !iqamahClip ? '' : iqamahClip === adhanClip ? copy.sound.adhanClip : copySoundClip(iqamahClip, copy.id);
-        if (copy.announcements?.images?.length) {
-          copy.announcements.images = (src.announcements?.images ?? [])
-            .map((f) => copyAsset(f, copy.id, 'ann'))
-            .filter(Boolean);
+        // `copy.announcements.images` is always empty here (normTimetable never takes pictures from
+        // a body), so this must not be asked for its length: that left every picture behind.
+        const slides = (store.db.qrSlides ?? []).filter((s) => s.timetableId === src.id);
+        const copied = new Map<string, string>();
+        for (const f of new Set([...(src.announcements?.images ?? []), ...slides.map((s) => s.file)])) {
+          const file = copyAsset(f, copy.id, 'ann');
+          if (file) copied.set(f, file);
         }
-        store.update((db) => void db.timetables.push(copy));
+        if (copy.announcements) copy.announcements.images = (src.announcements?.images ?? []).flatMap((f) => copied.get(f) ?? []);
+        store.update((db) => {
+          db.timetables.push(copy);
+          const mine = slides.flatMap((s) => (copied.has(s.file) ? [{ ...s, timetableId: copy.id, file: copied.get(s.file)! }] : []));
+          if (mine.length) db.qrSlides = [...(db.qrSlides ?? []), ...mine];
+        });
         return sendJson(res, 200, copy);
       }
       const ttMatch = /^\/api\/timetables\/([\w-]+)$/.exec(pathname);
@@ -1264,7 +1282,10 @@ export function createApi(deps: Deps) {
           removeLogo(id);
           removeAllAnnouncements(id);
           removeSoundClipsFor(id);
-          store.update((db) => void (db.timetables = db.timetables.filter((t) => t.id !== id)));
+          store.update((db) => {
+            db.timetables = db.timetables.filter((t) => t.id !== id);
+            forgetQrSlides(db, (s) => s.timetableId === id);
+          });
           return sendJson(res, 200, { ok: true });
         }
       }
@@ -1537,8 +1558,27 @@ export function createApi(deps: Deps) {
         store.update((db) => {
           const a = byId(db.timetables, id)?.announcements;
           if (a) a.images = a.images.filter((f) => f !== file);
+          forgetQrSlides(db, (s) => s.timetableId === id && s.file === file);
         });
         return sendJson(res, 200, byId(store.db.timetables, id));
+      }
+
+      // ---- Donation QR slides (OpenMasjid Donations, over the Fabric) ------
+      if (pathname === '/api/donations/appeals' && method === 'GET') {
+        const r = await fetchAppeals();
+        const appeals = r.state === 'ok' ? r.appeals.filter(offerable) : [];
+        return sendJson(res, 200, {
+          appeals: appeals.map(({ id, title, type, url, testMode }) => ({ id, title, type, url, testMode })),
+          why: whyNothing(r),
+        });
+      }
+      // The body names an appeal and nothing else: the link is looked up, never taken from a browser.
+      const qrMatch = /^\/api\/timetables\/([\w-]+)\/qr-slides$/.exec(pathname);
+      if (qrMatch && method === 'POST') {
+        const body = await readBody(req);
+        const problem = await addQrSlide(store, qrMatch[1], String(body.appealId ?? ''));
+        if (problem !== null) return sendJson(res, 400, { error: problem });
+        return sendJson(res, 200, byId(store.db.timetables, qrMatch[1]));
       }
 
       // ---- Sources ---------------------------------------------------------
@@ -1628,7 +1668,10 @@ export function createApi(deps: Deps) {
         if (atCap(res, store.db.schedules)) return;
         const body = await readBody(req);
         const rule = normSchedule(body);
-        store.update((db) => void db.schedules.push(rule));
+        store.update((db) => {
+          adoptScheduleZone(db);
+          db.schedules.push(rule);
+        });
         return sendJson(res, 200, rule);
       }
       const ruleMatch = /^\/api\/schedules\/([\w-]+)$/.exec(pathname);

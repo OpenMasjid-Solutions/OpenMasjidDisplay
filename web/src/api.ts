@@ -15,6 +15,7 @@ import type {
   WhatsAppStatus,
   PiDeviceInfo,
   Capabilities,
+  DonationAppeal,
 } from './types';
 import { withBase } from './base';
 
@@ -54,7 +55,7 @@ export const api = {
       needsSetup: boolean;
       authed: boolean;
       hasPassword: boolean;
-      sso: { enabled: boolean; reachable?: boolean; username?: string };
+      sso: { enabled: boolean; reachable?: boolean; username?: string; dashboard?: string };
       capabilities?: Capabilities;
       /** a Raspberry Pi running on its own wants the code from its television before it will
        *  create an account; an OpenMasjidOS server has no such code and never sends this */
@@ -109,6 +110,9 @@ export const api = {
     req<Timetable>('POST', `/api/timetables/${id}/announcements`, { data: dataUrl }),
   removeAnnouncement: (id: string, file: string) =>
     req<Timetable>('DELETE', `/api/timetables/${id}/announcements/${encodeURIComponent(file)}`),
+  /** What OpenMasjid Donations is collecting for, or why there is nothing to choose from. */
+  donationAppeals: () => req<{ appeals: DonationAppeal[]; why: string }>('GET', '/api/donations/appeals'),
+  addQrSlide: (id: string, appealId: string) => req<Timetable>('POST', `/api/timetables/${id}/qr-slides`, { appealId }),
   announcementImageUrl: (id: string, file: string) =>
     withBase(`/api/timetables/${id}/announcements/${encodeURIComponent(file)}`),
 

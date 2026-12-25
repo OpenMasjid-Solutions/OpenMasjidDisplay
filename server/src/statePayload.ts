@@ -35,6 +35,8 @@ export function statePayload(store: Store, screens: ScreenStatuses) {
     sources: db.sources,
     tvs: db.tvs,
     schedules: db.schedules,
+    // Only here, never in a timetable: screens are sent those, and a hidden appeal is not public.
+    qrSlides: db.qrSlides ?? [],
     themes: THEMES,
     // The built-in library of ahadith on Salāh (id + English + citation + shipped salah
     // targeting) so the panel can render the enable/disable checklist and prayer pickers.

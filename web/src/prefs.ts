@@ -10,7 +10,7 @@
  */
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { accentFor } from './omosAccents';
-import { BASE } from './base';
+import { withBase } from './base';
 
 export interface Prefs {
   theme: 'system' | 'dark' | 'light';
@@ -276,20 +276,16 @@ export function usePrefs(): Prefs {
   return useSyncExternalStore(prefsStore.subscribe, prefsStore.get, prefsStore.get);
 }
 
-/** One-shot pull of OpenMasjidOS's current appearance (the A2 endpoint). */
-export async function fetchOmosAppearance(omosBase: string): Promise<void> {
-  if (!omosBase) return;
+/** One-shot pull of OpenMasjidOS's current appearance (the A2 endpoint), through our own server:
+ *  this page is https and the platform's own address is not, so a browser blocks asking it. */
+export async function fetchOmosAppearance(): Promise<void> {
   try {
-    // From outside the masjid (under the tunnel prefix) the platform's LAN address is out of
-    // reach — and plain http from an https page — but this same hostname IS the platform, which
-    // serves its public appearance at the root.
-    const at = BASE ? '/api/public/appearance' : `${omosBase}/api/public/appearance`;
-    const res = await fetch(at, { credentials: 'omit' });
+    const res = await fetch(withBase('/api/appearance'), { credentials: 'omit' });
     if (!res.ok) return;
     if (!prefsStore.get().followOmos) return;
     prefsStore.patch(appearancePatch((await res.json()) as OmosAppearance));
   } catch {
-    /* platform offline or cross-origin blocked — keep the current look */
+    /* server unreachable — keep the current look */
   }
 }
 
@@ -357,17 +353,17 @@ export function useReadableTheme(imageUrl: string | undefined, fallback: 'light'
 
 /** While "follow OpenMasjidOS" is on, keep theme + wallpaper in sync with the
  *  dashboard (poll periodically and whenever the panel regains focus). */
-export function useOmosAppearanceSync(omosBase: string | undefined): void {
+export function useOmosAppearanceSync(active: boolean): void {
   const { followOmos } = usePrefs();
   useEffect(() => {
-    if (!omosBase || !followOmos) return;
-    void fetchOmosAppearance(omosBase);
-    const iv = window.setInterval(() => void fetchOmosAppearance(omosBase), 45_000);
-    const onFocus = () => void fetchOmosAppearance(omosBase);
+    if (!active || !followOmos) return;
+    void fetchOmosAppearance();
+    const iv = window.setInterval(() => void fetchOmosAppearance(), 45_000);
+    const onFocus = () => void fetchOmosAppearance();
     window.addEventListener('focus', onFocus);
     return () => {
       window.clearInterval(iv);
       window.removeEventListener('focus', onFocus);
     };
-  }, [omosBase, followOmos]);
+  }, [active, followOmos]);
 }

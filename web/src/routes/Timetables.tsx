@@ -9,6 +9,7 @@ import { browserZone, zoneProblem } from '../timezones';
 import { TimezonePicker } from '../TimezonePicker';
 import { readImageForUpload } from '../image';
 import { useCaps } from '../capabilities';
+import { QrSlides } from './QrSlides';
 
 interface Props {
   state: AppState;
@@ -148,14 +149,19 @@ export function toForm(tt: Timetable | null, state: AppState): Form {
     }
     return { ...tt, iqamah, latitude: tt.latitude == null ? '' : String(tt.latitude), longitude: tt.longitude == null ? '' : String(tt.longitude) };
   }
+  // A second timetable is the same masjid's, so it starts with what the first one already knows. Its
+  // Iqamah times are not copied: "Duplicate" does that. The server brings the logo over.
+  const first = state.timetables[0] as Timetable | undefined;
   return {
     id: '', name: 'New timetable', themeId: 'emerald', accent: undefined, textColor: '',
     orientation: 'landscape', quality: state.settings.defaultQuality, layout: 'modern', layoutCarousel: false, simpleBg: '',
-    masjidName: state.timetables[0]?.masjidName ?? 'Our Masjid',
-    location: '',
-    latitude: '', longitude: '',
-    method: 'MWL', fajrAngle: 18, ishaAngle: 17, asrMadhab: 'Hanafi', timezone: state.settings.scheduleTimezone || browserZone(),
-    timeFormat: '12h', language: 'en', hijriOffset: 0, gregorianOffset: 0,
+    masjidName: first?.masjidName ?? 'Our Masjid',
+    location: first?.location ?? '',
+    latitude: String(first?.latitude ?? ''), longitude: String(first?.longitude ?? ''),
+    method: first?.method ?? 'MWL', fajrAngle: first?.fajrAngle ?? 18, ishaAngle: first?.ishaAngle ?? 17,
+    asrMadhab: first?.asrMadhab ?? 'Hanafi', adhanOffsets: first?.adhanOffsets,
+    timezone: first?.timezone || state.settings.scheduleTimezone || browserZone(),
+    timeFormat: first?.timeFormat ?? '12h', language: first?.language ?? 'en', hijriOffset: first?.hijriOffset ?? 0, gregorianOffset: 0,
     iqamah: { fajr: { mode: 'offset', offset: 20 }, dhuhr: { mode: 'offset', offset: 10 }, asr: { mode: 'offset', offset: 10 }, maghrib: { mode: 'offset', offset: 5 }, isha: { mode: 'offset', offset: 10 } },
     jumuah: ['13:30'], showSunrise: true, ishraqMinutes: 0, linkedTo: '', sound: { adhan: false, iqamah: false, adhanClip: '', iqamahClip: '' }, showCountdown: true, showDates: true, showLogo: true, showSeconds: false, secondsStyle: 'stacked', showFooter: true, showCelestial: true, showName: true,
     backgroundImage: '', logoImage: '', footerNote: '', tickerSpeed: 5, createdAt: '',
@@ -1233,6 +1239,18 @@ export function TimetableEditor({ state, tt, onClose, onSaved }: { state: AppSta
                 <IconPlus size={18} />
               </label>
             </div>
+            {state.omosBase && (
+              <QrSlides
+                tt={tt}
+                state={state}
+                onRemove={removeAnnImage}
+                onAdded={(u) => {
+                  // The server turns a slideshow on with its first picture; keep a switch set here.
+                  setAnn({ images: u.announcements?.images ?? ann.images, enabled: ann.enabled || !!u.announcements?.enabled });
+                  toast('Donation QR slide added.');
+                }}
+              />
+            )}
             <div className="grid2" style={{ marginBlockStart: '0.7rem' }}>
               <Field label="Show timetable for (seconds)" hint="How long the normal prayer display shows before the images cycle in."><input className="input" type="number" min={5} max={3600} value={ann.everySeconds} onChange={(e) => setAnn({ everySeconds: Number(e.target.value) })} /></Field>
               <Field label="Then show images for (seconds)" hint="How long the image slideshow runs before the prayer display returns."><input className="input" type="number" min={3} max={1800} value={ann.forSeconds} onChange={(e) => setAnn({ forSeconds: Number(e.target.value) })} /></Field>

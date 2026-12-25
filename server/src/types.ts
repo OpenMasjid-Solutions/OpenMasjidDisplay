@@ -762,6 +762,22 @@ export interface DB {
   whatsappLog?: WhatsAppLogEntry[];
   /** incorrect-parking reports filed on the volunteer page (rotated as alert cards) */
   reports?: ParkingReport[];
+  /** which slideshow pictures are QR cards for a donation appeal — see donationSlides.ts */
+  qrSlides?: QrSlide[];
+}
+
+/** A slideshow picture drawn from an OpenMasjid Donations appeal. */
+export interface QrSlide {
+  timetableId: string;
+  /** the picture, a filename in that timetable's `announcements.images` unless `hidden` */
+  file: string;
+  /** Donations' id for it; its title and address may change */
+  appealId: string;
+  title: string;
+  type: string;
+  url: string;
+  /** taken off the slideshow, and why. It goes back by itself when the reason passes. */
+  hidden?: 'closed' | 'not-ready' | 'offline' | 'deleted' | 'unavailable';
 }
 
 /** Live status for one screen, pushed to the UI over WebSocket. */

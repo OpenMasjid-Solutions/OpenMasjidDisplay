@@ -12,12 +12,22 @@
  * midnight (end <= start); a wrapping window belongs to its start day.
  */
 import { dayOfWeek, localParts, parseHHMM } from './prayer/engine';
-import type { Tv, ScheduleRule, ContentRef } from './types';
+import type { DB, Tv, ScheduleRule, ContentRef } from './types';
 
 export interface Resolution {
   content: ContentRef;
   source: 'override' | 'schedule' | 'default';
   ruleId?: string;
+}
+
+/**
+ * Before the FIRST rule is stored: with no zone chosen, rules run on the server's own clock, which is
+ * usually UTC, so take the first timetable's. Never with a rule already there — that one has been
+ * running on the clock it has, and moving it would change when the masjid's screens switch.
+ */
+export function adoptScheduleZone(db: Pick<DB, 'settings' | 'schedules' | 'timetables'>): void {
+  if (db.settings.scheduleTimezone || db.schedules.length) return;
+  db.settings.scheduleTimezone = db.timetables[0]?.timezone ?? '';
 }
 
 function toMinutes(hhmm: string): number | null {

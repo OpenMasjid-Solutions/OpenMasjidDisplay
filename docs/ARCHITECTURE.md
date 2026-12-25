@@ -30,6 +30,8 @@ All state is a single JSON document in the data volume (`/data/db.json`, written
   WhatsApp announcement settings (which group, which timetable, how many days ahead — all off by default). There is
   no server IP to set: the control panel builds each screen's RTSP link from the address it was opened
   with. Theme and wallpaper are per-browser preferences (localStorage), not stored here.
+- **QR slides** — which slideshow pictures were drawn from an OpenMasjid Donations appeal, so the server can
+  redraw or hide them. Admin-only: never part of the timetable that screens are sent.
 - **Credentials** — the admin's scrypt hash and the volunteer PIN hash. The session-cookie HMAC key lives
   beside the document in `session.secret` (`0600`), generated on first run.
 
@@ -211,8 +213,8 @@ behaves exactly as a standalone install. Full contract in [`FABRIC.md`](FABRIC.m
 
 - **Appearance inheritance** — on open, the dashboard appends a `#omos=<base64url json>` fragment
   (theme, wallpaper, custom wallpaper image). `prefs.ts` applies + persists it and clears the hash (no
-  network needed). While "Match OpenMasjidOS" is on, it also polls `GET <base>/api/public/appearance`
-  (~45 s and on focus) so live dashboard theme/wallpaper changes follow.
+  network needed). While "Match OpenMasjidOS" is on, it also polls our own `GET /api/appearance`
+  (~45 s and on focus, and before sign-in), which the server reads from the platform, so live dashboard theme/wallpaper changes follow.
 - **Single sign-on (identity-bound)** — the platform's `omos_session` cookie reaches us (same host,
   different port = same-site). The backend validates it **server-to-server** against
   `GET <base>/api/auth/session` (`fabric.ts`; positive results cached ~45 s, and outbound probes capped at

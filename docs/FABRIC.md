@@ -178,7 +178,8 @@ GET /api/public/appearance
 - For an app's **browser** to read it cross-origin, send
   `Access-Control-Allow-Origin: *` (or echo the app origin) on **this route only** —
   do not widen CORS to authenticated routes (especially not `/api/auth/session`).
-- Apps poll this occasionally (or on focus) to follow live theme/wallpaper changes.
+- Apps poll this occasionally (or on focus) to follow live theme/wallpaper changes. Display does it from its
+  own server (`GET /api/appearance`), because its panel is https and the platform's address is not.
 - The platform already persists these in its prefs store (`packages/ui/src/lib/prefs.ts`);
   this endpoint just exposes the presentation subset.
 

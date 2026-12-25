@@ -13,6 +13,17 @@ CLAUDE.md § *The changelog has two audiences*.
 ## Unreleased
 
 ### Added
+- **Add a donation QR slide.** If you use OpenMasjid Donations, press **Add a donation QR slide** under a
+  timetable's announcement slideshow and choose an appeal. The screen shows its name, a code to scan and
+  the web address it opens. When the appeal closes its slide goes away by itself, and comes back if you
+  open it again. OpenMasjid Donations must be shared online, or a phone could not open the link.
+- **A second timetable already knows your masjid.** It starts with the first one's masjid name, location,
+  calculation method, Adhan adjustments, time zone, language and logo. Check the Iqamah times, which are
+  not copied; use Duplicate for those.
+- **The Schedule page's time zone is filled in from your first timetable** if it was never set. If you
+  already have schedules it is left as it is, and Settings says so.
+- **A link back to your OpenMasjidOS dashboard** in the account menu and on the sign-in page. Where
+  Settings says to go to OpenMasjidOS, that is now a link too.
 - **The Companion app can now follow your masjid's calculation.** When another OpenMasjid app reads
   a timetable, it is now also told how the prayer times are calculated — the method and its Fajr
   and Isha angles, the Asr school and your Adhan delays — so a phone working out times wherever it
@@ -27,6 +38,9 @@ CLAUDE.md § *The changelog has two audiences*.
   off the wall.
 
 ### Fixed
+- **The panel now follows your dashboard's colours before you sign in, and over HTTPS.** Opened directly,
+  it kept its own look, because the browser blocked it from asking OpenMasjidOS.
+- **Duplicating a timetable copies its slideshow pictures.** They were left behind.
 - **On Fridays, the countdown between midnight and Fajr is to Fajr again.** It was counting to
   Jumu'ah instead.
 - **Isha after midnight is no longer lost.** Where summer nights are short and Isha falls after

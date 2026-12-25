@@ -35,10 +35,13 @@ import path from 'node:path';
  * admin account and carries its own proof — a setup code on a Pi, the platform-reachability guard
  * on a server (CLAUDE.md §4). `login` is the sign-in itself. `logout` only clears a cookie.
  *
+ * A server has one more: `appearance`, the dashboard's theme, wallpaper and accent, which the
+ * sign-in page itself is drawn with. It is public at the platform too and names nobody.
+ *
  * Everything else — every route that reads a timetable, changes a screen, reaches a device or
  * spends a credential — belongs below the line.
  */
-const PUBLIC_API = ['/api/session', '/api/setup', '/api/login', '/api/logout'];
+const SIGN_IN = ['/api/session', '/api/setup', '/api/login', '/api/logout'];
 
 /** Every `/api/…` literal this handler matches on, in source order. */
 function apiRoutes(src: string): { path: string; line: number }[] {
@@ -69,11 +72,11 @@ function gateLine(src: string, file: string): number {
   return hits[0].line;
 }
 
-for (const [label, file] of [
-  ['the display server', path.resolve(__dirname, 'api.ts')],
-  ['a standalone Pi', path.resolve(__dirname, 'pi', 'panel.ts')],
+for (const [label, file, PUBLIC_API] of [
+  ['the display server', path.resolve(__dirname, 'api.ts'), [...SIGN_IN, '/api/appearance']],
+  ['a standalone Pi', path.resolve(__dirname, 'pi', 'panel.ts'), SIGN_IN],
 ] as const) {
-  test(`${label}: only the four sign-in routes are reachable without a session`, () => {
+  test(`${label}: only ${PUBLIC_API.join(', ')} are reachable without a session`, () => {
     const src = fs.readFileSync(file, 'utf8');
     const gate = gateLine(src, file);
     const open = apiRoutes(src)

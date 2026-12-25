@@ -38,6 +38,8 @@ import { LoginLimiter, WrongGuessCap } from '../rateLimit';
 import { PI_CAPABILITIES } from '../capabilities';
 import { statePayload, type ScreenStatuses } from '../statePayload';
 import { createVolunteerApi } from '../volunteerApi';
+import { adoptScheduleZone } from '../scheduler';
+import type { Timetable } from '../types';
 import { locationError, normTimetable, normTv, normSettings, normSource, normSchedule } from '../validate';
 import {
   saveLogo,
@@ -722,7 +724,13 @@ export function createPiPanel(deps: PanelDeps) {
       for (const c of collections) {
         if (pathname === c.path && method === 'POST') {
           const made = c.norm(body) as never;
-          store.update((db) => void (db[c.key] as unknown[]).push(made));
+          // The same two starting points as on a server: the first timetable's logo and time zone.
+          const logo = c.key === 'timetables' ? store.db.timetables[0]?.logoImage : '';
+          if (logo) (made as Timetable).logoImage = copyAsset(logo, (made as Timetable).id, 'logo');
+          store.update((db) => {
+            if (c.key === 'schedules') adoptScheduleZone(db);
+            (db[c.key] as unknown[]).push(made);
+          });
           return saved(made);
         }
         if (pathname.startsWith(`${c.path}/`)) {
