@@ -78,8 +78,8 @@ test('a genuinely slower device does move the rate', () => {
 });
 
 test('the rate follows the device when the timetable changes underneath it', () => {
-  // Switching a screen from 1080p to 720p roughly halves the work; the agent should speed back
-  // up on its own rather than staying slow until it is restarted.
+  // Switching a screen to a lighter design cuts the work; the agent should speed back up on its own
+  // rather than staying slow until it is restarted.
   const c = new RenderCadence();
   for (let i = 0; i < 9; i++) c.record(1200);
   assert.ok(c.intervalMs() > TARGET_INTERVAL_MS);
@@ -100,12 +100,12 @@ test('one frame is not a measurement', () => {
 test('a screen that has been slowed down says so, and says what to do about it', () => {
   // A screen quietly updating every three seconds looks BROKEN to whoever walks past it, and
   // the fix is one click in a place they would never think to look.
-  assert.equal(cadenceAdvice(1000, '1080p'), null, 'nothing to say when it is keeping up');
-  const advice = cadenceAdvice(2500, '1080p');
-  assert.ok(advice?.includes('720p'), 'the advice has to name the fix');
+  assert.equal(cadenceAdvice(1000, 'modern'), null, 'nothing to say when it is keeping up');
+  const advice = cadenceAdvice(2500, 'modern');
+  assert.ok(advice?.includes('Simple design'), 'the advice has to name the fix');
   assert.ok(advice?.includes('2.5s'));
-  // Already at 720p: there is no cheaper setting to suggest, so do not suggest one.
-  assert.ok(!cadenceAdvice(2500, '720p')?.includes('720p would'));
+  // Already on it: there is nothing lighter to suggest, so do not suggest it.
+  assert.ok(!cadenceAdvice(2500, 'simple')?.includes('Simple design'));
 });
 
 // ── what it draws with ───────────────────────────────────────────────────────

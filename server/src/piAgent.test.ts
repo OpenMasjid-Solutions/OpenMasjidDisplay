@@ -234,6 +234,15 @@ test('a Pi showing a timetable gets the timetable, and no stream', () => {
   assert.ok(Buffer.byteLength(JSON.stringify(st)) < 4096);
 });
 
+test('a screen hung on its side tells its Pi which way to turn the picture', () => {
+  const tv = normTv({ name: 'Hall', kind: 'pi', rotate: 270 });
+  const d = db([tv]);
+  const { device } = enrolDevice(d, { deviceId: 'pi_1' }, NOW);
+  device.token = makeDeviceToken();
+  const st = piState(d, device, tv, NOW, { basePrefix: '', clockSuspect: false, bgLight: false, autoAccent: null, fontNames: [], fontFamilies: { default: 'DejaVu Sans', serif: 'DejaVu Sans', sansSerif: 'DejaVu Sans' } });
+  assert.equal(st.rotate, 270);
+});
+
 test('an adopted device with no screen yet is simply off', () => {
   const d = db();
   const { device } = enrolDevice(d, { deviceId: 'pi_1' }, NOW);

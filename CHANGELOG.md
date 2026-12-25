@@ -13,6 +13,11 @@ CLAUDE.md § *The changelog has two audiences*.
 ## Unreleased
 
 ### Added
+- **Turn the picture for a TV hung upright.** On a Raspberry Pi screen, open **Screens → Edit** and choose
+  how the TV is hung. A portrait timetable then fills the whole TV instead of a strip down the middle, and
+  cameras and messages turn with it. Every screen starts as it was until you choose.
+- **The Simple design shows your location** under the masjid name, if you have set one, and its countdown
+  names the prayer: "14 minutes until Maghrib".
 - **Add a donation QR slide.** If you use OpenMasjid Donations, press **Add a donation QR slide** under a
   timetable's announcement slideshow and choose an appeal. The screen shows its name, a code to scan and
   the web address it opens. When the appeal closes its slide goes away by itself, and comes back if you
@@ -38,6 +43,16 @@ CLAUDE.md § *The changelog has two audiences*.
   off the wall.
 
 ### Fixed
+- **The Arabic prayer names no longer run into the English ones** in the Modern design, including names you
+  have changed yourself. A very long name is made smaller, so it stays clear of the times.
+- **A Raspberry Pi on a 4K TV keeps up.** It took about twenty seconds to draw each picture. It now draws
+  at 1080p and fills the 4K screen.
+- **A change you save on a Raspberry Pi shows sooner**, and its clock moves on more often. The screen
+  used to wait out its full pause between pictures before it looked for a change.
+- **The colon in the clock no longer disappears** on a Raspberry Pi that cannot redraw every second.
+- **A Raspberry Pi asking for the masjid location now shows the address of its own panel**, and the last
+  line of the setup screen is centred.
+- **The Raspberry Pi installer counts its steps correctly** when a screen runs on its own.
 - **The panel now follows your dashboard's colours before you sign in, and over HTTPS.** Opened directly,
   it kept its own look, because the browser blocked it from asking OpenMasjidOS.
 - **Duplicating a timetable copies its slideshow pictures.** They were left behind.

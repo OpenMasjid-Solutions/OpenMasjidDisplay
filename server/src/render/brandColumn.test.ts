@@ -184,16 +184,19 @@ test('the Simple column counts down in words, with no wheel', () => {
   }
 });
 
-test('Simple and Modern word the countdown identically', () => {
-  // The two designs draw it from one function precisely so this holds; a masjid running one
-  // screen of each must not be told the same thing two different ways.
+test('Simple and Modern count the same time, and only Simple has to name the prayer', () => {
+  // The two designs draw it from one function precisely so the amount agrees. Modern's ring already
+  // carries the prayer's name; Simple has no ring, so its line does.
   const words = (layout: string) =>
     runs(renderDisplaySvg(tt({ layout }), FRI, {}))
       .filter((r) => r.body.startsWith('UNTIL ') || /^(SECOND|MINUTE|HOUR)S?$/.test(r.body))
       .map((r) => r.body);
   const simple = words('simple');
   assert.ok(simple.length >= 2, 'the countdown is drawn at all');
-  assert.deepEqual(simple, words('modern'));
+  const modern = words('modern');
+  assert.deepEqual(simple.slice(0, -1), modern.slice(0, -1));
+  assert.equal(modern.at(-1), "UNTIL JUMU'AH");
+  assert.equal(simple.at(-1), "UNTIL 2ND JUMU'AH");
 });
 
 test('a forty-character prayer name overlaps nothing in the narrowest column', () => {

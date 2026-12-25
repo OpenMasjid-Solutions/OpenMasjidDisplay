@@ -101,7 +101,7 @@ serves, so anything you learn here carries over if you add a server later.
 | | |
 |---|---|
 | **Timetables** | prayer times — calculated, typed, or uploaded. Iqamah schedules, Jumu'ah, the masjid name and logo. |
-| **Screens** | this screen: its design, orientation, language, what it is showing right now |
+| **Screens** | this screen: what it is showing right now, and which way the TV is hung |
 | **Media** | cameras (RTSP) and the HDMI input, if you have a capture device |
 | **Schedule** | what to show and when — the timetable in the day, a camera at Fajr, anything you like |
 | **Settings** | wallpaper, theme, Wi-Fi, the volunteer PIN, the schedule time zone, and a Display server to join |

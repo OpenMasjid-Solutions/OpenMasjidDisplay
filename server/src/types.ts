@@ -556,6 +556,9 @@ export interface Tv {
   kind?: TvKind;
   /** for kind 'pi': the paired device driving this screen */
   piDeviceId?: string;
+  /** for kind 'pi', a television hung on its side: degrees CLOCKWISE the agent turns the picture.
+   *  absent = upright. See pi/raster.ts `rotateFrame`. */
+  rotate?: 90 | 270;
   /**
    * Unguessable id for a `web` screen's public URL (/s/<token>).
    *

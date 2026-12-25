@@ -25,6 +25,7 @@
 import fs from 'node:fs';
 import zlib from 'node:zlib';
 import { readFbset } from './fbset';
+import type { Rotate } from './raster';
 
 /** Where the kernel publishes the framebuffer's layout. */
 const SYS = '/sys/class/graphics/fb0';
@@ -123,7 +124,6 @@ export function parseGeometry(
   return { width, height, bpp, stride: rowBytes };
 }
 
-/** Read the attached screen's actual layout, or null if there is no framebuffer here. */
 /** Everything the kernel says about the framebuffer, verbatim — for the log. A picture that is
  *  the right shape but in the wrong place is decided entirely by these four values, and none of
  *  them can be guessed at from a development machine. */
@@ -228,6 +228,39 @@ export function packFrame(src: Uint8Array, geo: FbGeometry): Buffer {
 }
 
 /**
+ * How many screen pixels each drawn pixel covers, per axis: 1 up to 1440p, 2 on a 4K screen.
+ *
+ * Drawing at 3840x2160 costs a Pi 4 around ten seconds a frame, and the layouts are designed at
+ * 1080p anyway, so a 4K screen is drawn at 1080p and every pixel doubled — what the television
+ * would do itself if it were sent 1080p.
+ */
+export function pixelScale(geo: FbGeometry): number {
+  return Math.max(1, Math.floor(Math.max(geo.width, geo.height) / 1920));
+}
+
+/** Pack a frame drawn at 1/`pixelScale` of the screen, repeating every pixel to fill it. Packed
+ *  first and repeated after, so the costly half runs on a quarter of the pixels. */
+export function packScaled(src: Uint8Array, geo: FbGeometry): Buffer {
+  const k = pixelScale(geo);
+  if (k === 1) return packFrame(src, geo);
+  const bytes = geo.bpp / 8;
+  const w = Math.floor(geo.width / k);
+  const h = Math.floor(geo.height / k);
+  const small = packFrame(src, { width: w, height: h, bpp: geo.bpp, stride: w * bytes });
+  const out = Buffer.alloc(geo.stride * geo.height);
+  const Px = geo.bpp === 32 ? Uint32Array : Uint16Array;
+  const from = new Px(small.buffer as ArrayBuffer, small.byteOffset, w * h);
+  const row = new Px(w * k);
+  const rowBytes = new Uint8Array(row.buffer);
+  for (let y = 0; y < h; y++) {
+    let d = 0;
+    for (let s = y * w; s < (y + 1) * w; s++) for (let i = 0; i < k; i++) row[d++] = from[s];
+    for (let i = 0; i < k; i++) out.set(rowBytes, (y * k + i) * geo.stride);
+  }
+  return out;
+}
+
+/**
  * A cheap fingerprint of the current layout, for noticing that it changed.
  *
  * Three small sysfs reads, so it costs nothing to check before every frame. Deliberately not
@@ -316,11 +349,11 @@ export class Framebuffer {
     return next;
   }
 
-  /** Draw an RGBA frame. Returns false rather than throwing: a failed frame is a dropped frame,
-   *  not a reason to take the screen down. */
+  /** Draw an RGBA frame made at 1/`pixelScale` of the screen's size. Returns false rather than
+   *  throwing: a failed frame is a dropped frame, not a reason to take the screen down. */
   draw(rgba: Uint8Array): boolean {
     try {
-      const buf = packFrame(rgba, this.geo);
+      const buf = packScaled(rgba, this.geo);
       let off = 0;
       while (off < buf.length) {
         const n = fs.writeSync(this.fd, buf, off, buf.length - off, off);
@@ -403,7 +436,7 @@ export function framebufferPngError(): string {
  * 16`), so the channels are unpacked and scaled rather than copied. A 32bpp board is handled too
  * because the same agent is meant to survive a different one.
  */
-export function framebufferPng(shrink = 1): Buffer | null {
+export function framebufferPng(shrink = 1, rotate: Rotate = 0): Buffer | null {
   try {
     // The SAME geometry the drawing path uses, rather than a second reading of sysfs next to it.
     // Two readers of the same three files drift, and this one had already drifted: it went straight
@@ -438,9 +471,12 @@ export function framebufferPng(shrink = 1): Buffer | null {
      * the footnote line — and the result is put back onto the 5/6/5 grid the source already lived on.
      * That costs 14 KB against sampling and buys back three quarters of the file.
      */
-    const step = Math.max(1, Math.min(4, Math.floor(shrink)));
-    const w = Math.floor(fw / step);
-    const h = Math.floor(fh / step);
+    const step = Math.max(1, Math.min(4, Math.floor(shrink) * pixelScale(geo)));
+    const cols = Math.floor(fw / step);
+    const rows = Math.floor(fh / step);
+    // Turned back the way the room sees it, or a preview of an upright screen lies on its side.
+    const w = rotate ? rows : cols;
+    const h = rotate ? cols : rows;
     if (!w || !h) return null;
     const bytes = bpp / 8;
 
@@ -454,10 +490,12 @@ export function framebufferPng(shrink = 1): Buffer | null {
         let r = 0;
         let g = 0;
         let b = 0;
+        const bx = rotate === 90 ? cols - 1 - y : rotate === 270 ? y : x;
+        const by = rotate === 90 ? x : rotate === 270 ? rows - 1 - x : y;
         for (let sy = 0; sy < step; sy++) {
-          const base = (y * step + sy) * stride;
+          const base = (by * step + sy) * stride;
           for (let sx = 0; sx < step; sx++) {
-            const px = x * step + sx;
+            const px = bx * step + sx;
             if (bpp === 16) {
               const v = fb.readUInt16LE(base + px * 2);
               r += (((v >> 11) & 31) * 255) / 31;

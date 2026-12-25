@@ -39,6 +39,7 @@ import {
   framebufferPng,
   framebufferPngError,
   FB_DEVICE,
+  pixelScale,
   type FbGeometry,
 } from './framebuffer';
 import { VideoPlayer } from './video';
@@ -51,7 +52,7 @@ import { Store, rid } from '../store';
 import { standaloneAssets, standaloneContent, rebootDue } from './standalone';
 import { clockSuspect } from '../clockFloor';
 import { fontOptions } from '../render/fonts';
-import { fitMode, blitCentered } from './raster';
+import { fitMode, blitCentered, rotateFrame, type Rotate } from './raster';
 import { deviceFacts, type DeviceFacts } from './device';
 import { netFacts, scanNetworks, type NetFacts, type AccessPoint } from './network';
 import { makeControl, readWifiResult, isWifiAction, rootHasTrustedServer } from './control';
@@ -61,7 +62,7 @@ import { makeControl, readWifiResult, isWifiAction, rootHasTrustedServer } from 
 const { requestPrivileged, requestWifi } = makeControl((...a) => log(...(a as [string, ...unknown[]])));
 import { piStats } from './stats';
 import { AssetCache } from './assetCache';
-import { RenderCadence, cadenceAdvice } from './cadence';
+import { RenderCadence, cadenceAdvice, waitAfterFrame, FrameWait, TARGET_INTERVAL_MS } from './cadence';
 import { renderDisplaySvg, activeSlide, frostedBackgroundSvg, dimsFor } from '../render/svg';
 import type { Timetable } from '../types';
 import {
@@ -144,6 +145,8 @@ interface PiStateWire {
   clockSuspect: boolean;
   pollMs: number;
   screenName: string;
+  /** absent from a server older than this agent */
+  rotate?: Rotate;
   /** Turn the output off overnight, enforced by the agent from its own clock — see
    *  applyDisplaySchedule for why it is not the panel that sends the command at the moment. */
   displaySchedule?: { enabled: boolean; offAt: string; onAt: string };
@@ -188,27 +191,32 @@ interface PiStateWire {
 /**
  * The television, as far as the rest of this file is concerned: hand it an SVG, it appears.
  *
- * Holding the framebuffer open and the geometry alongside it keeps the fitting decision in one
- * place. The geometry is read once at startup rather than per frame — it only changes when
- * somebody swaps the television, and that comes with a reboot.
+ * Holding the framebuffer open here keeps the fitting decision in one place.
  */
 class Screen {
-  private constructor(
-    private readonly fb: Framebuffer,
-    readonly geo: FbGeometry,
-  ) {}
+  /** How the picture is turned for a set hung on its side. On the screen rather than on a frame,
+   *  so every message card is turned with the timetable. */
+  rotate: Rotate = 0;
+
+  private constructor(private readonly fb: Framebuffer) {}
 
   static open(): Screen | null {
     const fb = Framebuffer.open();
-    return fb ? new Screen(fb, fb.geo) : null;
+    return fb ? new Screen(fb) : null;
+  }
+
+  /** The layout NOW: a television can change mode while we run — see Framebuffer.refresh. */
+  get geo(): FbGeometry {
+    return this.fb.geo;
   }
 
   /**
-   * Rasterise and draw, returning how long the rasterising took.
+   * Rasterise and draw, returning how long that took.
    *
-   * That number is the input to the whole cadence decision, so it is measured around the resvg
-   * call alone — not the framebuffer write, which is a memcpy, and not the SVG building, which
-   * is string concatenation. Returns null on a dropped frame; never throws, because the caller's
+   * That number is the input to the whole cadence decision, so it covers everything a frame costs
+   * except building the SVG, which is string concatenation. Turning and packing the pixels are
+   * loops over all of them, not a memcpy, and leaving them out had a slow screen promising a rate
+   * it could not keep. Returns null on a dropped frame; never throws, because the caller's
    * next move is always "try again shortly" regardless.
    */
   show(
@@ -232,9 +240,16 @@ class Screen {
       const srcW = m ? Number(m[1]) : 1920;
       const srcH = m ? Number(m[2]) : 1080;
 
+      // The canvas: the screen, shrunk on a 4K one (see pixelScale) and on its side for a turned one.
+      const k = pixelScale(this.geo);
+      const fbW = Math.floor(this.geo.width / k);
+      const fbH = Math.floor(this.geo.height / k);
+      const w = this.rotate ? fbH : fbW;
+      const h = this.rotate ? fbW : fbH;
+
       const t0 = process.hrtime.bigint();
       const img = new Resvg(svg, {
-        fitTo: fitMode(srcW, srcH, this.geo.width, this.geo.height),
+        fitTo: fitMode(srcW, srcH, w, h),
         font: fontFiles.length
           ? {
               // The server's own curated faces, fetched from it. NOT the system fonts: resvg
@@ -265,10 +280,9 @@ class Screen {
             // sent them; this makes the screens BEFORE that point work the same way.
             fontOptions(),
       }).render();
-      const ms = Number(process.hrtime.bigint() - t0) / 1e6;
-
-      const frame = blitCentered(img.pixels, img.width, img.height, this.geo.width, this.geo.height);
-      return this.fb.draw(frame) ? ms : null;
+      const frame = rotateFrame(blitCentered(img.pixels, img.width, img.height, w, h), w, h, this.rotate);
+      const drawn = this.fb.draw(frame);
+      return drawn ? Number(process.hrtime.bigint() - t0) / 1e6 : null;
     } catch (e) {
       log('could not draw a frame:', (e as Error).message);
       return null;
@@ -488,7 +502,7 @@ async function runCommand(
   // No privilege at all: the agent is already in the video group, because drawing is its job.
   if (cmd.action === 'screenshot') {
     log('taking a screenshot for the dashboard');
-    await sendScreenshot(cfg);
+    await sendScreenshot(cfg, live);
     return;
   }
 
@@ -650,8 +664,8 @@ function displayIsOff(): boolean {
 /** Send a screenshot to the dashboard. Its own route, for the same reason the journal has one: it is
  *  a few hundred kilobytes and wanted occasionally, and sharing the check-in would force that cap up
  *  for every screen on every poll. */
-async function sendScreenshot(cfg: AgentConfig, shrink = PREVIEW_SHRINK): Promise<void> {
-  const png = framebufferPng(shrink);
+async function sendScreenshot(cfg: AgentConfig, live: Live): Promise<void> {
+  const png = framebufferPng(PREVIEW_SHRINK, live.state?.rotate);
   if (!png) {
     log('could not read the framebuffer for a screenshot:', framebufferPngError() || 'no reason given');
     return;
@@ -1219,6 +1233,7 @@ class Live {
    *  TRANSITIONS, which is right while running and wrong immediately after a boot — see
    *  applyDisplaySchedule. */
   scheduleReconciled = false;
+  readonly frameWait = new FrameWait();
 
   serverTime(): Date {
     return new Date(Date.now() + this.clockOffsetMs);
@@ -1337,7 +1352,7 @@ function imageFor(live: Live, pathOrNull: string | null): string | null {
 
 /** One frame. Returns how long rasterising took, for the cadence.
  *  Null when nothing was drawn — a dropped frame is not a measurement. */
-function drawFrame(screen: Screen | null, live: Live): number | null {
+function drawFrame(screen: Screen | null, live: Live, intervalMs: number, panelUrl?: string): number | null {
   const st = live.state;
   if (!screen || !st) return null;
 
@@ -1376,6 +1391,8 @@ function drawFrame(screen: Screen | null, live: Live): number | null {
     logo: imageFor(live, st.assets.logo),
     announcement: imageFor(live, annUrl),
     bgLight: st.bgLight,
+    steady: intervalMs > TARGET_INTERVAL_MS,
+    panelUrl,
     ...(st.autoAccent ? { autoAccent: st.autoAccent } : {}),
     // NOT tickerBandOnly. That mode exists for pipelines where something else composites the
     // moving text over the band — ffmpeg for the video path, CSS for a browser screen. Here
@@ -1395,6 +1412,11 @@ function drawFrame(screen: Screen | null, live: Live): number | null {
  */
 function lostBadge(live: Live, svg: string): string {
   return live.stale() ? withConnectionLost(svg) : svg;
+}
+
+/** Everything in the state that changes the picture, for noticing that it did. */
+function whatToDraw(st: PiStateWire | null): string {
+  return JSON.stringify([st?.content, st?.timetable, st?.assets, st?.stream, st?.rotate, st?.bgLight, st?.autoAccent]);
 }
 
 /**
@@ -1492,7 +1514,9 @@ async function runAdopted(
       }
 
       const first = !live.state;
+      const changed = !first && whatToDraw(live.state) !== whatToDraw(st);
       live.state = st;
+      if (screen) screen.rotate = st.rotate ?? 0;
       live.clockOffsetMs = st.serverNow - Date.now();
       live.lastPollOk = Date.now();
       pollMs = typeof st.pollMs === 'number' && st.pollMs >= 1000 ? st.pollMs : POLL_MS;
@@ -1512,13 +1536,14 @@ async function runAdopted(
       await resolveAssets(live, cache, cfg.server).catch(() => {
         /* a missing image draws the themed scene instead; the next poll tries again */
       });
+      if (changed) live.frameWait.wake();
       // Somebody is watching this screen in the dashboard. Send a frame, and poll fast enough for
       // it to look live — the same fast-poll window a console uses, re-armed on every frame for as
       // long as the panel keeps saying somebody is there. Both ends expire: the panel stops
       // refreshing previewUntil when its window closes, and this stops the moment that lapses.
       if (st.previewUntil && Date.now() < st.previewUntil) {
         live.fastPollUntil = Date.now() + 30_000;
-        await sendScreenshot(cfg).catch(() => {
+        await sendScreenshot(cfg, live).catch(() => {
           /* a dropped frame is not worth a log line once a second */
         });
       }
@@ -1581,7 +1606,7 @@ async function runAdopted(
       // ffmpeg draws straight to the framebuffer; anything we painted would be a flicker over it.
       const stream = live.state.stream;
       if (stream && screen) {
-        player.play(stream.url, screen.geo);
+        player.play(stream.url, screen.geo, screen.rotate);
         const st = player.status();
         if (st.playing) {
           cameraDownSince = 0;
@@ -1622,12 +1647,12 @@ async function runAdopted(
       }
       player.stop();
 
-      const ms = drawFrame(screen, live);
+      const ms = drawFrame(screen, live, cadence.intervalMs());
       if (ms !== null) cadence.record(ms);
 
       const interval = cadence.intervalMs();
       if (cadence.settled()) {
-        const advice = cadenceAdvice(interval, live.state.timetable?.quality ?? '1080p');
+        const advice = cadenceAdvice(interval, live.state.timetable?.layout ?? '');
         if (advice && advice !== advised) {
           log(advice);
           advised = advice;
@@ -1635,10 +1660,7 @@ async function runAdopted(
           advised = '';
         }
       }
-      // Subtract what drawing already cost, so the *interval* is honoured rather than the gap
-      // between frames — otherwise a 400ms frame at a 1s interval ticks every 1.4s and the clock
-      // visibly drifts behind the second it is showing.
-      await sleep(Math.max(50, interval - (ms ?? 0)));
+      await live.frameWait.wait(waitAfterFrame(interval, ms));
     }
   };
 
@@ -1737,6 +1759,7 @@ function localState(store: Store, live: Live): void {
     clockSuspect: clockSuspect(),
     pollMs: POLL_MS,
     screenName: tv?.name ?? '',
+    rotate: tv?.rotate,
     // shortcut: no overnight display schedule yet — that lives on the screen record the server
     // keeps, and a standalone screen has no panel for it until the Screens page learns its
     // one-screen form. Upgrade with that page.
@@ -1908,8 +1931,10 @@ async function runStandalone(screen: Screen | null, cfg: AgentConfig, facts: Dev
   log(`fonts: ${live.fontFiles.length} file(s)${arabic ? '' : ' — NO ARABIC FACE; Arabic and Urdu text will draw as empty boxes'}`);
 
   const cadence = new RenderCadence();
+  store.onChange(() => live.frameWait.wake());
 
   for (;;) {
+    if (screen) screen.rotate = store.db.tvs[0]?.rotate ?? 0;
     /**
      * Has somebody pointed this screen at a display server?
      *
@@ -2023,7 +2048,7 @@ async function runStandalone(screen: Screen | null, cfg: AgentConfig, facts: Dev
      */
     const stream = live.state?.stream;
     if (stream && screen) {
-      player.play(stream.url, screen.geo);
+      player.play(stream.url, screen.geo, screen.rotate);
       const st = player.status();
       if (st.playing) {
         cameraDownSince = 0;
@@ -2066,9 +2091,9 @@ async function runStandalone(screen: Screen | null, cfg: AgentConfig, facts: Dev
     const { width: fw, height: fh } = dimsFor(live.state.timetable.orientation, live.state.timetable.quality);
     if (bg && (live.frostedSrc !== bg || live.frostedDims !== `${fw}x${fh}`)) frostOnce(live, bg, fw, fh);
 
-    const ms = drawFrame(screen, live);
+    const ms = drawFrame(screen, live, cadence.intervalMs(), facts.ip ? `http://${facts.ip}` : undefined);
     if (ms !== null) cadence.record(ms);
-    await sleep(cadence.intervalMs());
+    await live.frameWait.wait(waitAfterFrame(cadence.intervalMs(), ms));
   }
 }
 

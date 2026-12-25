@@ -349,6 +349,9 @@ test('the slow steps announce themselves before they run', () => {
   const declared = Number(/^STEPS=(\d+)$/m.exec(tpl)?.[1]);
   const calls = (tpl.match(/^step /gm) ?? []).length;
   assert.equal(calls, declared, 'the step counter must match the number of steps');
+  // A standalone screen skips the one about trusting a server, and counted [1/9] to [8/9] then Done.
+  assert.match(tpl, /\[ "\$STANDALONE" = 1 \] && STEPS=\$\(\(STEPS - 1\)\)/);
+  assert.ok(!/^\s*(say|step) .*Pi 3/m.test(tpl), 'and says nothing about a board it refuses');
   assert.ok(!/npm install[^\n]*>\s*\/dev\/null/.test(tpl), 'the npm install must not be silent either');
 });
 

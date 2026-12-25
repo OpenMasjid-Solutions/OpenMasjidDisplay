@@ -168,6 +168,10 @@ picture with a full-screen message, which hid times that were still right.) What
 is that a change made in the dashboard may not have arrived yet. A camera the Pi is playing
 directly carries no badge — there is nothing of the agent's drawn over it.
 
+**It can turn the picture.** For a TV hung upright, **Screens → Edit → How the TV is hung** turns
+timetables, cameras and messages to match, within a few seconds and with no restart. Only the first
+setup code is always drawn the normal way, because the panel is not reachable until it is typed in.
+
 **It uses the masjid's clock, not its own.** A Pi has no battery-backed clock, so after a power cut
 its idea of the time is whenever the memory card was last written. Prayer times are computed
 against the display server's time.
@@ -189,7 +193,7 @@ put back automatically and the screen carries on.
 ## Performance
 
 Rasterising a **1080p** timetable was measured at about **110 ms** on a modern desktop with the
-bundled fonts, and **62 ms** at 720p. A Pi 3 B+ is substantially slower than that desktop.
+bundled fonts. A Pi 4 takes about 950 ms for the Modern design.
 
 So the agent does not assume a frame rate. It **measures how long its own drawing takes** and picks
 a rate it can sustain, holding the share of the machine constant rather than the frame rate —
@@ -200,11 +204,15 @@ countdown runs in mm:ss. If a Pi cannot manage that it says so in its log and na
 
 ```
 Drawing takes long enough that this screen updates every 2.5s rather than every second.
-Setting this timetable to 720p would roughly halve the work.
+The Simple design takes less work to draw.
 ```
 
-**If a screen feels sluggish, set that timetable to 720p.** On a television across a hall the
-difference is close to invisible, and it roughly halves the work.
+**If a screen feels sluggish, try the Simple design.** Setting the timetable to 720p does not help
+here: the Pi draws at the television's size either way.
+
+**A 4K television is drawn at 1080p**, with every pixel doubled to fill it. Drawing at full 4K took a
+Pi 4 about ten seconds a frame. If a screen cannot redraw every second, the clock's colon stays lit
+rather than blinking.
 
 **H.265 goes to the hardware decoder; H.264 is decoded in software, on purpose.** That is the
 opposite of what you would guess, and it was measured rather than assumed — see
@@ -308,6 +316,10 @@ certificate* above. Re-running the installer is the fix — older versions gave 
 **Arabic shows as empty boxes.** The fonts are fetched from the display server on first run; the
 log says `fonts ready: N face(s)` when that has happened. If it has not, the Pi could not reach
 the server for them.
+
+**The picture is a narrow strip, or upside down.** The TV is hung upright and the screen does not know
+which way it was turned. **Screens → Edit → How the TV is hung**; if the picture is upside down, choose
+the other side.
 
 **The clock updates slowly.** Expected on a Pi 3 (one set up before the board check) at 1080p — see
 *Performance*.

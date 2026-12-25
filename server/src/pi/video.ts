@@ -26,6 +26,7 @@
 import { spawn, execFileSync, type ChildProcess } from 'node:child_process';
 import { killWhenSilent, PROGRESS_ARGS } from '../frameWatch';
 import type { FbGeometry } from './framebuffer';
+import type { Rotate } from './raster';
 import { chooseDecode, decodeArgs, hwCaps, parseProbe, type DecodePlan, type SourceInfo } from './decode';
 
 /**
@@ -189,9 +190,12 @@ function pixFmt(bpp: number): string {
 export function videoArgs(
   url: string,
   geo: FbGeometry,
-  opts: { plan: DecodePlan; device: string; timeoutFlag?: string | null },
+  opts: { plan: DecodePlan; device: string; timeoutFlag?: string | null; rotate?: Rotate },
 ): string[] {
   const { width: w, height: h } = geo;
+  // Turned with the timetable. Before the scale, so the scale and pad still land on the
+  // framebuffer's exact size; after the fps cap, so it runs on fewer frames.
+  const turn = opts.rotate === 90 ? 'transpose=1,' : opts.rotate === 270 ? 'transpose=2,' : '';
   return [
     '-hide_banner',
     '-loglevel',
@@ -249,7 +253,7 @@ export function videoArgs(
     // 268 distinct 16-bit colours, so there is no banding either way. (An earlier comparison across
     // separate live runs appeared to show a difference; it was comparing different moments of a
     // moving picture, not different conversions.)
-    `fps=${CAMERA_FPS},scale=${w}:${h}:force_original_aspect_ratio=decrease:flags=area,pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2,format=${pixFmt(
+    `fps=${CAMERA_FPS},${turn}scale=${w}:${h}:force_original_aspect_ratio=decrease:flags=area,pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2,format=${pixFmt(
       geo.bpp,
     )}`,
     '-f',
@@ -470,6 +474,7 @@ export class VideoPlayer {
   private proc: ChildProcess | null = null;
   private url = '';
   private geo: FbGeometry | null = null;
+  private rotate: Rotate = 0;
   private stopped = true;
   /** What was decided for this camera. Null until the source has been probed. */
   private plan: DecodePlan | null = null;
@@ -511,11 +516,13 @@ export class VideoPlayer {
 
   /** Start, or switch to a different camera. A no-op when already playing this one, so it can be
    *  called on every poll without restarting the picture every five seconds. */
-  play(url: string, geo: FbGeometry): void {
-    if (!this.stopped && this.url === url && this.geo?.width === geo.width) return;
+  play(url: string, geo: FbGeometry, rotate: Rotate = 0): void {
+    // The filter chain is fixed when ffmpeg starts, so a turned screen is a new start.
+    if (!this.stopped && this.url === url && this.geo?.width === geo.width && this.rotate === rotate) return;
     this.stop();
     this.url = url;
     this.geo = geo;
+    this.rotate = rotate;
     this.stopped = false;
     this.pictureAt = Date.now();
     this.lost = false;
@@ -620,6 +627,7 @@ export class VideoPlayer {
       plan,
       device: this.device,
       timeoutFlag: socketTimeoutFlag(this.ffmpeg),
+      rotate: this.rotate,
     });
     this.startedAt = Date.now();
     this.log(

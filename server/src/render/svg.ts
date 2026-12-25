@@ -107,6 +107,27 @@ export function approxWidth(s: string, size: number): number {
   return w * size;
 }
 
+/**
+ * How wide a BOLD word really is — for placing something directly after it.
+ *
+ * `approxWidth` is fitted to regular type and falls about a sixth short of Noto Sans Bold, so the
+ * Arabic gloss measured from it landed on the end of "Maghrib" and "Dhuhr". These are the face's
+ * own advances, rounded up, so whatever comes next always starts past the word.
+ */
+export function boldWidth(s: string, size: number, letter = 0): number {
+  let w = 0;
+  for (const ch of s) {
+    if (RTL_SCRIPT.test(ch)) w += approxWidth(ch, 1) * 1.2;
+    else if (/[mwMW@%]/.test(ch)) w += 0.97;
+    else if (/[ijlI :.,'’-]/.test(ch)) w += 0.37;
+    else if (/[frtJ()]/.test(ch)) w += 0.46;
+    else if (/[scz]/.test(ch)) w += 0.53;
+    else if (/[A-Z]/.test(ch)) w += 0.76;
+    else w += 0.665;
+  }
+  return w * size + Math.max(0, [...s].length - 1) * letter;
+}
+
 /** A click-to-edit region collected during a render (only when a sink is given);
  *  coordinates are fractions of the canvas so the UI can overlay them at any size. */
 export interface Hotspot {
@@ -704,6 +725,8 @@ interface CountdownWords {
   second: (n: number) => string;
   /** The whole "until X" line, because the word's position differs by language. */
   until: (what: string) => string;
+  /** "Maghrib Iqamah": one event of one prayer, in the order the language puts them. */
+  of: (prayer: string, event: string) => string;
 }
 
 /** 3–10 take the plural; 1, 2 and 11+ take the singular. See the note above. */
@@ -715,12 +738,15 @@ const COUNTDOWN_WORDS: Record<string, CountdownWords> = {
     minute: (n) => (n === 1 ? 'MINUTE' : 'MINUTES'),
     second: (n) => (n === 1 ? 'SECOND' : 'SECONDS'),
     until: (what) => `UNTIL ${what}`,
+    of: (prayer, event) => `${prayer} ${event}`,
   },
   ar: {
     hour: (n) => arPlural(n, 'ساعة', 'ساعات'),
     minute: (n) => arPlural(n, 'دقيقة', 'دقائق'),
     second: (n) => arPlural(n, 'ثانية', 'ثوانٍ'),
     until: (what) => `حتى ${what}`,
+    // The event comes first and drops its article: إقامة المغرب, not المغرب الإقامة.
+    of: (prayer, event) => `${event.replace(/^ال/, '')} ${prayer}`,
   },
   ur: {
     hour: (n) => (n === 1 ? 'گھنٹہ' : 'گھنٹے'),
@@ -728,6 +754,7 @@ const COUNTDOWN_WORDS: Record<string, CountdownWords> = {
     second: () => 'سیکنڈ',
     // تک is a postposition: it follows what it refers to.
     until: (what) => `${what} تک`,
+    of: (prayer, event) => `${prayer} ${event}`,
   },
 };
 
@@ -1537,6 +1564,8 @@ interface Ctx {
   nextOrdinal: string;
   nextArabic: string;
   eventWord: string;
+  /** What the countdown runs to, prayer included — for a design with no ring to name it. */
+  nextEvent: string;
   /** whole seconds until the next event (Adhan/Iqāmah) — drives the H/M/S countdown */
   remainingSec: number;
   ringProgress: number;
@@ -1694,7 +1723,7 @@ const countdownH = (size: number) => size * 1.15 + countdownUnit(size) * 2;
  * same thing two different ways. `topY` is the top of the block; the number's baseline sits one
  * `size` below it, which is also where the gap above the block comes from.
  */
-function countdownText(cx: number, topY: number, maxW: number, size: number, c: Ctx): string {
+function countdownText(cx: number, topY: number, maxW: number, size: number, c: Ctx, target = c.eventWord): string {
   const out: string[] = [];
   // Under a minute it counts seconds; under an hour, minutes; otherwise "1 HOUR" / "1 HOUR 15
   // MINUTES" (never "1 HOUR 0 MINUTES"). Proper singular/plural throughout.
@@ -1729,11 +1758,8 @@ function countdownText(cx: number, topY: number, maxW: number, size: number, c: 
     out.push(text(x, numBase, segs[i].w, { size: us, fill: c.p.textDim, family: FONT_SANS, weight: 600, anchor: 'start', letter: 1 }));
     x += approxWidth(segs[i].w, us) + Math.max(0, segs[i].w.length - 1) + (i < segs.length - 1 ? numSize * 0.3 : 0);
   }
-  // In a prohibited window the countdown runs to the Dhuhr adhan, so name it plainly.
-  //
   // `toUpperCase` only for English: it is a no-op on Arabic and Urdu, and on a Latin-script label
   // a masjid typed itself it would shout back something they wrote in sentence case.
-  const target = c.prohibited ? `${c.nextLabel} ${c.eventWord}` : c.eventWord;
   const untilWord = W.until(c.lang === 'en' ? target.toUpperCase() : target);
   const track = Math.max(0, untilWord.length - 1) * 3;
   // Same subtract-the-tracking-first rule as above: it is pixels per gap, not a share of the type.
@@ -1789,17 +1815,20 @@ function panelRing(b: Box, c: Ctx): string {
    * language check cannot see.
    */
   const gloss = c.nextArabic && c.nextLabel.trim() === c.nextArabic.trim() ? '' : c.nextLabel;
+  // Inside the ring, however long an admin has made the name. The tracking is per gap, so it goes first.
+  const glossTrack = Math.max(0, gloss.length - 1) * 3;
+  const glossSize = Math.min(lblSize, Math.max(6, (R * 1.55 - glossTrack) / Math.max(0.001, boldWidth(gloss.toUpperCase(), 1))));
   if (c.nextOrdinal) {
     // Two lines: drop the ordinal CLEAR of the Arabic gloss's descenders (Amiri's jīm reaches
     // ~0.5em below the baseline), then "JUMU'AH" beneath it.
     const ordY = ringCy + R * 0.04 + arSize * 0.5 + lblSize * 0.82;
     out.push(text(cx, ordY, c.nextOrdinal.toUpperCase(), { size: lblSize, fill: c.p.textDim, family: FONT_DISPLAY, weight: 600, anchor: 'middle', letter: 3 }));
-    if (gloss) out.push(text(cx, ordY + lblSize * 1.05, gloss.toUpperCase(), { size: lblSize, fill: c.p.textDim, family: FONT_DISPLAY, weight: 600, anchor: 'middle', letter: 3 }));
+    if (gloss) out.push(text(cx, ordY + lblSize * 1.05, gloss.toUpperCase(), { size: glossSize, fill: c.p.textDim, family: FONT_DISPLAY, weight: 600, anchor: 'middle', letter: 3 }));
   } else if (gloss) {
-    out.push(text(cx, ringCy + R * (c.nextArabic ? 0.4 : 0.08), gloss.toUpperCase(), { size: lblSize, fill: c.p.textDim, family: FONT_DISPLAY, weight: 600, anchor: 'middle', letter: 3 }));
+    out.push(text(cx, ringCy + R * (c.nextArabic ? 0.4 : 0.08), gloss.toUpperCase(), { size: glossSize, fill: c.p.textDim, family: FONT_DISPLAY, weight: 600, anchor: 'middle', letter: 3 }));
   }
   // Below the ring: the countdown in words — the same block the Simple column now draws.
-  if (c.showCountdown) out.push(countdownText(cx, ringCy + R + sw, b.w * 0.9, clamp(b.h * 0.14, 22, 84), c));
+  if (c.showCountdown) out.push(countdownText(cx, ringCy + R + sw, b.w * 0.9, clamp(b.h * 0.14, 22, 84), c, c.prohibited ? `${c.nextLabel} ${c.eventWord}` : c.eventWord)); // the red ring's own words do not name Dhuhr
   return out.join('');
 }
 
@@ -1850,6 +1879,25 @@ function panelTable(b: Box, m: Model, c: Ctx): string {
   const listTop = y + headSize * 0.3;
   const listH = b.y + b.h - pad - listTop;
   const rowH = listH / m.rows.length;
+  const baseSize = clamp(rowH * 0.38, 12, 34);
+  // The Arabic gloss, unless the name already is it (an Arabic screen, or a label typed in Arabic).
+  const glossOf = (row: Row) => {
+    const ar = PRAYER_LABELS.ar[row.label];
+    return ar && c.lang !== 'ar' && ar !== rowName(row, c.L).trim() ? ar : '';
+  };
+  const glossGap = Math.max(b.w * 0.02, baseSize * 0.5);
+  // One size for every name, taken from the longest: each has to end before the Adhan time starts,
+  // and an admin can rename a prayer to anything.
+  const nameRoom = Math.min(
+    ...m.rows.map((row) => {
+      const en = rowName(row, c.L);
+      const ar = glossOf(row);
+      const timeW = row.iqamah != null ? approxWidth(fmtShort(row.adhan, c.timeFormat), baseSize * TIME_SCALE * 0.92) : 0;
+      const room = colAd - timeW - innerX - baseSize * 0.5 - (ar ? glossGap : 0);
+      return room / (boldWidth(en, baseSize, 0.3) + approxWidth(ar, baseSize * 0.86));
+    }),
+  );
+  const nameSize = baseSize * clamp(nameRoom, 0.2, 1);
   m.rows.forEach((row, i) => {
     const ry = listTop + i * rowH;
     const midY = ry + rowH * 0.66;
@@ -1858,18 +1906,17 @@ function panelTable(b: Box, m: Model, c: Ctx): string {
       out.push(rect(b.x + pad * 0.4, ry + rowH * 0.08, Math.max(3, b.w * 0.008), rowH * 0.84, 1.5, c.p.primary));
     }
     const nameColor = row.active ? c.p.primarySoft : row.next ? c.p.goldSoft : c.p.text;
-    const nameSize = clamp(rowH * 0.38, 12, 34);
     // Sized off the name so the row still scales as one thing with rowH — only the ratio
     // between name and time changes. See TIME_SCALE.
-    const timeSize = nameSize * TIME_SCALE;
+    const timeSize = baseSize * TIME_SCALE;
     // Every prayer name starts at the SAME x (innerX): the active row's accent bar sits
     // in the padding well to the left of innerX, so an extra indent for the active row
     // only knocks it out of the column and reads as a misaligned row.
     const nx = innerX;
     const en = rowName(row, c.L);
     out.push(text(nx, midY, en, { size: nameSize, fill: nameColor, family: FONT_SANS, weight: 700, anchor: 'start', letter: 0.3, editId: `label.${row.label}` }));
-    const ar = PRAYER_LABELS.ar[row.label];
-    if (ar && c.lang !== 'ar') out.push(text(nx + approxWidth(en, nameSize) + b.w * 0.02, midY, ar, { size: nameSize * 0.86, fill: hexToRgba(c.p.gold, 0.85), family: FONT_ARABIC, weight: 600, anchor: 'start' }));
+    const ar = glossOf(row);
+    if (ar) out.push(text(nx + boldWidth(en, nameSize, 0.3) + glossGap, midY, ar, { size: nameSize * 0.86, fill: hexToRgba(c.p.gold, 0.85), family: FONT_ARABIC, weight: 600, anchor: 'start' }));
     if (row.iqamah != null) {
       out.push(text(colAd, midY, fmtShort(row.adhan, c.timeFormat), { size: timeSize * 0.92, fill: c.p.textDim, family: FONT_DISPLAY, weight: 600, anchor: 'end' }));
       out.push(text(colIq, midY, fmtShort(row.iqamah, c.timeFormat), { size: timeSize, fill: c.p.primarySoft, family: FONT_DISPLAY, weight: 700, anchor: 'end' }));
@@ -1901,7 +1948,7 @@ function jumuahBar(b: Box, m: Model, c: Ctx): string {
   const labelMax = b.w * 0.4;
   let lblSize = clamp(b.h * 0.34, 14, 40);
   // Include the label's letter-spacing (1.5/gap) so the Arabic gloss never overlaps it.
-  const enW = () => approxWidth(upper, lblSize) + (upper.length - 1) * 1.5;
+  const enW = () => boldWidth(upper, lblSize, 1.5);
   const labW = () => enW() + (ar ? b.w * 0.02 + approxWidth(ar, lblSize * 0.9) : 0);
   if (labW() > labelMax) lblSize *= labelMax / labW();
   out.push(text(b.x + pad, midY + lblSize * 0.34, upper, { size: lblSize, fill: c.p.gold, family: FONT_DISPLAY, weight: 700, anchor: 'start', letter: 1.5, editId: 'label.jumuah' }));
@@ -2206,7 +2253,13 @@ function brandColumn(b: Box, m: Model, c: Ctx, sunMid?: number): string {
     const nw = approxWidth(c.masjidName, ns);
     if (nw > avail) ns = Math.max(12, ns * (avail / nw));
   }
-  let headerH = c.showLogo && c.showName ? ms + ns * 1.5 : c.showLogo ? ms + b.h * 0.03 : c.showName ? ns * 1.5 : 0;
+  // The location under the name, as Modern has it — and, as there, not without the name.
+  const loc = c.showName ? c.location.trim().toUpperCase() : '';
+  const LOC_TRACK = 1.5;
+  let ls = loc ? clamp(b.w * 0.045, 11, 22) : 0;
+  const locTrack = Math.max(0, loc.length - 1) * LOC_TRACK;
+  if (loc && approxWidth(loc, ls) + locTrack > avail) ls = Math.max(7, (avail - locTrack) / approxWidth(loc, 1));
+  let headerH = (c.showLogo && c.showName ? ms + ns * 1.5 : c.showLogo ? ms + b.h * 0.03 : c.showName ? ns * 1.5 : 0) + ls * 1.5;
 
   const stackedSec = c.showSeconds && !c.secondsInline;
   const markStr = stackedSec ? c.secStr : c.clock.period || '';
@@ -2309,7 +2362,7 @@ function brandColumn(b: Box, m: Model, c: Ctx, sunMid?: number): string {
   const room = b.h * 0.98;
   if (totalH > room && totalH > 0) {
     const k = room / totalH;
-    ms *= k; ns *= k; ss *= k; ts *= k; ds *= k; cdSize *= k; gap *= k;
+    ms *= k; ns *= k; ls *= k; ss *= k; ts *= k; ds *= k; cdSize *= k; gap *= k;
     headerH *= k; sunriseH *= k; clockH *= k; dateH *= k;
     // Re-measured, not scaled: `countdownH` is not proportional (the unit word's size is clamped),
     // so a scaled reserve would be short of what gets drawn at small sizes.
@@ -2362,6 +2415,8 @@ function brandColumn(b: Box, m: Model, c: Ctx, sunMid?: number): string {
     y += headerH;
   }
 
+  if (loc) out.push(text(cx, y - ls * 0.6, loc, { size: ls, fill: c.p.textDim, family: FONT_SANS, weight: 400, anchor: 'middle', letter: LOC_TRACK, editId: 'location' }));
+
   // The big clock, centred as one unit — replacing the ring's job of "what time is
   // it right now". A lighter weight than a typical display clock reads calmer at
   // this size, not shoutier.
@@ -2391,7 +2446,7 @@ function brandColumn(b: Box, m: Model, c: Ctx, sunMid?: number): string {
 
   if (cdH > 0) {
     beforeGroup();
-    out.push(countdownText(cx, y, avail, cdSize, c));
+    out.push(countdownText(cx, y, avail, cdSize, c, c.nextEvent));
     y += cdH;
   }
 
@@ -3468,7 +3523,7 @@ function iqamahCountdownView(secsLeft: number, prayerKey: string, p: Palette, L:
   return out.join('');
 }
 
-function setupNeeded(p: Palette, W: number, H: number, masjidName: string): string {
+function setupNeeded(p: Palette, W: number, H: number, masjidName: string, panelUrl = ''): string {
   const cel: Celestial = { isDay: true, x: W * 0.5, y: H * 0.18 };
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
   ${defs(p, false, cel, W, H)}
@@ -3477,7 +3532,7 @@ function setupNeeded(p: Palette, W: number, H: number, masjidName: string): stri
   ${rect(0, 0, W, H, 0, 'url(#khatam)')}
   ${text(W / 2, H * 0.42, masjidName, { size: clamp(W * 0.04, 28, 64), fill: p.primarySoft, family: FONT_DISPLAY, weight: 600, anchor: 'middle' })}
   ${text(W / 2, H * 0.52, 'This screen needs the masjid location', { size: clamp(W * 0.02, 16, 30), fill: p.text, anchor: 'middle' })}
-  ${text(W / 2, H * 0.58, 'Open the control panel and add the latitude and longitude.', { size: clamp(W * 0.015, 13, 22), fill: p.textDim, anchor: 'middle' })}
+  ${text(W / 2, H * 0.58, `Open the control panel${panelUrl ? ` at ${panelUrl}` : ''} and add the latitude and longitude.`, { size: clamp(W * 0.015, 13, 22), fill: p.textDim, anchor: 'middle' })}
 </svg>`;
 }
 
@@ -3518,6 +3573,12 @@ export interface RenderOpts {
   autoAccent?: string;
   /** video pipeline: draw only the ticker strip (ffmpeg overlays the moving text) */
   tickerBandOnly?: boolean;
+  /** This caller redraws less often than once a second, so draw the blinking parts lit. A colon that
+   *  blinks on the second, drawn every second second, is the same half of the blink for ever. */
+  steady?: boolean;
+  /** Where the control panel is, for the "needs the masjid location" card — a screen running on its
+   *  own is reached at its own address, and nobody has told the admin what that is. */
+  panelUrl?: string;
   /** when present, click-to-edit text regions are collected here (no extra cost
    *  for the video pipeline, which never passes a sink) */
   sink?: { hotspots: Hotspot[] };
@@ -3570,7 +3631,7 @@ export function renderDisplaySvg(tt: Timetable, now: Date, opts: RenderOpts = {}
 function build(tt: Timetable, now: Date, opts: RenderOpts): string {
   const { width: W, height: H } = dimsFor(tt.orientation, tt.quality);
   // Blink the time colons once a second (dim on odd seconds).
-  COLON_DIM = Math.floor(now.getTime() / 1000) % 2 === 1;
+  COLON_DIM = !opts.steady && Math.floor(now.getTime() / 1000) % 2 === 1;
   const hasImage = !!opts.bg;
   let p = applyTextColor(getPalette(tt.themeId, tt.accent, tt.goldColor), tt.textColor, hasImage, !!opts.bgLight);
   // Auto accent from the wallpaper (only when no manual accent is set).
@@ -3625,7 +3686,7 @@ function build(tt: Timetable, now: Date, opts: RenderOpts): string {
   const logo = opts.logo ?? null;
 
   if (tt.latitude == null || tt.longitude == null) {
-    return setupNeeded(p, W, H, tt.masjidName || 'Our Masjid');
+    return setupNeeded(p, W, H, tt.masjidName || 'Our Masjid', opts.panelUrl);
   }
 
   const m = buildModel(tt, now);
@@ -3651,6 +3712,16 @@ function build(tt: Timetable, now: Date, opts: RenderOpts): string {
   const eventWord = jm
     ? (jm.adhan ? (L.athan ?? 'Adhan') : jLabel).toUpperCase()
     : (m.countdownToIqamah ? (L.iqamah ?? 'Iqamah') : (L.athan ?? 'Adhan')).toUpperCase();
+  const cw = countdownWords(tt.language);
+  const nextEvent = jm
+    ? jm.adhan
+      ? cw.of(jLabel, L.athan ?? 'Adhan')
+      : jm.count > 1
+        ? tt.language === 'en' ? `${ordinalEn(jm.ordinal)} ${jLabel}` : `${jLabel} ${jm.ordinal}`
+        : jLabel
+    : m.countdownToIqamah
+      ? cw.of(nextLabel, L.iqamah ?? 'Iqamah')
+      : nextLabel;
   // Ring progress: fraction of the current interval (previous Adhan -> next event) elapsed.
   // When a prayer is active the ring fills from its Adhan. In the gap after Fajr — no
   // prayer is active (activeKey is null from Sunrise until Dhuhr) — it fills from Sunrise,
@@ -3775,6 +3846,7 @@ function build(tt: Timetable, now: Date, opts: RenderOpts): string {
     nextOrdinal,
     nextArabic,
     eventWord,
+    nextEvent,
     remainingSec,
     ringProgress,
     showLogo: tt.showLogo,
@@ -3783,7 +3855,7 @@ function build(tt: Timetable, now: Date, opts: RenderOpts): string {
     showCountdown: tt.showCountdown,
     showSunrise: tt.showSunrise,
     prohibited: prohibitedRing,
-    flash: Math.floor(now.getTime() / 1000) % 2 === 0,
+    flash: opts.steady || Math.floor(now.getTime() / 1000) % 2 === 0,
   };
 
   if (opts.announcement) {

@@ -11,12 +11,12 @@
  * A Raspberry Pi 3 B+ cannot necessarily do it. Rasterising a 1080p timetable was measured at
  * about 110 ms on a modern desktop, and a 1.4 GHz Cortex-A53 is the better part of an order of
  * magnitude slower — so one frame a second could mean the better part of a whole core, forever,
- * on a board that also has to decode a camera. But a Pi 4 or 5 manages it easily, and a 720p
- * timetable costs roughly half of a 1080p one.
+ * on a board that also has to decode a camera. A Pi 4 sits right at the edge of it: about 950 ms for
+ * the Modern design at 1080p.
  *
  * So the rate is not a constant anybody guesses. **The agent times its own drawing and picks a
  * rate it can sustain**, which is right on hardware nobody has tested and stays right when the
- * timetable's quality setting changes underneath it. The thing being held constant is not the
+ * timetable changes underneath it. The thing being held constant is not the
  * frame rate but the *share of the machine* drawing is allowed to take — because what actually
  * matters is that the Pi has enough left over to play a camera and answer the network.
  *
@@ -56,6 +56,34 @@ export function intervalForRenderMs(renderMs: number): number {
   const sustainable = renderMs / MAX_DUTY;
   const rounded = Math.ceil(sustainable / 250) * 250;
   return Math.min(MAX_INTERVAL_MS, Math.max(TARGET_INTERVAL_MS, rounded));
+}
+
+/**
+ * How long to wait after a frame that took `ms`.
+ *
+ * What drawing cost comes OFF the wait, so the interval is honoured rather than the gap between
+ * frames: a standalone screen that slept the whole interval on top of a ten-second 4K frame showed
+ * a new picture every twenty.
+ */
+export function waitAfterFrame(intervalMs: number, ms: number | null): number {
+  return Math.max(50, intervalMs - (ms ?? 0));
+}
+
+/** The wait between frames, cut short when somebody changes what is on the screen: on a slow board
+ *  it is seconds long, and the old times stayed up for all of it after Save. */
+export class FrameWait {
+  /** End the current wait now. Does nothing between waits: that frame is about to be drawn. */
+  wake: () => void = () => {};
+
+  async wait(ms: number): Promise<void> {
+    await new Promise<void>((done) => {
+      const t = setTimeout(done, ms);
+      this.wake = () => {
+        clearTimeout(t);
+        done();
+      };
+    });
+  }
 }
 
 /**
@@ -101,15 +129,15 @@ export class RenderCadence {
  * What to tell a human about the rate, or null when it is what it should be.
  *
  * Worth surfacing rather than hiding: a screen quietly updating every three seconds looks
- * *broken* to whoever walks past it, and the fix — set that timetable to 720p — is one click in
- * a place they would never think to look.
+ * *broken* to whoever walks past it. The fix is the design, not the quality setting: a frame is
+ * rasterised at the television's size whatever the timetable's own is, so 720p saves nothing here.
  */
-export function cadenceAdvice(intervalMs: number, quality: string): string | null {
+export function cadenceAdvice(intervalMs: number, layout: string): string | null {
   if (intervalMs <= TARGET_INTERVAL_MS) return null;
   const secs = (intervalMs / 1000).toFixed(intervalMs % 1000 ? 2 : 0).replace(/\.?0+$/, '');
   const fix =
-    quality === '1080p'
-      ? ' Setting this timetable to 720p would roughly halve the work.'
+    layout !== 'simple'
+      ? ' The Simple design takes less work to draw.'
       : ' This screen may be too slow for a live clock.';
   return `Drawing takes long enough that this screen updates every ${secs}s rather than every second.${fix}`;
 }

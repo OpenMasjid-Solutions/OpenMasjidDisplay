@@ -54,6 +54,17 @@ test('the picture is fitted and padded, never stretched', () => {
   assert.ok(vf.includes('pad=1920:1080'));
 });
 
+test('a turned screen turns its cameras too, before they are fitted', () => {
+  const vf = (rotate?: 90 | 270) => {
+    const a = videoArgs('rtsp://cam', HD, { plan: SOFTWARE, device: '/dev/fb0', rotate });
+    return a[a.indexOf('-vf') + 1];
+  };
+  // Before the scale: turning afterwards hands the framebuffer a size it refuses.
+  assert.match(vf(90), /transpose=1,scale=1920:1080/);
+  assert.match(vf(270), /transpose=2,scale=1920:1080/);
+  assert.ok(!vf().includes('transpose'), 'and an upright one is left alone');
+});
+
 test('the pixel format follows the screen depth', () => {
   const at32 = args('rtsp://c', HD)[args('rtsp://c', HD).indexOf('-vf') + 1];
   assert.ok(at32.includes('format=bgra'));

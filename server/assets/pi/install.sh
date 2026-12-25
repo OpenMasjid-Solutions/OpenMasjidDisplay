@@ -95,6 +95,7 @@ STEP=0
 # Steps are numbered and every one says what it is doing BEFORE it does it. Installing node, npm
 # and ffmpeg on a Pi 3 takes minutes, and a terminal that has printed nothing for four minutes is
 # indistinguishable from one that has hung — which is when people reboot the Pi half-installed.
+[ "$STANDALONE" = 1 ] && STEPS=$((STEPS - 1)) # no display server, so no step for trusting one
 step() { STEP=$((STEP + 1)); printf '\n\033[36m==> [%s/%s] %s\033[0m\n' "$STEP" "$STEPS" "$*"; }
 say()  { printf '\033[36m   ·\033[0m %s\n' "$*"; }
 warn() { printf '\033[33m   ! %s\033[0m\n' "$*"; }
@@ -507,7 +508,7 @@ cd "$PREFIX"
 if [ ! -d "$PREFIX/node_modules/@resvg/resvg-js" ] || \
    [ "$(node -p "require('$PREFIX/node_modules/@resvg/resvg-js/package.json').version" 2>/dev/null || echo none)" != "$RESVG_VERSION" ]; then
   say "installing the renderer (@resvg/resvg-js $RESVG_VERSION)"
-  say 'a prebuilt binary for this board, fetched from the npm registry — a minute or two on a Pi 3'
+  say 'a prebuilt binary for this board, fetched from the npm registry — a minute or two'
   printf '%s\n' '{ "name": "openmasjid-screen-agent", "private": true }' > "$PREFIX/package.json"
   # NOTE: this comes from the npm registry, not from the masjid's display server, so the pinned
   # certificate has nothing to do with it — it is verified against the public roots as normal.

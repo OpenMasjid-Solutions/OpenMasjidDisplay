@@ -473,6 +473,7 @@ export function normSource(input: unknown, base?: Source): Source {
 export function normTv(input: unknown, base?: Tv): Tv {
   const o = asObj(input);
   const kind = oneOf(o.kind, ['rtsp', 'web', 'pi'] as const, base?.kind ?? 'rtsp');
+  const rotate = o.rotate === undefined ? base?.rotate : o.rotate;
   return {
     id: base?.id ?? rid('tv'),
     name: str(o.name, base?.name ?? 'Screen', 80) || 'Screen',
@@ -488,6 +489,7 @@ export function normTv(input: unknown, base?: Tv): Tv {
     // Set by the adoption handler, never by a client: it is the binding between a screen and
     // a physical device, and letting a form choose it would let a form steal one.
     ...(base?.piDeviceId ? { piDeviceId: base.piDeviceId } : {}),
+    ...(kind === 'pi' && (rotate === 90 || rotate === 270) ? { rotate } : {}),
     createdAt: base?.createdAt ?? new Date().toISOString(),
   };
 }

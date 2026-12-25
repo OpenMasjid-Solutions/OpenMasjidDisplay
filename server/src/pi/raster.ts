@@ -14,7 +14,7 @@
  * The alternative — stretching to fill — would make a prayer timetable subtly wrong in a way
  * nobody reports but everybody notices, and cropping would cut times off the edge.
  *
- * Both functions here are pure arithmetic on buffers, which is the point: this is the part that
+ * Everything here is pure arithmetic on buffers, which is the point: this is the part that
  * is wrong on a monitor nobody testing has, so it is checked against sizes instead.
  */
 
@@ -34,6 +34,35 @@ export function fitMode(
 ): { mode: 'width' | 'height'; value: number } {
   // Compare aspect ratios without dividing, so an odd size cannot land on a rounding edge.
   return srcW * dstH >= dstW * srcH ? { mode: 'width', value: dstW } : { mode: 'height', value: dstH };
+}
+
+/** Quarter turns CLOCKWISE applied to the picture, for a television hung on its side. */
+export type Rotate = 0 | 90 | 270;
+
+/**
+ * A turned copy of a frame.
+ *
+ * Done here because nothing else will: `display_rotate` belongs to the old firmware display stack
+ * and does nothing under the KMS driver the installer configures, and the kernel's own `rotate=`
+ * costs a reboot and a black screen when it is wrong. We own every pixel, so this takes effect on
+ * the next frame.
+ *
+ * The number is what happens to the PICTURE, which is the opposite of how the set was hung: a set
+ * turned clockwise needs its picture turned anticlockwise, 270. ffmpeg's `transpose` uses the same
+ * convention, so cameras and the timetable agree.
+ */
+export function rotateFrame(src: Buffer, w: number, h: number, deg: Rotate): Buffer {
+  if (!deg) return src;
+  // Whole pixels rather than bytes: this runs on every frame of a turned screen.
+  const from = new Uint32Array(src.buffer, src.byteOffset, w * h);
+  const out = new Uint32Array(w * h);
+  for (let y = 0; y < h; y++) {
+    // Clockwise, row y becomes column h-1-y read downwards; anticlockwise, column y read upwards.
+    let d = deg === 90 ? h - 1 - y : (w - 1) * h + y;
+    const step = deg === 90 ? h : -h;
+    for (let s = y * w; s < (y + 1) * w; s++, d += step) out[d] = from[s];
+  }
+  return Buffer.from(out.buffer);
 }
 
 /**

@@ -147,6 +147,7 @@ export function Screens({ state, refetch }: Props) {
         <TvModal
           tv={edit === 'new' ? null : edit}
           options={options}
+          timetables={state.timetables}
           beta={state.settings.webScreensBeta}
           refetch={refetch}
           onClose={() => setEdit(null)}
@@ -788,6 +789,7 @@ function PiSetup({ refetch, onAdopted }: { refetch: () => Promise<void>; onAdopt
 function TvModal({
   tv,
   options,
+  timetables,
   beta,
   onClose,
   onSaved,
@@ -795,6 +797,7 @@ function TvModal({
 }: {
   tv: Tv | null;
   options: ReturnType<typeof contentOptions>;
+  timetables: AppState['timetables'];
   beta: boolean;
   onClose: () => void;
   onSaved: () => void;
@@ -805,7 +808,9 @@ function TvModal({
   const [room, setRoom] = useState(tv?.room ?? '');
   const [content, setContent] = useState<ContentRef>(tv?.defaultContent ?? { kind: 'off' });
   const [kind, setKind] = useState<TvKind>(tv?.kind ?? 'rtsp');
+  const [rotate, setRotate] = useState<Tv['rotate']>(tv?.rotate ?? 0);
   const [busy, setBusy] = useState(false);
+  const portrait = content.kind === 'timetable' && timetables.find((t) => t.id === content.id)?.orientation === 'portrait';
 
   // Adding a Pi is a different act from adding the other two: the screen does not exist until a
   // device has been adopted, and adoption is what creates it. So this branch owns the whole modal
@@ -816,7 +821,7 @@ function TvModal({
   const save = async () => {
     setBusy(true);
     try {
-      const body = { name: name.trim() || 'Screen', room: room.trim(), defaultContent: content, kind };
+      const body = { name: name.trim() || 'Screen', room: room.trim(), defaultContent: content, kind, ...(tv?.kind === 'pi' ? { rotate } : {}) };
       if (tv) await api.updateTv(tv.id, body);
       else await api.createTv(body);
       onSaved();
@@ -881,6 +886,27 @@ function TvModal({
       <Field label="Normally shows" hint="What this screen returns to when no schedule or manual choice applies.">
         <ContentPicker options={options} value={content} onChange={setContent} />
       </Field>
+      {tv?.kind === 'pi' && (
+        <Field
+          label="How the TV is hung"
+          inlineHint
+          hint={
+            rotate
+              ? 'Turns timetables and cameras to match. If the picture is upside down, choose the other side.'
+              : portrait
+                ? 'This timetable is portrait. If the TV is hung upright, choose which way it was turned, and the picture will fill it.'
+                : 'Change this only if the TV is hung upright, taller than it is wide.'
+          }
+        >
+          {/* The words say how the SET was turned; the value is how far the PICTURE turns, which is
+              the other way. Set clockwise, picture anticlockwise. */}
+          <select className="select" value={rotate} onChange={(e) => setRotate(Number(e.target.value) as Tv['rotate'])}>
+            <option value={0}>Normal, wider than it is tall</option>
+            <option value={270}>Upright, turned clockwise (its top edge is on the right)</option>
+            <option value={90}>Upright, turned anticlockwise (its top edge is on the left)</option>
+          </select>
+        </Field>
+      )}
       </>
       )}
     </Modal>

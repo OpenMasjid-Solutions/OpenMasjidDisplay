@@ -189,6 +189,8 @@ export interface Tv {
   webToken?: string;
   /** the Raspberry Pi driving this screen, for kind: 'pi'. Set when the device is adopted. */
   piDeviceId?: string;
+  /** kind 'pi' only: degrees clockwise the picture is turned, for a TV hung on its side; 0 clears it */
+  rotate?: 0 | 90 | 270;
   createdAt: string;
 }
 

@@ -372,6 +372,8 @@ export interface PiState {
   clockSuspect: boolean;
   pollMs: number;
   screenName: string;
+  /** Degrees clockwise to turn the picture, for a television hung on its side. */
+  rotate?: 90 | 270;
   /**
    * When to turn the screen's output off overnight, for the AGENT to enforce from its own clock.
    *
@@ -456,8 +458,7 @@ export function piState(
       pollMs: PI_POLL_MS,
       screenName: '',
       // Carried even for an unassigned screen: an idle Pi showing the "not assigned" card is still
-      // a lit television at 2am, and its schedule should still be honoured — and a sideways screen
-      // showing a pairing code should show it sideways too.
+      // a lit television at 2am, and its schedule should still be honoured.
       displaySchedule: device.displaySchedule,
       rebootSchedule: effectiveRebootSchedule(device),
       previewUntil: previewWantedUntil(device.id, nowMs) || undefined,
@@ -490,6 +491,7 @@ export function piState(
     clockSuspect: opts.clockSuspect,
     pollMs: PI_POLL_MS,
     screenName: tv.name,
+    rotate: tv.rotate,
     displaySchedule: device.displaySchedule,
     rebootSchedule: effectiveRebootSchedule(device),
     previewUntil: previewWantedUntil(device.id, nowMs) || undefined,

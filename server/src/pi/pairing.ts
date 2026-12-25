@@ -128,9 +128,9 @@ export function pairingSvg(v: PairingView): string {
     `font-size="32" fill="${P.textDim}">${esc(where)}</text>` +
 
     // Status line, with the dot that tells you whether the network half works.
-    `<circle cx="${W / 2 - 300}" cy="836" r="10" fill="${dot}"/>` +
-    `<text x="${W / 2 - 274}" y="846" font-family="DejaVu Sans, sans-serif" font-size="26" ` +
-    `fill="${P.textDim}">${esc(v.status)}</text>` +
+    // The dot is a character of the line, so the pair is centred by the font and not by a guess.
+    `<text x="${W / 2}" y="846" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="26" ` +
+    `fill="${P.textDim}"><tspan fill="${dot}">●</tspan>\u00a0\u00a0${esc(v.status)}</text>` +
 
     // The small print: what a person on the phone to whoever set this up will be asked for.
     `<text x="${W / 2}" y="962" text-anchor="middle" font-family="DejaVu Sans, sans-serif" ` +
