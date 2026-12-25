@@ -70,8 +70,8 @@ the building, the direction has to reverse, which is (3).
 
 ### 3. From the Pi — pointing a standalone screen at a server
 
-`POST /api/pi/link` on the **Pi's own panel**, `{server}`. A field in **Settings → Display
-server** on the screen itself. This is the half that works when the server cannot reach the Pi —
+`POST /api/pi/link` on the **Pi's own panel**, `{server}`. A field in **Settings → Advanced →
+Display server** on the screen itself. This is the half that works when the server cannot reach the Pi —
 a Cloudflare tunnel has a public address the Pi can dial out to, and the Pi has none the server
 could dial in to.
 

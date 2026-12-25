@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 OpenMasjid-Solutions
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { api } from '../api';
 import { BASE } from '../base';
 import type { AppState, Settings, WhatsAppStatus, WhatsAppReason, WhatsAppLogEntry } from '../types';
-import { Field, Toggle, Spinner, IconCheck, useToast } from '../ui';
+import { Field, Toggle, Spinner, IconAlert, IconBell, IconCheck, IconSliders, IconSun, IconUser, useToast } from '../ui';
 import { usePrefs, prefsStore, WALLPAPERS, fetchOmosAppearance } from '../prefs';
 import { zoneProblem } from '../timezones';
 import { TimezonePicker } from '../TimezonePicker';
@@ -12,22 +12,251 @@ import { useCaps } from '../capabilities';
 import { WifiSection } from './WifiPanel';
 import { ServerLinkSection } from './ServerLink';
 
+declare const __APP_VERSION__: string;
+
 interface Props {
   state: AppState;
   refetch: () => Promise<void>;
 }
 
+type SectionId = 'appearance' | 'volunteers' | 'notifications' | 'advanced';
+
+/** One setting: what it is, one line about it, and its switch or button at the end. */
+function SettingRow({ title, hint, children }: { title: string; hint: ReactNode; children?: ReactNode }) {
+  return (
+    <div className="setting-row">
+      <div className="setting-row__text">
+        <div className="setting-row__title">{title}</div>
+        <div className="setting-row__hint">{hint}</div>
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function Card({ title, sub, children }: { title: string; sub: ReactNode; children: ReactNode }) {
+  return (
+    <section className="panel glass">
+      <h2 className="section-title-inline">{title}</h2>
+      <p className="card-sub">{sub}</p>
+      {children}
+    </section>
+  );
+}
+
+function Warning({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="warn-banner glass-inset">
+      <IconAlert size={18} />
+      <div>
+        <div className="warn-banner__title">{title}</div>
+        <div className="warn-banner__body">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The sections, beside the list that switches between them (OpenMasjidOS's `.settings-layout`).
+ *
+ * Every section stays mounted and the others are only hidden: a half-typed PIN or an unsaved
+ * WhatsApp choice must still be there when somebody comes back from another section.
+ */
 export function SettingsPage({ state, refetch }: Props) {
   const caps = useCaps();
-  const toast = useToast();
-  const prefs = usePrefs();
-  const [quality, setQuality] = useState<Settings['defaultQuality']>(state.settings.defaultQuality);
-  const [tz, setTz] = useState(state.settings.scheduleTimezone);
-  const [busy, setBusy] = useState(false);
+  const [section, setSection] = useState<SectionId>('appearance');
+  // Made under Notifications, and its technical half read under Advanced.
+  const [alertTest, setAlertTest] = useState<NotifyTest | null>(null);
+  const sections = [
+    { id: 'appearance' as const, label: 'Appearance', Icon: IconSun, pane: <AppearancePanel state={state} /> },
+    { id: 'volunteers' as const, label: 'Volunteers', Icon: IconUser, pane: <VolunteerPanel state={state} refetch={refetch} /> },
+    // A screen running on its own has neither, so the section is not there at all.
+    ...(caps.notifications || caps.whatsapp
+      ? [{
+          id: 'notifications' as const, label: 'Notifications', Icon: IconBell,
+          pane: (
+            <>
+              {caps.notifications && <NotificationsPanel result={alertTest} onResult={setAlertTest} />}
+              {caps.whatsapp && <WhatsAppPanel state={state} refetch={refetch} />}
+            </>
+          ),
+        }]
+      : []),
+    { id: 'advanced' as const, label: 'Advanced', Icon: IconSliders, pane: <AdvancedPane state={state} refetch={refetch} alertTest={alertTest} /> },
+  ];
 
+  return (
+    <div>
+      <div className="page-head">
+        <h1 className="page-title">Settings</h1>
+        <p className="page-sub">How this control panel looks, who can help run the screens, and how you hear about problems.</p>
+      </div>
+      <div className="settings-layout">
+        <nav className="settings-nav" aria-label="Settings sections">
+          {sections.map(({ id, label, Icon }) => (
+            <button
+              key={id}
+              type="button"
+              className={`settings-nav__item${section === id ? ' is-active' : ''}`}
+              aria-current={section === id ? 'page' : undefined}
+              onClick={(e) => {
+                setSection(id);
+                // On a phone the list is a strip that slides sideways: bring the chosen one fully in.
+                e.currentTarget.scrollIntoView?.({ inline: 'center', block: 'nearest' });
+              }}
+            >
+              <Icon size={16} /> {label}
+            </button>
+          ))}
+        </nav>
+        <div className="settings-pane">
+          {sections.map(({ id, pane }) => <div key={id} hidden={section !== id}>{pane}</div>)}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function AppearancePanel({ state }: { state: AppState }) {
+  const prefs = usePrefs();
   // Only "follow" when we actually run under OpenMasjidOS (there's a base URL).
   const canFollow = !!state.omosBase;
   const following = canFollow && prefs.followOmos;
+  return (
+    <Card title="Appearance" sub="Changes this control panel on this device only. The screens in your masjid keep their own look.">
+      {canFollow && (
+        <SettingRow title="Match OpenMasjidOS" hint="Use the same colours and background as your OpenMasjidOS dashboard.">
+          <Toggle
+            checked={following}
+            label="Match OpenMasjidOS"
+            onChange={(on) => {
+              prefsStore.patch({ followOmos: on });
+              if (on) void fetchOmosAppearance(state.omosBase);
+            }}
+          />
+        </SettingRow>
+      )}
+      {!following && (
+        <div className="setting-fields">
+          <Field label="Light or dark" hint="“Match device” follows your phone’s or computer’s own setting." inlineHint>
+            <div className="chips">
+              {(['system', 'light', 'dark'] as const).map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  aria-pressed={prefs.theme === t}
+                  className={`chip${prefs.theme === t ? ' is-active' : ''}`}
+                  onClick={() => prefsStore.patch({ theme: t, followOmos: false })}
+                >
+                  {t === 'system' ? 'Match device' : t === 'light' ? 'Light' : 'Dark'}
+                </button>
+              ))}
+            </div>
+          </Field>
+          <Field label="Background" hint="The colours behind this control panel." inlineHint>
+            <div className="wallpaper-row">
+              {Object.entries(WALLPAPERS).map(([id, w]) => {
+                const on = prefs.wallpaper === id && !prefs.wallpaperImage;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    title={w.label}
+                    aria-label={w.label}
+                    aria-pressed={on}
+                    className={`wallpaper${on ? ' is-active' : ''}`}
+                    style={{ background: w.preview }}
+                    onClick={() => prefsStore.patch({ wallpaper: id, wallpaperImage: '', followOmos: false })}
+                  />
+                );
+              })}
+            </div>
+          </Field>
+          <Field label="Your own picture (optional)" hint="Paste the web address of a picture to use it as the background. Leave it empty to use one of the colours above." inlineHint>
+            <input
+              className="input"
+              value={prefs.wallpaperImage}
+              onChange={(e) => prefsStore.patch({ wallpaperImage: e.target.value, followOmos: false })}
+              placeholder="https://…/picture.jpg"
+            />
+          </Field>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+/** Set once, or never: what a volunteer should not have to read past to find the everyday settings. */
+function AdvancedPane({ state, refetch, alertTest }: Props & { alertTest: NotifyTest | null }) {
+  const caps = useCaps();
+  const fleet = caps.screens === 'fleet';
+  return (
+    <>
+      <DefaultsPanel state={state} refetch={refetch} />
+
+      {/* Moving THIS screen onto a Wi-Fi network.
+          On a server this lives on the device's own card under Screens, because a server manages
+          many devices and the question is always "which one". A standalone screen is the device,
+          so it belongs in its own settings — and it is the same component, against the same
+          routes, so what a volunteer sees does not depend on which kind of screen they have. */}
+      {state.pi && (
+        <Card title="Wi-Fi" sub="Move this screen to another Wi-Fi network. Keep its network cable plugged in while you change this, so you can still reach it.">
+          <WifiSection device={state.pi} badge={null} />
+        </Card>
+      )}
+
+      {/* Joining a display server — only on a screen that is still its own.
+          A server has nothing to join, and an adopted screen serves a different page entirely
+          (ManagedScreen), so `caps.host === 'pi'` is the whole condition this needs. */}
+      {caps.host === 'pi' && (
+        <Card title="Display server" sub="Let one control panel run this screen together with your others.">
+          <ServerLinkSection />
+        </Card>
+      )}
+
+      {fleet && <BrowserScreensPanel state={state} refetch={refetch} />}
+
+      {/* A decoder box pointed at this server. A standalone screen IS the screen: there is
+          nothing to connect and no link to copy. */}
+      {fleet && (
+        <Card title="Connecting a decoder box" sub="A decoder box is the small device that plugs into a television and plays a screen’s link.">
+          <ol className="muted" style={{ paddingInlineStart: '1.2rem', lineHeight: 1.7, margin: 0 }}>
+            <li>On the <b>Screens</b> page, add a screen and copy its link.</li>
+            <li>In the box’s own settings, paste the link and set the transport to <b>TCP</b>.</li>
+            <li>Back on the <b>Screens</b> page, pick what it shows: a timetable, a camera or an HDMI source.</li>
+          </ol>
+        </Card>
+      )}
+
+      <Card title="About this app" sub="For whoever is helping you with a problem.">
+        <SettingRow title="App version" hint="What’s new and the source code are in the account menu at the top of the page.">
+          <span className="pill">{__APP_VERSION__}</span>
+        </SettingRow>
+        {caps.notifications && (
+          <SettingRow
+            title="Alert connection"
+            hint={alertTest ? (
+              <>
+                OpenMasjidOS address: {alertTest.baseUrl || 'not set'}<br />
+                App name there: {alertTest.appId || 'not set'}<br />
+                App key: {alertTest.hasSecret ? 'present' : 'missing'}
+                {alertTest.reason && <><br />Reason given: {alertTest.reason}</>}
+              </>
+            ) : 'Send a test alert under Notifications, then come back here to see the technical details.'}
+          >
+            {alertTest && <span className={`pill${alertTest.delivered ? ' pill--ok' : ''}`}>{alertTest.delivered ? 'Working' : 'Not working'}</span>}
+          </SettingRow>
+        )}
+      </Card>
+    </>
+  );
+}
+
+function DefaultsPanel({ state, refetch }: Props) {
+  const toast = useToast();
+  const [quality, setQuality] = useState<Settings['defaultQuality']>(state.settings.defaultQuality);
+  const [tz, setTz] = useState(state.settings.scheduleTimezone);
+  const [busy, setBusy] = useState(false);
 
   const save = async () => {
     const badZone = zoneProblem(tz, false);
@@ -45,191 +274,54 @@ export function SettingsPage({ state, refetch }: Props) {
   };
 
   return (
-    <div>
-      <div className="page-head">
-        <h1 className="page-title">Settings</h1>
-        <p className="page-sub">Defaults and appearance for this control panel.</p>
+    <Card title="Timetables and schedules" sub="Set once when you start. Most masjids never change these again.">
+      <div className="grid2">
+        <Field label="Picture quality for new timetables" hint="720p suits most televisions and is lighter on a small computer. 1080p is sharper." inlineHint>
+          <select className="select" value={quality} onChange={(e) => setQuality(e.target.value as Settings['defaultQuality'])}>
+            <option value="720p">720p</option>
+            <option value="1080p">1080p (Full HD)</option>
+          </select>
+        </Field>
+        <Field label="Time zone for the Schedule page" hint="Decides when a scheduled change happens. Choose your masjid’s own time zone." inlineHint>
+          <TimezonePicker value={tz} blank="The display server’s own clock (usually UTC)" onChange={setTz} />
+        </Field>
       </div>
-
-      <div className="panel glass">
-        <h3 className="section-title" style={{ marginTop: 0 }}>Defaults</h3>
-        <div className="grid2">
-          <Field label="Default picture quality" hint="Used for new timetables. 720p is best for a Raspberry Pi.">
-            <select className="select" value={quality} onChange={(e) => setQuality(e.target.value as Settings['defaultQuality'])}>
-              <option value="720p">720p</option>
-              <option value="1080p">1080p (Full HD)</option>
-            </select>
-          </Field>
-          <Field label="Schedule time zone" hint="Used to run schedule rules.">
-            <TimezonePicker value={tz} blank="The display server’s own clock (usually UTC)" onChange={setTz} />
-          </Field>
-        </div>
-      </div>
-
-      <div className="panel glass">
-        <h3 className="section-title" style={{ marginTop: 0 }}>Appearance</h3>
-        <p className="muted" style={{ marginBottom: '1rem' }}>
-          {canFollow
-            ? 'Saved on this device. It can follow your OpenMasjidOS light/dark theme and wallpaper automatically.'
-            : "Saved on this device. The theme can follow your device's light/dark setting."}
-        </p>
-
-        {canFollow && (
-          <Field label="Appearance source">
-            <div className="chips">
-              <button
-                type="button"
-                className={`chip${following ? ' is-active' : ''}`}
-                onClick={() => {
-                  prefsStore.patch({ followOmos: true });
-                  void fetchOmosAppearance(state.omosBase);
-                }}
-              >
-                Match OpenMasjidOS
-              </button>
-              <button
-                type="button"
-                className={`chip${!following ? ' is-active' : ''}`}
-                onClick={() => prefsStore.patch({ followOmos: false })}
-              >
-                Choose my own
-              </button>
-            </div>
-          </Field>
-        )}
-
-        {following ? (
-          <p className="hint">
-            Following your OpenMasjidOS theme and wallpaper. Choose “Choose my own” to set them here instead.
-          </p>
-        ) : (
-          <>
-            <Field label="Theme">
-              <div className="chips">
-                {(['system', 'light', 'dark'] as const).map((t) => (
-                  <button
-                    key={t}
-                    type="button"
-                    className={`chip${prefs.theme === t ? ' is-active' : ''}`}
-                    onClick={() => prefsStore.patch({ theme: t, followOmos: false })}
-                  >
-                    {t === 'system' ? 'Match device' : t === 'light' ? 'Light' : 'Dark'}
-                  </button>
-                ))}
-              </div>
-            </Field>
-            <Field label="Wallpaper" hint="Pick the same one you use in OpenMasjidOS.">
-              <div className="wallpaper-row">
-                {Object.entries(WALLPAPERS).map(([id, w]) => (
-                  <button
-                    key={id}
-                    type="button"
-                    title={w.label}
-                    className={`wallpaper${prefs.wallpaper === id && !prefs.wallpaperImage ? ' is-active' : ''}`}
-                    style={{ background: w.preview }}
-                    onClick={() => prefsStore.patch({ wallpaper: id, wallpaperImage: '', followOmos: false })}
-                  />
-                ))}
-              </div>
-            </Field>
-            <Field label="Custom wallpaper image URL (optional)" hint="Paste the same image URL you use in OpenMasjidOS; leave blank to use a preset.">
-              <input
-                className="input"
-                value={prefs.wallpaperImage}
-                onChange={(e) => prefsStore.patch({ wallpaperImage: e.target.value, followOmos: false })}
-                placeholder="https://…/wallpaper.jpg"
-              />
-            </Field>
-          </>
-        )}
-      </div>
-
-      <VolunteerPanel state={state} refetch={refetch} />
-
-      {/* Moving THIS screen onto a Wi-Fi network.
-          On a server this lives on the device's own card under Screens, because a server manages
-          many devices and the question is always "which one". A standalone screen is the device,
-          so it belongs in its own settings — and it is the same component, against the same
-          routes, so what a volunteer sees does not depend on which kind of screen they have. */}
-      {state.pi && (
-        <div className="panel glass">
-          <h3 className="section-title" style={{ marginTop: 0 }}>Wi-Fi</h3>
-          <WifiSection device={state.pi} badge={null} />
-        </div>
-      )}
-
-      {/* Joining a display server — only on a screen that is still its own.
-          A server has nothing to join, and an adopted screen serves a different page entirely
-          (ManagedScreen), so `caps.host === 'pi'` is the whole condition this needs. */}
-      {caps.host === 'pi' && (
-        <div className="panel glass">
-          <h3 className="section-title" style={{ marginTop: 0 }}>Display server</h3>
-          <ServerLinkSection />
-        </div>
-      )}
-
-      {caps.notifications && <NotificationsPanel />}
-
-      {caps.whatsapp && <WhatsAppPanel state={state} refetch={refetch} />}
-
-      {caps.screens === 'fleet' && <BetaPanel state={state} refetch={refetch} />}
-
-      {/* A decoder box pointed at this server. A standalone screen IS the screen: there is
-          nothing to connect and no link to copy. */}
-      {caps.screens === 'fleet' && (
-      <div className="panel glass">
-        <h3 className="section-title" style={{ marginTop: 0 }}>Connecting a screen</h3>
-        <p className="muted" style={{ marginBottom: '1rem' }}>
-          Each screen's link uses the address you opened this panel with — there's nothing to configure.
-        </p>
-        <ol className="muted" style={{ paddingInlineStart: '1.2rem', lineHeight: 1.7, margin: 0 }}>
-          <li>On the <b>Screens</b> page, add a screen and copy its link.</li>
-          <li>In your TV's RTSP decoder, paste the link and set the transport to <b>TCP</b>.</li>
-          <li>Pick what the screen shows — a timetable, a camera, or an HDMI source.</li>
-        </ol>
-      </div>
-      )}
-
-      <button className="btn btn--primary" onClick={save} disabled={busy}><IconCheck size={16} /> Save settings</button>
-    </div>
+      <button className="btn btn--primary" onClick={save} disabled={busy}><IconCheck size={16} /> Save changes</button>
+    </Card>
   );
 }
 
-type NotifyTest = { baseUrlSet: boolean; hasSecret: boolean; baseUrlLoopback: boolean; baseUrl: string; appId: string; delivered: boolean; reason?: string };
+type NotifyTest = Awaited<ReturnType<typeof api.testNotification>>;
 
 /** Map a notify-test result to one clear, friendly sentence + ok/err. */
 function notifyAdvice(r: NotifyTest): { ok: boolean; msg: string } {
-  if (r.delivered) return { ok: true, msg: 'Sent! Check your Slack / Discord / webhook for the test message.' };
+  if (r.delivered) return { ok: true, msg: 'Sent. Check the place your masjid gets its alerts for the test message.' };
   if (!r.baseUrlSet || !r.hasSecret)
-    return { ok: false, msg: 'This app hasn’t received its OpenMasjidOS credentials yet. First update OpenMasjidOS itself to the latest version, then update OpenMasjid Display from the dashboard (or remove and reinstall it) — that’s what grants it permission to send alerts.' };
+    return { ok: false, msg: 'OpenMasjidOS has not given this app permission to send alerts yet. Update OpenMasjidOS first, then update OpenMasjid Display from its dashboard.' };
   if (r.baseUrlLoopback)
-    return { ok: false, msg: 'The platform address is set to “localhost”, which this app can’t reach from its own container. On the OpenMasjidOS side, set OPENMASJID_BASE_URL to the server’s network address.' };
+    return { ok: false, msg: 'OpenMasjidOS gave this app an address it cannot reach. Ask whoever looks after your server to check the address shown under Advanced → Alert connection.' };
   if (r.reason === 'disabled')
-    return { ok: false, msg: 'OpenMasjidOS notifications aren’t turned on. In OpenMasjidOS → Settings → Notifications, add a Slack / Discord / webhook destination.' };
+    return { ok: false, msg: 'OpenMasjidOS has nowhere to send alerts yet. Add a place in OpenMasjidOS → Settings → Alerts, then try again.' };
   if (r.reason === 'http_403')
-    return { ok: false, msg: 'OpenMasjidOS hasn’t granted this app permission to send notifications. Update or reinstall OpenMasjid Display in OpenMasjidOS so it re-reads its permissions.' };
+    return { ok: false, msg: 'OpenMasjidOS has not given this app permission to send alerts. Update OpenMasjid Display from the OpenMasjidOS dashboard, then try again.' };
   if (r.reason === 'rate_limited') return { ok: false, msg: 'Too many messages just now — wait a minute and try again.' };
   if (r.reason === 'unreachable')
-    return { ok: false, msg: 'Couldn’t reach OpenMasjidOS from this app. Check they’re on the same network and the platform is running.' };
-  return { ok: false, msg: `Couldn’t send (reason: ${r.reason ?? 'unknown'}).` };
+    return { ok: false, msg: 'Couldn’t reach OpenMasjidOS. Check it is running, then try again.' };
+  return { ok: false, msg: 'The test alert could not be sent. The reason is under Advanced → Alert connection.' };
 }
 
-/** Diagnose Fabric notifications — alerts (e.g. a screen going offline) relay through
- *  OpenMasjidOS to the masjid's configured webhook; this sends a test and explains. */
-function NotificationsPanel() {
+/** Alerts (e.g. a screen going offline) relay through OpenMasjidOS to the masjid's configured
+ *  destination; this sends a test and explains what came back. */
+function NotificationsPanel({ result, onResult }: { result: NotifyTest | null; onResult: (r: NotifyTest | null) => void }) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
-  const [advice, setAdvice] = useState<{ ok: boolean; msg: string } | null>(null);
-  const [detail, setDetail] = useState<NotifyTest | null>(null);
+  const advice = result && notifyAdvice(result);
 
   const test = async () => {
     setBusy(true);
-    setAdvice(null);
-    setDetail(null);
+    onResult(null);
     try {
-      const r = await api.testNotification();
-      setDetail(r);
-      setAdvice(notifyAdvice(r));
+      onResult(await api.testNotification());
     } catch (e) {
       toast(e instanceof Error ? e.message : 'Could not run the test.', 'error');
     } finally {
@@ -238,31 +330,22 @@ function NotificationsPanel() {
   };
 
   return (
-    <div className="panel glass">
-      <h3 className="section-title" style={{ marginTop: 0 }}>Notifications</h3>
-      <p className="muted" style={{ marginBottom: '1rem' }}>
-        OpenMasjid Display alerts you when a screen stops pulling its video stream (and again when it’s back) —
-        no setup needed. The message is sent through OpenMasjidOS to the webhook you set in
-        <b> OpenMasjidOS → Settings → Notifications</b> (Slack, Discord, or a custom URL).
-      </p>
-      <div className="row" style={{ gap: '0.6rem', alignItems: 'center', flexWrap: 'wrap' }}>
-        <button className="btn btn--ghost btn--sm" onClick={test} disabled={busy}>{busy ? <><Spinner /> Sending…</> : 'Send a test notification'}</button>
-        {advice && (
-          <span className="hint" style={{ color: advice.ok ? 'var(--color-success)' : 'var(--color-danger)', maxWidth: 560 }}>
-            {advice.ok ? '✓ ' : '✗ '}{advice.msg}
-          </span>
-        )}
+    <Card title="Screen alerts" sub="Hear about a screen that has stopped before the congregation does.">
+      <SettingRow
+        title="When a screen stops working"
+        hint={<>You get a message when a screen goes off, and another when it is back. OpenMasjidOS sends it: choose where in <b>OpenMasjidOS → Settings → Alerts</b>.</>}
+      >
+        <span className="pill pill--ok">Always on</span>
+      </SettingRow>
+      <SettingRow title="Check that alerts reach you" hint="Sends one test message to the same place.">
+        <button className="btn btn--sm" onClick={test} disabled={busy}>{busy ? <><Spinner /> Sending…</> : 'Send a test'}</button>
+      </SettingRow>
+      <div role="status">
+        {advice && (advice.ok
+          ? <p className="hint" style={{ color: 'var(--color-success-ink)' }}>✓ {advice.msg}</p>
+          : <Warning title="The test did not go through">{advice.msg}</Warning>)}
       </div>
-      {detail && (
-        <div className="hint" style={{ marginBlockStart: '0.6rem', fontFamily: 'monospace', fontSize: '0.82rem', opacity: 0.85, lineHeight: 1.6 }}>
-          What OpenMasjidOS gave this app:<br />
-          • Platform URL: {detail.baseUrl || '(not set)'}<br />
-          • App ID: {detail.appId || '(not set)'}<br />
-          • App secret: {detail.hasSecret ? 'present' : 'missing'}
-          {detail.reason ? <> · relay reason: {detail.reason}</> : null}
-        </div>
-      )}
-    </div>
+    </Card>
   );
 }
 
@@ -355,34 +438,28 @@ function WhatsAppPanel({ state, refetch }: Props) {
   const chosenMissing = !!groupId && !groups.some((g) => g.id === groupId);
 
   return (
-    <div className="panel glass">
-      <h3 className="section-title" style={{ marginTop: 0 }}>WhatsApp</h3>
-      <p className="muted" style={{ marginBottom: '1rem' }}>
-        Post your <b>Iqāmah change notice</b> to a WhatsApp group automatically, a few days before it takes effect.
-        The message is sent by OpenMasjidOS through the masjid’s own gateway — set it up in
-        <b> OpenMasjidOS → Settings → WhatsApp</b>, and approve there which groups apps may post into.
-      </p>
+    <Card
+      title="WhatsApp"
+      sub={<>Tell a WhatsApp group when an Iqāmah time is about to change. It is sent from your masjid’s own number, which you link in <b>OpenMasjidOS → Settings → WhatsApp</b>.</>}
+    >
 
       {loading ? (
         <div className="hint"><Spinner /> Checking WhatsApp…</div>
       ) : !status?.available ? (
-        <div className="hint" style={{ color: 'var(--color-warning)', maxWidth: 620 }}>
-          {WA_REASON_TEXT[status?.reason ?? 'unreachable']}
-        </div>
+        <Warning title="WhatsApp messages can’t be sent just now">{WA_REASON_TEXT[status?.reason ?? 'unreachable']}</Warning>
       ) : groups.length === 0 && !chosenMissing ? (
-        <div className="hint" style={{ maxWidth: 620 }}>
-          No groups have been approved for this app yet. In <b>OpenMasjidOS → Settings → WhatsApp → Groups</b>,
-          press <b>Find my groups</b> and approve the one you want announcements posted to.
-        </div>
+        <Warning title="Choose a group in OpenMasjidOS first">
+          In <b>OpenMasjidOS → Settings → WhatsApp → Groups</b>, press <b>Find my groups</b> and approve the one you want
+          announcements posted to.
+        </Warning>
       ) : (
         <>
-          <div className="toggle-row row-between" style={{ marginBlockEnd: '0.9rem' }}>
-            <span className="label" style={{ margin: 0 }}>Post the Iqāmah change to a group</span>
-            <Toggle checked={enabled} onChange={setEnabled} label="Post the Iqamah change to a WhatsApp group" />
-          </div>
+          <SettingRow title="Announce Iqāmah changes" hint="Posts each change to your group once, by itself. Press Save below after changing anything here.">
+            <Toggle checked={enabled} onChange={setEnabled} label="Announce Iqāmah changes" />
+          </SettingRow>
 
-          <div className="grid2">
-            <Field label="Group" hint="Only groups an admin approved in OpenMasjidOS appear here.">
+          <div className="grid2 setting-fields">
+            <Field label="Group" hint="Only groups approved in OpenMasjidOS are listed." inlineHint>
               <select className="select" value={groupId} onChange={(e) => setGroupId(e.target.value)}>
                 <option value="">Choose a group…</option>
                 {groups.map((g) => <option key={g.id} value={g.id}>{g.label}</option>)}
@@ -390,14 +467,14 @@ function WhatsAppPanel({ state, refetch }: Props) {
               </select>
             </Field>
 
-            <Field label="Timetable" hint="Whose Iqāmah changes to announce. One only — announcing from every timetable would send the same change several times.">
+            <Field label="Timetable" hint="Whose changes to announce. Only one, so the group is not told the same thing twice." inlineHint>
               <select className="select" value={ttId} onChange={(e) => setTtId(e.target.value)}>
                 <option value="">{state.timetables[0]?.name ?? 'First timetable'} (default)</option>
                 {state.timetables.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
               </select>
             </Field>
 
-            <Field label="When to post" hint="A change added later than this — even on the day — is posted within a minute of you saving it.">
+            <Field label="When to post" hint="A change you add later than this is posted within a minute." inlineHint>
               <select className="select" value={daysBefore} onChange={(e) => setDaysBefore(Number(e.target.value))}>
                 <option value={0}>On the day it takes effect</option>
                 {[1, 2, 3, 4, 5, 7, 10, 14].map((d) => (
@@ -408,14 +485,14 @@ function WhatsAppPanel({ state, refetch }: Props) {
           </div>
 
           {chosenMissing && (
-            <div className="hint" style={{ color: 'var(--color-warning)', marginBlockStart: '0.6rem', maxWidth: 620 }}>
-              That group is no longer approved in OpenMasjidOS, so nothing can be posted to it. Approve it again there, or choose another.
-            </div>
+            <Warning title="Nothing can be posted to that group">
+              It is no longer approved in OpenMasjidOS. Approve it again there, or choose another.
+            </Warning>
           )}
 
           <div className="row" style={{ gap: '0.6rem', alignItems: 'center', flexWrap: 'wrap', marginBlockStart: '1rem' }}>
             <button className="btn btn--primary btn--sm" onClick={save} disabled={busy}>
-              {busy ? <><Spinner /> Saving…</> : <><IconCheck size={16} /> Save WhatsApp settings</>}
+              {busy ? <><Spinner /> Saving…</> : <><IconCheck size={16} /> Save changes</>}
             </button>
             <button className="btn btn--ghost btn--sm" onClick={sendNow} disabled={sending || !wa.groupId || !status.preview}>
               {sending ? <><Spinner /> Queueing…</> : 'Send now'}
@@ -427,21 +504,12 @@ function WhatsAppPanel({ state, refetch }: Props) {
             )}
           </div>
 
-          <p className="hint" style={{ marginBlockStart: '0.6rem', maxWidth: 620 }}>
-            {status.media ? (
-              <>
-                The <b>announcement image</b> is posted, with a short caption naming what changed — the same picture
-                as the <i>Download announcement image</i> button on the Salah times tab.
-              </>
-            ) : (
-              <>
-                This version of OpenMasjidOS can’t send pictures over WhatsApp, so the notice goes as <b>text</b> —
-                the same times, written out. Updating OpenMasjidOS will send the image instead.
-              </>
-            )}{' '}
-            Messages are <b>queued, not sent</b>: OpenMasjidOS spaces them out to protect the masjid’s number, so
-            delivery takes a few minutes, and longer inside the quiet hours set there. Each change is posted once
-            automatically; use <b>Send now</b> if you edit a time afterwards and need to correct it.
+          <p className="setting-row__hint" style={{ marginBlockStart: '0.8rem' }}>
+            {status.media
+              ? 'The group gets the announcement picture with a short caption, the same picture you can download on the Salah times tab.'
+              : 'This version of OpenMasjidOS can’t send pictures over WhatsApp, so the group gets the times as text. Updating OpenMasjidOS will send the picture instead.'}{' '}
+            Messages are <b>queued, not sent</b> at once, and can take a few minutes. If you correct a time after it was
+            announced, press <b>Send now</b> to tell the group.
           </p>
 
           {status.previewNote && !status.preview && (
@@ -460,7 +528,7 @@ function WhatsAppPanel({ state, refetch }: Props) {
           {status.log.length > 0 && <WhatsAppLog entries={status.log} groups={groups} fallbackLabel={wa.groupLabel} />}
         </>
       )}
-    </div>
+    </Card>
   );
 }
 
@@ -473,10 +541,10 @@ function WhatsAppPanel({ state, refetch }: Props) {
  * still on its way, which is precisely why an image that never arrived was so hard to chase.
  */
 const WA_STATE: Record<WhatsAppLogEntry['outcome'], { mark: string; colour: string; word: string; title: string }> = {
-  sent: { mark: '✓', colour: 'var(--color-success)', word: 'sent', title: 'The platform handed this to WhatsApp. WhatsApp gives no delivery receipt, so this is not proof it was read.' },
+  sent: { mark: '✓', colour: 'var(--color-success-ink)', word: 'sent', title: 'The platform handed this to WhatsApp. WhatsApp gives no delivery receipt, so this is not proof it was read.' },
   queued: { mark: '·', colour: 'var(--color-ink-muted)', word: 'waiting', title: 'Accepted by OpenMasjidOS and not sent yet — usually a few seconds. It stays "waiting" if your OpenMasjidOS is too old to be asked (0.51.1 and up can answer).' },
-  failed: { mark: '✗', colour: 'var(--color-danger)', word: 'did not send', title: 'OpenMasjidOS could not send this. It will be tried again automatically a few times.' },
-  expired: { mark: '✗', colour: 'var(--color-danger)', word: 'expired', title: 'OpenMasjidOS gave up on this one before it could be sent.' },
+  failed: { mark: '✗', colour: 'var(--color-danger-ink)', word: 'did not send', title: 'OpenMasjidOS could not send this. It will be tried again automatically a few times.' },
+  expired: { mark: '✗', colour: 'var(--color-danger-ink)', word: 'expired', title: 'OpenMasjidOS gave up on this one before it could be sent.' },
 };
 
 /**
@@ -503,14 +571,14 @@ const WA_CAUSE: Record<string, string> = {
 const WA_SUSPECT: Record<'pending' | 'stale', { mark: string; colour: string; word: string; title: string }> = {
   pending: {
     mark: '!',
-    colour: 'var(--color-warning)',
+    colour: 'var(--color-warning-ink)',
     word: 'may not have arrived',
     title:
       'OpenMasjidOS reported this as sent and has since found its WhatsApp link was down at the time, so it probably never arrived. This change has not happened yet, so it will be announced to the group again automatically.',
   },
   stale: {
     mark: '!',
-    colour: 'var(--color-warning)',
+    colour: 'var(--color-warning-ink)',
     word: 'may not have arrived',
     title:
       'OpenMasjidOS reported this as sent and has since found its WhatsApp link was down at the time. This change has already taken effect, so it is NOT being announced again — the wording would be wrong now. Send a message by hand if the group still needs to know.',
@@ -557,7 +625,7 @@ function WhatsAppLog({ entries, groups, fallbackLabel }: { entries: WhatsAppLogE
               );
             })()}
             {e.manual && <span className="muted">· sent by hand</span>}
-            {e.error && <span style={{ color: 'var(--color-danger)' }}>· {e.error}</span>}
+            {e.error && <span style={{ color: 'var(--color-danger-ink)' }}>· {e.error}</span>}
           </li>
         ))}
       </ul>
@@ -566,12 +634,12 @@ function WhatsAppLog({ entries, groups, fallbackLabel }: { entries: WhatsAppLogE
 }
 
 /**
- * Beta features — things that work but have not been through a season in a real masjid yet.
+ * Browser screens — they work but have not been through a season in a real masjid yet.
  *
  * Kept behind a switch rather than shipped on: a masjid whose screens are working should not
  * be offered a second way of driving them until they choose to try it.
  */
-function BetaPanel({ state, refetch }: Props) {
+function BrowserScreensPanel({ state, refetch }: Props) {
   const toast = useToast();
   const [webScreens, setWebScreens] = useState(state.settings.webScreensBeta);
 
@@ -588,25 +656,18 @@ function BetaPanel({ state, refetch }: Props) {
   };
 
   return (
-    <div className="panel glass">
-      <h3 className="section-title" style={{ marginTop: 0 }}>Beta features</h3>
-      <p className="muted" style={{ marginBottom: '1rem' }}>
-        Finished, but new. Try them if they solve a problem you have; leave them off otherwise.
+    <Card title="Raspberry Pi and browser screens" sub="A second kind of screen that needs no decoder box. It is new, so leave it off unless you want to try it.">
+      <SettingRow
+        title="Screens that are a web page"
+        hint="Lets you add a Raspberry Pi, a smart TV or a spare computer as a screen. It draws the timetable itself, so it uses far less of your network."
+      >
+        <Toggle checked={webScreens} onChange={save} label="Screens that are a web page" />
+      </SettingRow>
+      <p className="setting-row__hint">
+        A web browser can show <b>only a timetable</b>; cameras and HDMI need a Raspberry Pi or a decoder box. Turning this off
+        later does not switch off screens you already added.
       </p>
-      <div className="toggle-row row-between">
-        <span className="label" style={{ margin: 0 }}>Screens that are a web page</span>
-        <Toggle checked={webScreens} onChange={save} label="Offer browser screens when adding a screen" />
-      </div>
-      <p className="hint" style={{ marginBlockStart: '0.6rem', maxWidth: 640 }}>
-        Adds a second kind of screen: instead of a decoder box pulling a video stream, the screen opens
-        a <b>web page</b> in any browser — a Raspberry Pi in kiosk mode, a smart TV, or a spare
-        computer. It draws the timetable itself from a few hundred bytes of data rather than receiving
-        video, so it uses a tiny fraction of the network, and it works over the internet through your
-        OpenMasjidOS remote access. <b>It can only show a timetable</b> — cameras and HDMI sources are
-        video and still need a decoder box. Turning this off later leaves any screens you already made
-        working; it only stops offering the option for new ones.
-      </p>
-    </div>
+    </Card>
   );
 }
 
@@ -660,7 +721,7 @@ function VolunteerPanel({ state, refetch }: Props) {
       await api.saveSettings({ volunteerRemote: v });
       await refetch();
       await loadInfo(); // the public URL is gated on this setting server-side
-      toast(v ? 'Volunteer page is now reachable over remote access.' : 'Volunteer page is now local-network only.');
+      toast(v ? 'Volunteers can now open the page from anywhere.' : 'The volunteer page now works only on the masjid’s network.');
     } catch (e) {
       toast(e instanceof Error ? e.message : 'Could not save.', 'error');
       setRemote(state.settings.volunteerRemote); // revert on failure
@@ -668,36 +729,22 @@ function VolunteerPanel({ state, refetch }: Props) {
   };
 
   return (
-    <div className="panel glass">
-      <h3 className="section-title" style={{ marginTop: 0 }}>Volunteer page (mobile)</h3>
-      <p className="muted" style={{ marginBottom: '1rem' }}>
-        A bone-simple phone page for volunteers: unlock with a short PIN, see every screen, and switch what
-        each one shows with a tap. It runs on its own address so you can share just that.
-      </p>
-
-      <div className="toggle-row row-between" style={{ marginBlockEnd: '0.9rem' }}>
-        <span className="label" style={{ margin: 0 }}>
-          Enable the volunteer page
-          {!pinSet && <span className="hint"> — set a PIN first</span>}
-        </span>
-        <Toggle checked={enabled} onChange={(v) => save(v)} label="Enable the volunteer page" />
-      </div>
+    <Card title="Volunteer phone page" sub="A simple page where volunteers change what each screen shows, from their own phone. They never see these settings.">
+      <SettingRow title="Let volunteers use it" hint={pinSet ? 'Turn it off to close the page for everyone.' : 'Type a PIN below first, then turn this on.'}>
+        <Toggle checked={enabled} onChange={(v) => save(v)} label="Let volunteers use it" />
+      </SettingRow>
 
       {/* There is no tunnel on a standalone screen and never will be — the panel is LAN-only
           by design, so a switch offering to publish it is offering something that does not
           exist. */}
       {caps.remoteAccess && (
-      <div className="toggle-row row-between" style={{ marginBlockEnd: '0.9rem' }}>
-        <span className="label" style={{ margin: 0 }}>
-          Reachable over remote access
-          <span className="hint"> — also serves it on the control-panel address so your OpenMasjidOS tunnel can reach it. Turn off to keep it on the local network only.</span>
-        </span>
-        <Toggle checked={remote} onChange={(v) => saveRemote(v)} label="Reachable over remote access" />
-      </div>
+      <SettingRow title="Open it from anywhere" hint="Works away from the masjid too, if remote access is set up in OpenMasjidOS. Turn it off to allow the page only on the masjid’s own network.">
+        <Toggle checked={remote} onChange={(v) => saveRemote(v)} label="Open it from anywhere" />
+      </SettingRow>
       )}
 
-      <div className="grid2">
-        <Field label={pinSet ? 'Change PIN (4–8 digits)' : 'Set a PIN (4–8 digits)'} hint="Leave blank to keep the current PIN.">
+      <div className="grid2 setting-fields">
+        <Field label={pinSet ? 'Change the PIN' : 'Choose a PIN'} hint={`4 to 8 numbers. Volunteers type it to open the page.${pinSet ? ' Changing it signs every volunteer out. Leave it empty to keep the current one.' : ''}`} inlineHint>
           <input
             className="input"
             inputMode="numeric"
@@ -708,20 +755,20 @@ function VolunteerPanel({ state, refetch }: Props) {
             placeholder={pinSet ? '••••' : 'e.g. 1234'}
           />
         </Field>
-        <Field label="Volunteer page address" hint="Open this on a phone on the same network. It also works at /volunteer on the control-panel address.">
+        <Field label="Address to share" hint="Volunteers open this on a phone connected to the masjid’s network." inlineHint>
           <input className="input" readOnly value={volUrl} onFocus={(e) => e.currentTarget.select()} />
         </Field>
       </div>
 
       {publicUrl && (
-        <Field label="Public web address (remote access)" hint="Reachable over the internet through your OpenMasjidOS tunnel — volunteers can open it from anywhere. It's still PIN-protected.">
+        <Field label="Address from anywhere" hint="Works over the internet as well. It still asks for the PIN." inlineHint>
           <input className="input" readOnly value={publicUrl} onFocus={(e) => e.currentTarget.select()} />
         </Field>
       )}
 
-      <button className="btn btn--primary" style={{ marginBlockStart: '0.4rem' }} onClick={() => save(enabled)} disabled={busy || (pin.trim() === '' && !pinSet)}>
-        <IconCheck size={16} /> {pin.trim() ? 'Save PIN' : 'Save'}
+      <button className="btn btn--primary" onClick={() => save(enabled)} disabled={busy || pin.trim() === ''}>
+        <IconCheck size={16} /> Save PIN
       </button>
-    </div>
+    </Card>
   );
 }

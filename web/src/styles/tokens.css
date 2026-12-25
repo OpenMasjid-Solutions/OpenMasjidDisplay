@@ -33,6 +33,10 @@
   --color-success: #34D399;
   --color-warning: #FBBF24;
   --color-danger: #F87171;
+  /* The state colours as TEXT, which the light theme cannot write small words in. As in Donations. */
+  --color-success-ink: #34D399;
+  --color-warning-ink: #FBBF24;
+  --color-danger-ink: #F87171;
 
   --shadow-card: 0 4px 24px rgba(0, 0, 0, 0.5);
   --radius-card: 1rem;
@@ -129,6 +133,9 @@
   --color-success: #16A34A;
   --color-warning: #D97706;
   --color-danger: #DC2626;
+  --color-success-ink: #166534;
+  --color-warning-ink: #92400E;
+  --color-danger-ink: #B91C1C;
 
   --shadow-card: 0 4px 24px rgba(0, 0, 0, 0.08);
   --glass-bg: rgba(255, 255, 255, 0.55);
@@ -231,6 +238,11 @@
      ink it is supposed to be making readable. */
   --scrim: linear-gradient(180deg, rgba(255, 255, 255, 0.30), rgba(255, 255, 255, 0.62));
 }
+
+/* A photo of the opposite tone shows through the glass and takes the writing on it below AA, so the
+   cards let less of it through. */
+[data-theme="light"][data-scene="dark"] { --glass-bg: rgba(255, 255, 255, 0.84); --glass-bg-raised: rgba(255, 255, 255, 0.9); --glass-bg-inset: rgba(240, 249, 255, 0.8); }
+[data-theme="dark"][data-scene="light"] { --glass-bg: rgba(10, 24, 40, 0.84); --glass-bg-raised: rgba(15, 32, 64, 0.9); --glass-bg-inset: rgba(3, 13, 26, 0.6); }
 
 /* Wallpapers (applied via data-wallpaper on <html>) — mirror OpenMasjidOS so the
    panel can match the platform's look. */

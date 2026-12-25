@@ -90,7 +90,7 @@ destination is fine — but messages **relayed by an app** through `POST /api/fa
 `${OPENMASJID_BASE_URL}/api/fabric/notify` with header `X-OpenMasjid-App-Secret: <OPENMASJID_APP_SECRET>`,
 body `{ text, title?, level? }`, `redirect:'error'` + timeout, and fails soft. The app exposes a diagnostic
 **`POST /api/notify-test`** that returns `{ baseUrlSet, hasSecret, baseUrlLoopback, delivered, reason }` — run
-it (Settings → Notifications → "Send a test notification") to see the exact `reason` from the app's side.
+it (Settings → Notifications → "Send a test"; the exact `reason` is then under Advanced → Alert connection).
 
 **Please check on the platform (`packages/core/src/api/fabric.ts` + `notify/notify.ts`):**
 1. **Capability + secret are granted on UPDATE, not just first install.** This app was likely installed

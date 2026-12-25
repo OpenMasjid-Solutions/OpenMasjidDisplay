@@ -108,7 +108,7 @@ serves, so anything you learn here carries over if you add a server later.
 
 ### The volunteer page
 
-Set a **PIN** in **Settings → Volunteer page (mobile)** and anybody with the PIN can open
+Set a **PIN** in **Settings → Volunteers** and anybody with the PIN can open
 `http://<pi-address>/volunteer` on their phone to switch what the screen is showing, or report an
 incorrectly parked car — without the password and without being able to change anything else.
 This is the page for whoever opens the
@@ -116,7 +116,7 @@ masjid.
 
 ### Wi-Fi
 
-**Settings → Wi-Fi** lists the networks the screen can see and joins one, so a Pi set up on a
+**Settings → Advanced → Wi-Fi** lists the networks the screen can see and joins one, so a Pi set up on a
 cable can be moved onto Wi-Fi, and one whose network password has changed can be put back on
 without anybody fetching a keyboard.
 
@@ -230,7 +230,7 @@ cameras directly, exactly as before.
 
 It can also join without SSH or a keyboard: on the server, **Screens → Add screen → Raspberry Pi →
 The screen is already running on its own**, with the screen's address and password; or on the
-screen, **Settings → Display server**, which works even when the server is in another building. A
+screen, **Settings → Advanced → Display server**, which works even when the server is in another building. A
 screen joined either of those ways cannot be updated or given a terminal from the dashboard until
 the server's command above has been run on it once — see [PI_ADOPTION.md](PI_ADOPTION.md).
 

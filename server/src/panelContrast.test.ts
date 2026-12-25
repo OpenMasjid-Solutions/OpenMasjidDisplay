@@ -182,7 +182,7 @@ test('the ink on every filled element clears AA, in both themes', () => {
 test('body and muted ink clear AA on both surfaces', () => {
   const bad: string[] = [];
   for (const theme of ['dark', 'light'] as const) {
-    for (const ink of ['--color-ink', '--color-ink-muted']) {
+    for (const ink of ['--color-ink', '--color-ink-muted', '--color-primary', '--color-success-ink', '--color-warning-ink', '--color-danger-ink']) {
       for (const bg of ['--color-surface', '--color-surface-raised']) {
         const r = contrastRatio(THEMES[theme][ink], THEMES[theme][bg]);
         if (r < AA) bad.push(`${theme}: ${ink} on ${bg} = ${r.toFixed(2)}:1`);

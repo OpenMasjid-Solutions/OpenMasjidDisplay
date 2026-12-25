@@ -203,8 +203,8 @@ covers its own alerts, because those go to the admin while these go to the congr
 
 ### 🖥️ Screens that are a web page (beta)
 
-A screen doesn't have to be a decoder box. Turn on *Screens that are a web page* in **Settings → Beta
-features** and a screen can instead be a **link you open in any browser** — a Raspberry Pi in kiosk
+A screen doesn't have to be a decoder box. Turn on *Screens that are a web page* in **Settings →
+Advanced** and a screen can instead be a **link you open in any browser** — a Raspberry Pi in kiosk
 mode, a smart TV, or a spare laptop. It shows exactly what your other screens show.
 
 - **Almost no network.** A normal screen is sent video continuously — roughly 1.5 Mbit/s each, forever.
@@ -284,7 +284,7 @@ didn't arrive (notifications not turned on, permission not granted, platform add
 - **Appearance matching** — pull the theme and wallpaper straight from your OpenMasjidOS dashboard, or set them
   here, including a **custom wallpaper image URL**.
 - **Defaults** for new timetables (picture quality) and the **time zone schedules run in**.
-- Step-by-step *"Connecting a screen"* help right in Settings.
+- Step-by-step *"Connecting a decoder box"* help in Settings → Advanced.
 - **"What's new"** in the account menu — the release notes for the version you're actually running, every
   release back to the first, readable with **no internet** because they ship inside the app. OpenMasjidOS
   updates apps quietly in the background, so otherwise nothing ever tells you the app changed under you.
@@ -413,8 +413,8 @@ server does, holds its own timetable, and updates itself from GitHub releases �
 against the published checksum and rolling back if a new version will not start. Add `--channel dev`
 to follow pre-releases. See **[docs/PI_STANDALONE.md](docs/PI_STANDALONE.md)**.
 
-**Managed by a Display server.** Turn on *Screens that are a web page* in **Settings → Beta
-features**, then run the command shown in **Screens → Add screen → Raspberry Pi** — it already carries this
+**Managed by a Display server.** Turn on *Screens that are a web page* in **Settings →
+Advanced**, then run the command shown in **Screens → Add screen → Raspberry Pi** — it already carries this
 server's address. The television shows a setup code; type it into that same page. The server then holds
 the timetable and the settings for every screen together. See
 **[docs/PI_SCREENS.md](docs/PI_SCREENS.md)**.

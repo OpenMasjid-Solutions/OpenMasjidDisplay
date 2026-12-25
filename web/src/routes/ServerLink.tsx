@@ -159,7 +159,7 @@ export function ServerLinkView({ st, address, busy, onAddress, onSave }: ServerL
             </div>
           </>
         ) : null}
-        <p className="pill" style={st.connected ? undefined : { color: 'var(--color-warning)' }}>
+        <p className="pill" style={st.connected ? undefined : { color: 'var(--color-warning-ink)' }}>
           {st.connected ? (
             <>
               <IconCheck size={14} /> {st.status || 'Talking to the server'}

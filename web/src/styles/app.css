@@ -2,8 +2,10 @@
 /* Copyright (C) 2026 OpenMasjid-Solutions */
 /* Base + components. Layout uses logical properties so it works LTR and RTL. */
 
-html, body { height: 100%; }
+html { height: 100%; }
+/* As tall as the page, not the window: `.scene` below is sized by it. */
 body {
+  position: relative; min-height: 100%;
   margin: 0;
   font-family: var(--font-sans);
   color: var(--color-ink);
@@ -24,9 +26,13 @@ label:has(> .file-pick:focus-visible) { outline: 2px solid var(--color-primary);
 h1, h2, h3, p { margin: 0; }
 
 /* ── Ambient scene ──────────────────────────────────────────────────────── */
-.scene { position: fixed; inset: 0; z-index: -1; background: var(--scene-gradient); overflow: hidden; }
+/* The backdrop covers the whole PAGE, so a long one never runs out of it part-way down. Only the soft
+   light pools stay with the window as it scrolls: one window's worth is all a phone should have to
+   blur. `clip`, not `hidden`: `hidden` would stop them sticking. */
+.scene { position: absolute; inset: 0; z-index: -1; background: var(--scene-gradient); overflow: hidden; overflow: clip; }
 .scene::before {
-  content: ""; position: absolute; inset: -30%;
+  content: ""; display: block; position: sticky; inset-block-start: -30vh;
+  height: 160vh; margin-block: -30vh; margin-inline: -30%;
   background:
     radial-gradient(40% 50% at 20% 25%, var(--aurora-cyan), transparent 70%),
     radial-gradient(45% 55% at 80% 20%, var(--aurora-navy), transparent 70%),
@@ -80,6 +86,8 @@ h1, h2, h3, p { margin: 0; }
 .topclock-time { font-weight: 700; font-size: 0.95rem; color: var(--color-ink); font-variant-numeric: tabular-nums; }
 .topclock-date { font-size: 0.72rem; color: var(--color-ink-muted); }
 @media (max-width: 420px) { .topclock-date { display: none; } }
+/* A Raspberry Pi's header also says Standalone or Managed; on a phone the logo alone makes room for it. */
+@media (max-width: 420px) { .brand:has(+ .pill) b { display: none; } }
 .brand b { color: var(--color-ink); font-family: var(--font-display); letter-spacing: -0.01em; }
 
 /* ── Top-right account/profile menu ─────────────────────────────────────── */
@@ -166,20 +174,76 @@ h1, h2, h3, p { margin: 0; }
 .input::placeholder { color: var(--color-ink-faint); }
 .hint { font-size: 0.8rem; color: var(--color-ink-faint); }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 0.8rem; }
-.form-error { color: var(--color-danger); font-size: 0.85rem; margin-block: 0.25rem 0.5rem; }
+.form-error { color: var(--color-danger-ink); font-size: 0.85rem; margin-block: 0.25rem 0.5rem; }
 
-/* ── Toggle ─────────────────────────────────────────────────────────────── */
-.toggle {
-  position: relative; width: 2.7rem; height: 1.5rem; border-radius: 999px; border: 0;
-  background: var(--color-surface-overlay); box-shadow: inset 0 0 0 1px var(--color-border); flex-shrink: 0;
+/* ── Settings ─────────────────────────────────────────────────────────────
+   `.settings-layout`, `.settings-nav`, `.toggle`, `.setting-row` and `.warn-banner` are OpenMasjidOS's
+   own, copied from its packages/ui/src/styles/app.css: change them there first, then re-copy. The one
+   difference is the switch's fill, which is `--color-btn` here like every other fill (see .btn--primary). */
+.settings-layout { display: grid; grid-template-columns: 13.5rem minmax(0, 1fr); gap: 1.5rem; align-items: start; }
+.settings-pane { min-inline-size: 0; }
+.settings-nav {
+  display: flex; flex-direction: column; gap: 0.15rem;
+  /* Follows you down a long pane. Below our top bar, which is sticky too. */
+  position: sticky; inset-block-start: 5rem;
 }
-.toggle.is-on { background: var(--color-btn); }
+.settings-nav__item {
+  display: flex; align-items: center; gap: 0.6rem;
+  padding: 0.5rem 0.7rem; border: 0; border-radius: 9px;
+  background: transparent; color: var(--ink-scene-muted);
+  font-size: 0.92rem; line-height: 1.3; text-align: start; white-space: nowrap;
+  transition: background-color var(--dur-micro) ease, color var(--dur-micro) ease;
+}
+.settings-nav__item:hover { background: var(--glass-bg-inset); color: var(--color-ink); }
+/* The tint on a card colour rather than on the wallpaper, whose own light pools took it below AA. */
+.settings-nav__item.is-active { background: linear-gradient(var(--color-primary-subtle), var(--color-primary-subtle)), var(--color-surface-raised); color: var(--color-primary); font-weight: 600; }
+.settings-nav__item:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+/* Narrow screens: the list becomes a strip above the pane, which you can swipe. */
+@media (max-width: 56rem) {
+  .settings-layout { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+  .settings-nav {
+    position: static; flex-direction: row; gap: 0.4rem; overflow-x: auto;
+    padding-block-end: 0.35rem; margin-inline: -0.2rem; padding-inline: 0.2rem; scrollbar-width: thin;
+  }
+  .settings-nav__item { flex: 0 0 auto; color: var(--color-ink-muted); }
+  .settings-nav__item:not(.is-active) { background: var(--glass-bg-inset); }
+}
+
+.card-sub { color: var(--color-ink-muted); font-size: 0.92rem; margin-block: 0.25rem 1rem; }
+.setting-row {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem;
+  padding: 0.9rem 0; border-block-end: 1px solid var(--color-border);
+}
+.setting-row:last-child { border-block-end: 0; padding-block-end: 0.2rem; }
+.setting-row__text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.setting-row__title { font-weight: 600; }
+.setting-row__hint { font-size: 0.82rem; line-height: 1.45; color: var(--color-ink-muted); margin-block-start: 0.2rem; }
+.setting-row > .btn, .setting-row > .pill { flex-shrink: 0; }
+.setting-row + .setting-fields { margin-block-start: 1rem; }
+/* The one line under a setting is there to be read, so it takes the muted ink, not the faint one. */
+.settings-pane .hint, .settings-pane .pi-fold__count { color: var(--color-ink-muted); }
+
+.warn-banner {
+  display: flex; align-items: center; gap: 0.75rem; padding: 0.9rem 1.1rem; margin-block: 0.8rem;
+  border-radius: var(--radius-card); border-inline-start: 3px solid var(--color-warning);
+}
+.warn-banner > svg { color: var(--color-warning); flex-shrink: 0; }
+.warn-banner__title { font-weight: 600; color: var(--color-ink); }
+.warn-banner__body { font-size: 0.85rem; line-height: 1.45; color: var(--color-ink-muted); margin-block-start: 0.1rem; }
+
+.toggle {
+  position: relative; width: 2.7rem; height: 1.5rem; border-radius: 999px; border: 0; padding: 0;
+  background: var(--color-surface-overlay); box-shadow: inset 0 0 0 1px var(--color-ink-faint);
+  flex-shrink: 0; transition: background-color var(--dur-micro) ease;
+}
+.toggle.is-on { background: var(--color-btn); box-shadow: none; }
 .toggle::after {
   content: ""; position: absolute; inset-block-start: 0.15rem; inset-inline-start: 0.15rem;
-  width: 1.2rem; height: 1.2rem; border-radius: 50%; background: #fff;
+  width: 1.2rem; height: 1.2rem; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25);
   transition: transform var(--dur-settle) var(--ease-settle);
 }
 .toggle.is-on::after { transform: translateX(1.2rem); }
+/* translateX is physical, so its sign has to follow the writing direction. */
 [dir="rtl"] .toggle.is-on::after { transform: translateX(-1.2rem); }
 
 /* ── Panels / cards ─────────────────────────────────────────────────────── */
@@ -736,7 +800,7 @@ span.tl--min:hover { filter: none; transform: none; }
   padding: 0.2rem 0.6rem; border-radius: 999px; color: var(--color-ink-muted);
   background: var(--glass-bg-inset); box-shadow: inset 0 0 0 1px var(--color-border);
 }
-.pill--ok { color: var(--color-success); }
+.pill--ok { color: var(--color-success-ink); }
 
 .wn-release { padding-block: 0.7rem; border-block-end: 1px solid var(--color-border); }
 .wn-release:last-child { border-block-end: 0; }
@@ -842,7 +906,7 @@ span.tl--min:hover { filter: none; transform: none; }
   gap: 0.3rem;
   margin-inline-start: auto;
   font-size: 0.82rem;
-  color: var(--color-success);
+  color: var(--color-success-ink);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -903,4 +967,4 @@ span.tl--min:hover { filter: none; transform: none; }
   text-transform: uppercase;
   color: var(--color-ink-faint);
 }
-.pi-net__tag--on { color: var(--color-success); }
+.pi-net__tag--on { color: var(--color-success-ink); }

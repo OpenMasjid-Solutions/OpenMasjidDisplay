@@ -12,7 +12,7 @@ what you want, read **[PI_STANDALONE.md](PI_STANDALONE.md)** instead; that page 
 comparing the two. Everything below about what is installed, how it performs and how it is kept
 shut applies to both.
 
-> **Beta.** Turn on *Screens that are a web page* in **Settings → Beta features** first — the same
+> **Beta.** Turn on *Screens that are a web page* in **Settings → Advanced** first — the same
 > switch covers browser screens and Pi screens. Without it the installer is not served.
 
 ---

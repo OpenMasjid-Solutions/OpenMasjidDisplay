@@ -80,6 +80,13 @@ CLAUDE.md § *The changelog has two audiences*.
 - The part of the app that keeps the panel up to date live was updated past a published warning.
 
 ### Changed
+- **Settings is sorted into sections, in plain words.** Appearance, Volunteers and Notifications hold what
+  you use day to day, and Advanced holds what you set once: the time zone for schedules, picture quality,
+  Raspberry Pi and browser screens, decoder box help, and on a Raspberry Pi its Wi-Fi and display server.
+  Each setting says what it does in one line. On a phone the sections are a strip across the top.
+- **Easier to read in light mode and over your own wallpaper picture**, and the background no longer runs
+  out on long pages.
+- **On a phone, a Raspberry Pi's own panel no longer slides sideways.**
 - Tools used only to build and test the panel were updated past published security warnings, and the
   server's own libraries are now checked for such warnings on every change.
 

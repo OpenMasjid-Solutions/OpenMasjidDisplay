@@ -102,7 +102,7 @@ test('a server it cannot reach says so, and still offers the way back', () => {
   const html = render(UNREACHABLE);
   assert.match(html, /Cannot reach the display server/);
   assert.match(html, /Cancel and stay standalone/);
-  assert.match(html, /color:var\(--color-warning\)|color:var\(--color-warning\);/, 'and it is coloured as a warning');
+  assert.match(html, /color:var\(--color-warning-ink\)|color:var\(--color-warning-ink\);/, 'and it is coloured as a warning');
 });
 
 test('once the code is accepted it stops asking for the code', () => {
