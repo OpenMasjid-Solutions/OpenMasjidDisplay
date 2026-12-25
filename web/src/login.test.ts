@@ -46,6 +46,14 @@ test('from outside: no password box, whatever the panel has — the dashboard is
   assert.match(render({ passwordSignIn: false }), /Open it from your OpenMasjidOS\s+dashboard/);
 });
 
+test('OpenMasjidOS down: the page says so and never offers to choose a first password', () => {
+  const html = render({ hasPassword: false, ssoReachable: false });
+  assert.match(html, /Can’t reach OpenMasjidOS right now/);
+  assert.equal(hasPasswordBox(html), false);
+  assert.doesNotMatch(html, /[Ss]et a password/, 'whoever is on the network would be the one choosing it');
+  assert.equal(hasPasswordBox(render({ hasPassword: true, ssoReachable: false })), true, 'a password saved before still works');
+});
+
 test('on the masjid’s network the password box is still there', () => {
   assert.equal(hasPasswordBox(render({ hasPassword: true, passwordSignIn: true })), true);
   assert.equal(hasPasswordBox(render({ hasPassword: true, ssoEnabled: false })), true);

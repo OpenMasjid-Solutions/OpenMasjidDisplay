@@ -102,7 +102,6 @@ function EditorPage({ id, state, refetch }: { id: string; state: AppState; refet
 function Root() {
   const { state, authed, hasPassword, ssoEnabled, ssoReachable, caps, setupCodeRequired, passwordSignIn, loading, refetch, onAuthed } = useAppState();
   const [tab, setTab] = useState<Tab>('screens');
-  const [setupInstead, setSetupInstead] = useState(false);
   const editId = new URLSearchParams(window.location.search).get('edit');
 
   // On-scene text (brand, clock, page heading) follows whatever is actually behind it.
@@ -154,9 +153,9 @@ function Root() {
     return <CapabilitiesProvider value={caps}>{inner}</CapabilitiesProvider>;
   }
   if (loading) return <Splash />;
-  // Not signed in. Standalone first run (or a chosen fallback) → create a password — never from
-  // outside the masjid, where the server refuses one and OpenMasjidOS is the only way in.
-  if (passwordSignIn && !hasPassword && (setupInstead || !ssoEnabled)) {
+  // Not signed in. Standalone first run → create a password — never from outside the masjid or
+  // under OpenMasjidOS, where the server refuses one and the dashboard is the way in.
+  if (passwordSignIn && !hasPassword && !ssoEnabled) {
     return <Setup onDone={onAuthed} needsCode={setupCodeRequired} />;
   }
   return (
@@ -166,7 +165,6 @@ function Root() {
       ssoReachable={ssoReachable}
       hasPassword={hasPassword}
       passwordSignIn={passwordSignIn}
-      onSetupInstead={!hasPassword && passwordSignIn ? () => setSetupInstead(true) : undefined}
     />
   );
 }
@@ -428,24 +426,21 @@ export function Login({
   ssoReachable,
   hasPassword,
   passwordSignIn,
-  onSetupInstead,
 }: {
   onDone: () => void;
   ssoEnabled: boolean;
   ssoReachable: boolean;
   hasPassword: boolean;
   passwordSignIn: boolean;
-  onSetupInstead?: () => void;
 }) {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
-  // Under OpenMasjidOS with no local password: normally there's nothing to type —
-  // open the app from the dashboard (which carries the platform session). But if the
-  // platform is unreachable (a restore onto a new box, OS briefly down), SSO can't
-  // complete — so guide the admin to the always-available local-password recovery
-  // instead of letting "continue" loop silently.
+  // Under OpenMasjidOS with no local password there's nothing to type: open the app from the
+  // dashboard (which carries the platform session). If the platform is unreachable, say so. A
+  // first password is never offered here, because during an outage anybody on the network could
+  // be the one choosing it — the server refuses it too.
   // From outside the masjid, whatever else is true: the server refuses a password there, so
   // OpenMasjidOS is the only way in and a password box would be a dead end.
   if (!passwordSignIn || (ssoEnabled && !hasPassword)) {
@@ -458,8 +453,8 @@ export function Login({
           <h1 className="page-title" style={{ textAlign: 'center' }}>OpenMasjid Display</h1>
           {unreachable ? (
             <p className="page-sub" style={{ textAlign: 'center', marginBottom: '1.25rem' }}>
-              Can’t reach OpenMasjidOS right now, so automatic sign-in isn’t available.
-              {onSetupInstead ? ' Try again in a moment, or set a password to get in.' : ' Try again in a moment.'}
+              Can’t reach OpenMasjidOS right now, so nobody can be signed in. It may be starting
+              up — try again in a minute. Your screens keep running in the meantime.
             </p>
           ) : (
             <p className="page-sub" style={{ textAlign: 'center', marginBottom: '1.25rem' }}>
@@ -467,39 +462,9 @@ export function Login({
               dashboard to continue.
             </p>
           )}
-          {unreachable ? (
-            <>
-              {onSetupInstead && (
-                <button className="btn btn--primary btn--block" onClick={onSetupInstead}>
-                  Set a password to get in
-                </button>
-              )}
-              <button
-                type="button"
-                className="btn btn--ghost btn--block"
-                style={{ marginTop: '0.6rem' }}
-                onClick={onDone}
-              >
-                Retry sign-in
-              </button>
-            </>
-          ) : (
-            <>
-              <button className="btn btn--primary btn--block" onClick={onDone}>
-                I’ve signed in — continue
-              </button>
-              {onSetupInstead && (
-                <button
-                  type="button"
-                  className="btn btn--ghost btn--block"
-                  style={{ marginTop: '0.6rem' }}
-                  onClick={onSetupInstead}
-                >
-                  Set a password instead
-                </button>
-              )}
-            </>
-          )}
+          <button className="btn btn--primary btn--block" onClick={onDone}>
+            {unreachable ? 'Try again' : 'I’ve signed in — continue'}
+          </button>
         </div>
       </div>
     );

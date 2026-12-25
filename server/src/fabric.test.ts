@@ -60,11 +60,9 @@ test('outbound session checks are capped, so one client cannot flood the platfor
   });
 });
 
-test('a throttled probe reports the platform REACHABLE — or /api/setup would open up', async () => {
-  // This is the one that matters most. api.ts refuses an anonymous local-admin claim only
-  // when `probe.reachable && !probe.username`. If throttling reported reachable:false, an
-  // attacker could exhaust the budget and then claim permanent local admin through
-  // /api/setup — converting a DoS guard into an authentication bypass.
+test('a throttled probe reports the platform reachable, and signs nobody in', async () => {
+  // An "unreachable" answer used to open /api/setup to anybody, so an attacker could exhaust the
+  // budget to get one. The route now refuses either way; this keeps the answer true as well.
   await withFetch(signedIn, async () => {
     let throttled: Awaited<ReturnType<typeof fabric.probePlatform>> | null = null;
     for (let i = 0; i < 200; i++) {
@@ -76,7 +74,7 @@ test('a throttled probe reports the platform REACHABLE — or /api/setup would o
     }
     assert.ok(throttled, 'expected to hit the throttle within 200 requests');
     assert.equal(throttled.username, null, 'a throttled probe must not grant a session');
-    assert.equal(throttled.reachable, true, 'MUST stay true: reachable:false would open /api/setup');
+    assert.equal(throttled.reachable, true, 'the platform did not go down; we stopped asking');
   });
 });
 
@@ -289,13 +287,11 @@ test('a post with an image but no caption is allowed; one with neither is not', 
   });
 });
 
-// ── The /api/setup invariant depends on this one ─────────────────────────────
+// ── Any answer at all means the platform is there ────────────────────────────
 
 test('a 200 with a non-JSON body still reports the platform REACHABLE', async () => {
-  // `reachable` is what /api/setup keys on: when it is false, an anonymous local-admin claim
-  // is allowed, because that is the recovery path for a platform that is down. A parse failure
-  // used to fall through to the catch and report reachable:false — so a platform answering 200
-  // with a proxy's HTML error page handed out an unauthenticated admin takeover.
+  // A parse failure used to fall through to the catch and report reachable:false for a platform
+  // answering 200 with a proxy's HTML error page.
   const html = () => new Response('<!doctype html><h1>502 Bad Gateway</h1>', { status: 200, headers: { 'content-type': 'text/html' } });
   await withFetch(html, async () => {
     const r = await fabric.probePlatform(reqWithCookie('tok-nonjson'));
@@ -313,11 +309,9 @@ test('a truncated JSON body is treated the same way', async () => {
   });
 });
 
-test('a platform that REDIRECTS is reachable, so /api/setup stays shut', () => {
-  // The reachability probe feeds a decision that fails OPEN: `/api/setup` accepts an anonymous
-  // local-admin claim only when the platform is unreachable. So anything that wrongly reports
-  // "unreachable" is an unauthenticated admin takeover, and a 3xx is not unreachable — an admin
-  // putting an http->https upgrade in front of the dashboard is enough to produce one.
+test('a platform that REDIRECTS is reachable', () => {
+  // An admin putting an http->https upgrade in front of the dashboard is enough to produce a 3xx,
+  // and telling them OpenMasjidOS is down would be wrong.
   //
   // `redirect: 'manual'` is what makes a 3xx an ANSWER rather than a thrown error. It is the one
   // outbound call here that is not 'error', and that is deliberate: it does not follow the

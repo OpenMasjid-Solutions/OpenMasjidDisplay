@@ -15,11 +15,13 @@
 > open `/api/setup` is therefore a permanently open door for anyone who can reach the port to
 > claim admin and repoint every screen.
 >
-> What shipped is the conditional version, which fixes the lockout without opening that door:
-> `/api/setup` refuses an anonymous claim **only while the platform is actually reachable**
-> (`probePlatform(req).reachable`). Platform up → sign in through the dashboard. Platform down
-> — restore, migration, outage, i.e. exactly this bug — → the local recovery password is
-> available, as it must be. Steps 2 and 3 shipped as written.
+> A conditional version shipped first: the password could be set only while the platform was
+> unreachable. That was a door too, open to anyone on the network during any outage, so it is
+> closed: on an OpenMasjidOS install `/api/setup` answers 403 while the platform is up and **503
+> while it is down**, and the sign-in page says which. After a restore or a move, the way back in
+> is getting OpenMasjidOS running and pressing Open on the Display app, or a password saved
+> earlier. A masjid that no longer uses OpenMasjidOS removes `OPENMASJID_BASE_URL` and
+> `OPENMASJID_APP_SECRET` from the container, and first-run setup is offered again.
 >
 > That guard is a standing invariant ([`CLAUDE.md`](../CLAUDE.md) §4). Do not remove it.
 

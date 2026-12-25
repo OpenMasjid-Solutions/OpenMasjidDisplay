@@ -435,9 +435,9 @@ comparing the catalog's version with the installed one — so CI refuses to publ
   on both a TLS-proxied and a plain-HTTP port of the same host and a shared name would let the HTTPS cookie
   permanently block the HTTP fallback.
 - OpenMasjidOS SSO (when present) is verified server-to-server and only ever trusts the cookie actually on
-  the request; it augments, never replaces, the local password fallback. Under a *reachable* platform,
-  `/api/setup` refuses an anonymous local-admin claim — otherwise it would stay permanently open, since
-  under SSO no local password is ever set.
+  the request; it augments, never replaces, a local password saved before. On an
+  OpenMasjidOS install `/api/setup` never accepts an anonymous first password (403 while the platform is up,
+  503 while it is down) — otherwise it would stay permanently open, since under SSO none is ever set.
 - Source URLs are **scheme-allowlisted** (`validate.ts`) and ffmpeg is always invoked with an argument
   array and a `-protocol_whitelist` of stream protocols only — never a string-interpolated command — so a
   crafted camera URL can neither inject arguments nor reach `file:`/`http:`.

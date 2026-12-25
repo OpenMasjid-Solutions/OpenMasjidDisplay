@@ -69,7 +69,7 @@ commercial/dual licenses; you keep your copyright. If you cannot accept the reli
   (dark default, WCAG AA, RTL-ready, honors `prefers-reduced-motion`).
 - Don't weaken the security invariants noted in the code (stream-scheme allowlist, ffmpeg's
   `-protocol_whitelist` and array-form `spawn`, audience-bound tokens, scrypt + constant-time compare,
-  server-to-server SSO verification, the `/api/setup` guard under a reachable platform).
+  server-to-server SSO verification, the `/api/setup` guard on an OpenMasjidOS install).
 - There are **two kinds of inbound** Fabric route and they are **not** the same trust boundary. Both
   authenticate the same single way — the caller presents our OWN `OPENMASJID_APP_SECRET` back to us,
   constant-time compared — and everything else about them differs. The shared primitives live in

@@ -20,7 +20,7 @@ import {
   clearCookieHeader,
   isSecureRequest,
 } from './auth';
-import { probePlatform, ssoConfigured, notify, siteInfo, whatsappAvailability, whatsappGroups } from './fabric';
+import { probePlatform, omosInstall, notify, siteInfo, whatsappAvailability, whatsappGroups } from './fabric';
 import { decideAnnounce, announceMessage, announceCaptionFor, type WhatsAppAnnouncer } from './whatsappAnnounce';
 import type { FabricCommands } from './fabricCommands';
 import { handleFabricTimetable, TIMETABLE_METHOD_BY_PATH, TIMETABLE_MAX_BODY_BYTES } from './fabricTimetable';
@@ -538,7 +538,7 @@ export function createApi(deps: Deps) {
         // switched on leaves them with a Pi showing a code that no page will accept.
         if (!store.db.settings.webScreensBeta) {
           res.writeHead(404, { ...SECURITY_HEADERS, 'content-type': 'text/plain; charset=utf-8' });
-          res.end('Raspberry Pi screens are not enabled. Turn on browser and Pi screens in Settings first.\n');
+          res.end('Raspberry Pi screens are not enabled. Turn on “Screens that are a web page” in Settings, Advanced, first.\n');
           return;
         }
 
@@ -1048,7 +1048,7 @@ export function createApi(deps: Deps) {
         // a platform session the platform confirms, mint a local session so the
         // rest of the API (and the WebSocket) treats them as signed in. Falls back
         // silently to local login when SSO is absent or the platform is down.
-        if (!isAuthed && ssoConfigured()) {
+        if (!isAuthed && omosInstall()) {
           const probe = await probePlatform(req);
           reachable = probe.reachable;
           if (probe.username) {
@@ -1063,12 +1063,12 @@ export function createApi(deps: Deps) {
         return sendJson(res, 200, {
           // Standalone: first run creates a password. Under OpenMasjidOS, signing
           // in happens through the dashboard, so we never block on local setup.
-          needsSetup: !store.db.admin && !ssoConfigured(),
+          needsSetup: !store.db.admin && !omosInstall(),
           authed: isAuthed,
           hasPassword: !!store.db.admin,
           // False from outside, so the panel offers no password form the server would refuse.
           passwordSignIn: atRoot,
-          sso: { enabled: ssoConfigured(), reachable, username },
+          sso: { enabled: omosInstall(), reachable, username },
           // What this host supports. The Raspberry Pi serves the same panel from the same
           // bundle and answers 'pi' here, which is the only thing that makes the two differ.
           capabilities: capabilitiesFor('server'),
@@ -1079,21 +1079,19 @@ export function createApi(deps: Deps) {
         confirmSaved(res, store.saveCheck());
         const body = await readBody(req);
         if (store.db.admin) return sendJson(res, 409, { error: 'The control panel is already set up.' });
-        // The local password is a recovery path — but under OpenMasjidOS SSO the
-        // admin signs in through the dashboard and NEVER sets a local password, so
-        // store.db.admin stays null for the life of the deployment. If we allowed
-        // an anonymous setup while the platform is reachable, any LAN/ingress
-        // visitor could claim a permanent local admin (unauthenticated takeover).
-        // So: when SSO is configured and the platform is reachable, only a caller
-        // the platform recognises as an admin may set a recovery password;
-        // otherwise (platform down — restore/migration/outage) local setup stays
-        // open so nobody is locked out. Standalone (no SSO) is unchanged.
-        if (ssoConfigured()) {
+        // Under OpenMasjidOS the admin signs in through the dashboard and never needs a local
+        // password, so store.db.admin stays null for the life of the deployment. Only somebody the
+        // platform itself confirms may set one: an outage is not proof of who is asking, and this
+        // used to make whoever asked first during one the admin for good. Standalone is unchanged.
+        if (omosInstall()) {
           const probe = await probePlatform(req);
-          if (probe.reachable && !probe.username) {
-            return sendJson(res, 403, {
-              error: 'Sign in through your OpenMasjidOS dashboard (press Open on the Display app). A recovery password can only be set here if the dashboard is unreachable.',
+          if (!probe.reachable) {
+            return sendJson(res, 503, {
+              error: 'OpenMasjidOS can’t be reached right now, so nobody can be signed in here. Please try again once it is running. Your screens keep running in the meantime.',
             });
+          }
+          if (!probe.username) {
+            return sendJson(res, 403, { error: 'Sign in through your OpenMasjidOS dashboard: press Open on the Display app.' });
           }
         }
         const pw = String(body.password ?? '');

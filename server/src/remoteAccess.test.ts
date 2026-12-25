@@ -44,6 +44,8 @@ const INDEX_HTML =
 const TUNNEL = { 'cf-ray': '8a1b2c3d4e5f-LHR', 'x-forwarded-proto': 'https', 'x-forwarded-host': 'apps.example.org' };
 
 let platform: http.Server;
+/** An outage: the platform's machine drops every connection without an answer. */
+let platformDown = false;
 let server: http.Server;
 let port = 0;
 let api: typeof import('./api');
@@ -59,6 +61,7 @@ before(async () => {
 
   // OpenMasjidOS's single sign-on, as an app server sees it: our secret plus the visitor's token.
   platform = http.createServer((req, res) => {
+    if (platformDown) return void req.socket.destroy();
     const cookies = String(req.headers.cookie ?? '').split(/;\s*/);
     const ok =
       req.url === '/api/auth/session' &&
@@ -147,6 +150,41 @@ async function signInFromOutside(): Promise<string> {
   assert.ok(c, 'single sign-on minted no session');
   return cookiePair(c);
 }
+
+// First in the file: "is the platform up?" is remembered for five seconds, and this must ask afresh.
+test('an OpenMasjidOS outage never lets anyone choose the first password', async () => {
+  const setup = (headers: Record<string, string> = {}) => call('POST', '/api/setup', headers, { password: PASSWORD });
+  const stranger = { cookie: 'omos_session=not-a-real-session' };
+  platformDown = true;
+  try {
+    for (const headers of [{}, stranger]) {
+      const r = await setup(headers);
+      assert.equal(r.status, 503, 'this used to answer 200 and make the caller the admin');
+      assert.match(JSON.parse(r.body).error, /OpenMasjidOS can’t be reached right now/);
+      assert.equal(setCookies(r).length, 0, 'and it handed out a session');
+    }
+    const s = JSON.parse((await call('GET', '/api/session')).body);
+    assert.deepEqual([s.needsSetup, s.hasPassword, s.authed, s.sso.reachable], [false, false, false, false]);
+  } finally {
+    platformDown = false;
+  }
+  assert.equal((await setup(stranger)).status, 403, 'while it is up: sign in from the dashboard');
+});
+
+test('half of the OpenMasjidOS connection settings is still an OpenMasjidOS install', async () => {
+  const { config } = require('./config') as typeof import('./config');
+  const saved = { omosBaseUrl: config.omosBaseUrl, omosAppSecret: config.omosAppSecret };
+  try {
+    for (const missing of ['omosBaseUrl', 'omosAppSecret'] as const) {
+      Object.assign(config, saved, { [missing]: '' });
+      assert.equal((await call('POST', '/api/setup', {}, { password: PASSWORD })).status, 503, `without ${missing}`);
+      const s = JSON.parse((await call('GET', '/api/session')).body);
+      assert.deepEqual([s.needsSetup, s.hasPassword, s.sso.enabled], [false, false, true]);
+    }
+  } finally {
+    Object.assign(config, saved);
+  }
+});
 
 test('the panel opened through the tunnel names its assets under the prefix', async () => {
   for (const p of ['/display/', '/display', '/display/index.html', '/display/?edit=tt1']) {

@@ -458,13 +458,16 @@ this file.
 
 ## 4. Security invariants — DO NOT REGRESS (v0.39.0 sweep)
 
-- **First-run `/api/setup` under SSO:** when OpenMasjidOS SSO is configured AND the platform is
-  **reachable**, refuse an anonymous local-admin claim (return 403). Under SSO the admin signs in
-  through the dashboard and never sets a local password, so `store.db.admin` stays null for the life
-  of the deployment — an unguarded `/api/setup` is therefore permanently open = unauthenticated admin
-  takeover (attacker can then repoint RTSP sources / reconfigure every screen). The local-password
-  path is a recovery ONLY when the platform is **unreachable** (restore/migration/outage). Keep the
-  `probePlatform(req).reachable` guard; standalone (no-SSO) behaviour is unchanged.
+- **`/api/setup` never gives an OpenMasjidOS install its first password, reachable or not.** Under SSO
+  the admin signs in through the dashboard and never sets a local password, so `store.db.admin` stays
+  null for the life of the deployment — an unguarded `/api/setup` is therefore permanently open =
+  unauthenticated admin takeover (attacker can then repoint RTSP sources / reconfigure every screen).
+  It answers **403** while the platform is reachable and **503 while it is not**; only a caller the
+  platform itself confirms may set one. The old "recovery during an outage" handed the panel to
+  whoever on the network asked first. `omosInstall()` (platform address OR secret present) decides,
+  not `ssoConfigured()`, so a half-configured install stays closed too. A password saved earlier still
+  signs in on the LAN; a masjid that has left OpenMasjidOS removes those two variables. Standalone
+  behaviour is unchanged. Pinned in `remoteAccess.test.ts`.
 - **Media pipeline:** keep the stream-scheme **allowlist** (`validate.ts`), ffmpeg's
   **`-protocol_whitelist`** of stream protocols only, and **array-form `spawn`** (never build an
   ffmpeg/gstreamer command by string-interpolating a stream URL) — together those stop SSRF,

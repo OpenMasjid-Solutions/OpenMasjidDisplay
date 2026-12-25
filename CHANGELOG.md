@@ -68,6 +68,9 @@ CLAUDE.md § *The changelog has two audiences*.
 - **A volunteer who reaches the 20-report limit is told so**, instead of seeing a network error.
 
 ### Security
+- **While OpenMasjidOS is down, nobody can choose a password for this panel.** During an outage anyone on
+  the masjid's network could set the first one and take over the panel. It now says OpenMasjidOS cannot
+  be reached and to try again. A password you saved before still works, and your screens keep running.
 - One bad request from the network could stop a Raspberry Pi running on its own, without a password.
 - Changing the volunteer PIN now signs out every phone that used the old one.
 - Wrong volunteer PINs are now limited across the whole network, not only per phone: after 30 in an

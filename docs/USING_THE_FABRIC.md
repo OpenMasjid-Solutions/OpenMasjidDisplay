@@ -34,12 +34,12 @@ secret; a `true` mints a local admin session (`server/src/fabric.ts`).
 
 Two things there are load-bearing and must not be simplified away:
 
-- **Never brick when the platform is unreachable.** `probePlatform()` reports *reachable* separately
-  from *signed in*, so a momentary outage falls back to the local recovery password instead of locking
-  the panel (the restore/migration bug — [`RESTORE_SSO_FIX.md`](RESTORE_SSO_FIX.md), now fixed).
-- **But the recovery password is only offered while the platform is DOWN.** While it is reachable,
-  `POST /api/setup` refuses an anonymous claim, because under SSO no local password is ever set and an
-  unconditionally open setup endpoint is an unauthenticated admin takeover.
+- **Say when the platform is unreachable.** `probePlatform()` reports *reachable* separately from
+  *signed in*, so during an outage the panel says OpenMasjidOS is down instead of looping. A local
+  password saved earlier still signs in.
+- **An outage never opens first-run setup.** On an OpenMasjidOS install `POST /api/setup` answers 403
+  while the platform is up and 503 while it is down. Under SSO no local password is ever set, so
+  accepting one from an anonymous caller at any moment is an unauthenticated admin takeover.
 
 ### 2. Appearance (implemented — keep it)
 

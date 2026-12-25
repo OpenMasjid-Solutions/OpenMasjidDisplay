@@ -32,6 +32,12 @@ export function ssoConfigured(): boolean {
   return !!config.omosBaseUrl && !!config.omosAppSecret;
 }
 
+/** Does this install belong to OpenMasjidOS? Either half of the connection is enough, so a
+ *  half-configured install never lets a stranger choose its first password (/api/setup). */
+export function omosInstall(): boolean {
+  return !!config.omosBaseUrl || !!config.omosAppSecret;
+}
+
 /**
  * Is `host` a loopback / private / LAN address where sending our app secret over
  * plain HTTP is acceptable? Covers loopback (127.0.0.1/::1/localhost), RFC1918
@@ -638,8 +644,7 @@ export interface PlatformProbe {
   username: string | null;
   /** did we actually REACH the platform? false = not configured, network error, or
    *  timeout. Distinguishes "not signed in" from "OpenMasjidOS is down / wrong
-   *  address" so the panel can offer the local-password recovery instead of looping
-   *  (a momentarily-unreachable platform must never permanently lock you out). */
+   *  address", so the panel can say which. Neither answer lets anyone in. */
   reachable: boolean;
 }
 
@@ -660,14 +665,8 @@ export async function probePlatform(req: IncomingMessage): Promise<PlatformProbe
   const cached = positiveCache.get(token);
   if (cached && cached.expires > nowMs()) return { username: cached.username, reachable: true };
 
-  // Over the outbound budget: answer "platform is up, this visitor is not signed in".
-  //
-  // The `reachable` value here is load-bearing for SECURITY, not just for UI wording.
-  // /api/setup refuses an anonymous local-admin claim only when
-  // `probe.reachable && !probe.username`. Returning reachable:false under throttle would
-  // therefore let an attacker exhaust the budget and then claim permanent local admin —
-  // turning a DoS guard into an authentication bypass. So this fails CLOSED: reachable
-  // stays true, no session is granted, and /api/setup still returns 403.
+  // Over the outbound budget: answer "platform is up, this visitor is not signed in". No session
+  // is granted, /api/setup refuses either way, and saying "down" would be untrue.
   if (!takeProbeBudget()) return { username: null, reachable: true };
 
   warnIfCleartextSecret(); // about to send the per-app secret — flag it if cleartext to a public host
@@ -691,12 +690,8 @@ export async function probePlatform(req: IncomingMessage): Promise<PlatformProbe
     });
     // Any HTTP response (even non-200 / "not signed in") means the platform is reachable.
     if (res.ok) {
-      // `.catch` is not decoration here. This is the ONLY place a parse failure would fall
-      // through to the catch below and return reachable:FALSE — and `/api/setup` opens to an
-      // anonymous admin claim precisely when the platform is unreachable (CLAUDE.md §4). A
-      // platform answering 200 with a non-JSON body (a proxy's HTML error page, a truncated
-      // response) would therefore hand out an unauthenticated admin takeover. The comment
-      // above says any HTTP response means reachable; this makes the code agree.
+      // Without `.catch`, a 200 whose body is not JSON (a proxy's HTML error page, a truncated
+      // reply) would fall through to the catch below and tell the admin OpenMasjidOS is down.
       const j = (await res.json().catch(() => ({}))) as { authenticated?: boolean; username?: unknown };
       if (j.authenticated === true) {
         const username = (typeof j.username === 'string' ? j.username : '').trim().slice(0, 64) || 'OpenMasjidOS';
@@ -736,13 +731,9 @@ async function platformReachable(): Promise<boolean> {
       // `redirect: 'manual'`, and it is the ONE outbound call in this file that is not
       // `'error'` — because here a redirect must count as REACHABLE.
       //
-      // This value decides whether `/api/setup` accepts an anonymous local-admin claim: it
-      // opens only when the platform is UNREACHABLE (CLAUDE.md §4), so anything that wrongly
-      // reports "unreachable" is an unauthenticated admin takeover. With `'error'` a platform
-      // that answers 301 — an admin adding an http→https upgrade in front of the dashboard is
-      // enough — threw, landed in the catch, cached `ok:false`, and opened the guard for a full
-      // REACH_CACHE_MS. The two comments in probePlatform already state the rule this restores:
-      // *any* HTTP response means the platform is there.
+      // With `'error'` a platform that answers 301 — an admin adding an http→https upgrade in
+      // front of the dashboard is enough — threw, landed in the catch and was reported down for
+      // a full REACH_CACHE_MS. *Any* HTTP response means the platform is there.
       //
       // Nothing is weakened by it. `'manual'` does not follow the redirect either — verified: it
       // returns the 3xx and never contacts the target — and unlike every other call here this
