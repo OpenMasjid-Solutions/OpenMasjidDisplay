@@ -55,6 +55,8 @@ export function statePayload(store: Store, screens: ScreenStatuses) {
       pinSet: !!store.db.volunteerAuth,
       port: config.volunteerPublicPort,
     },
+    // Changes are being made but not reaching the disk — see Store.save. The panel says so.
+    saveFailed: store.saveFailed,
     serverNow: Date.now(),
   };
 }

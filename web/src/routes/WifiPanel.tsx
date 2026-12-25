@@ -32,7 +32,7 @@ import { useState } from 'react';
 import { api } from '../api';
 import { useCaps } from '../capabilities';
 import type { PiDeviceInfo } from '../types';
-import { Field, Spinner, SignalBars, IconWifi, IconRefresh, IconNoLink, IconTrash, IconCheck, useToast } from '../ui';
+import { ConfirmModal, Field, Spinner, SignalBars, IconWifi, IconRefresh, IconNoLink, IconTrash, IconCheck, useToast } from '../ui';
 
 type WifiAction = 'wifi-on' | 'wifi-off' | 'wifi-join' | 'wifi-forget' | 'wifi-rescan';
 
@@ -92,6 +92,7 @@ export function WifiSection({ device, badge }: { device: WifiDevice; badge: Reac
   const [busy, setBusy] = useState<'' | WifiAction>('');
   /** Folded away until somebody is actually changing network — see the note at the top. */
   const [listOpen, setListOpen] = useState(false);
+  const [confirmForget, setConfirmForget] = useState(false);
 
   const net = device.net;
   const nets = device.networks ?? [];
@@ -168,11 +169,20 @@ export function WifiSection({ device, badge }: { device: WifiDevice; badge: Reac
               ? 'Delete every Wi-Fi network this screen has saved, so it stops joining them'
               : 'Only possible while a cable is carrying this screen'
           }
-          onClick={() => void send('wifi-forget', undefined, 'Asked the screen to forget its saved networks.')}
+          onClick={() => setConfirmForget(true)}
         >
-          {busy === 'wifi-forget' ? <Spinner /> : <IconTrash size={14} />} Forget network
+          {busy === 'wifi-forget' ? <Spinner /> : <IconTrash size={14} />} Forget networks
         </button>
       </div>
+      {confirmForget && (
+        <ConfirmModal
+          title="Forget every saved Wi-Fi network?"
+          body="This screen will only work on its cable until somebody joins it to Wi-Fi again, which needs the Wi-Fi password."
+          action="Forget networks"
+          onConfirm={() => void send('wifi-forget', undefined, 'Asked the screen to forget its saved networks.')}
+          onClose={() => setConfirmForget(false)}
+        />
+      )}
 
       {/* Closed by default. The summary carries the one fact worth having at a glance — which
           network this screen is on — so opening it is only ever needed to CHANGE something. */}

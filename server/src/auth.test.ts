@@ -27,6 +27,7 @@ import {
 import { WsHub } from './ws';
 
 const SECRET = crypto.randomBytes(32);
+const PIN = { hash: 'the stored pin hash' };
 
 /** A bare IncomingMessage-alike carrying just a Cookie header. */
 const reqWith = (cookie?: string) =>
@@ -38,7 +39,7 @@ test('a malformed percent-escape in a cookie does not throw (it just fails to au
   for (const bad of ['%', '%z', '%1', 'a%', '%E0%A4%A', '%%', '100%']) {
     assert.doesNotThrow(() => hasValidSession(reqWith(`omd_session=${bad}`), SECRET), `threw on ${bad}`);
     assert.equal(hasValidSession(reqWith(`omd_session=${bad}`), SECRET), false, `authed on ${bad}`);
-    assert.doesNotThrow(() => hasValidVolunteerSession(reqWith(`omd_vol=${bad}`), SECRET), `vol threw on ${bad}`);
+    assert.doesNotThrow(() => hasValidVolunteerSession(reqWith(`omd_vol=${bad}`), SECRET, PIN), `vol threw on ${bad}`);
   }
 });
 
@@ -60,10 +61,13 @@ test('valid, tampered, foreign-secret and cross-audience tokens behave (no regre
   // An expired token must not pass.
   assert.equal(hasValidSession(reqWith(`omd_session=${makeToken(SECRET, -1000)}`), SECRET), false);
   // Audience binding: a volunteer token is not an admin session, in either direction.
-  const vol = makeVolunteerToken(SECRET);
+  const vol = makeVolunteerToken(SECRET, PIN);
   assert.equal(hasValidSession(reqWith(`omd_session=${vol}`), SECRET), false);
-  assert.equal(hasValidVolunteerSession(reqWith(`omd_vol=${makeToken(SECRET)}`), SECRET), false);
-  assert.equal(hasValidVolunteerSession(reqWith(`omd_vol=${vol}`), SECRET), true);
+  assert.equal(hasValidVolunteerSession(reqWith(`omd_vol=${makeToken(SECRET)}`), SECRET, PIN), false);
+  assert.equal(hasValidVolunteerSession(reqWith(`omd_vol=${vol}`), SECRET, PIN), true);
+  // A changed or removed PIN ends the sessions opened with the old one.
+  assert.equal(hasValidVolunteerSession(reqWith(`omd_vol=${vol}`), SECRET, { hash: 'another pin' }), false);
+  assert.equal(hasValidVolunteerSession(reqWith(`omd_vol=${vol}`), SECRET, null), false);
 });
 
 // ── Secure attribute, decided per request (DISPLAY-005) ───────────────────────
@@ -100,8 +104,8 @@ test('a comma-joined X-Forwarded-Proto uses the first (client-facing) hop', () =
 test('clearing a cookie mirrors the Secure attribute, and the volunteer cookie behaves too', () => {
   assert.ok(clearCookieHeader(true).some((c) => c.includes('; Secure')));
   assert.ok(clearCookieHeader(false).every((c) => !c.includes('Secure')));
-  assert.equal(setVolunteerCookieHeader(makeVolunteerToken(SECRET), true).includes('; Secure'), true);
-  assert.equal(setVolunteerCookieHeader(makeVolunteerToken(SECRET), false).includes('Secure'), false);
+  assert.equal(setVolunteerCookieHeader(makeVolunteerToken(SECRET, PIN), true).includes('; Secure'), true);
+  assert.equal(setVolunteerCookieHeader(makeVolunteerToken(SECRET, PIN), false).includes('Secure'), false);
   assert.ok(clearVolunteerCookieHeader(true).some((c) => c.includes('; Secure')));
 });
 
@@ -121,8 +125,8 @@ test('the HTTPS and plain-HTTP session cookies use DIFFERENT names so they canno
   assert.match(http, /^omd_session=/);
   // Same for the volunteer page, which is served on a proxied path AND an unproxied port.
   assert.notEqual(
-    nameOf(setVolunteerCookieHeader(makeVolunteerToken(SECRET), true)),
-    nameOf(setVolunteerCookieHeader(makeVolunteerToken(SECRET), false)),
+    nameOf(setVolunteerCookieHeader(makeVolunteerToken(SECRET, PIN), true)),
+    nameOf(setVolunteerCookieHeader(makeVolunteerToken(SECRET, PIN), false)),
   );
 });
 
@@ -170,7 +174,7 @@ test('an HTTPS logout clears BOTH names, so it is never partial', () => {
 });
 
 test('the hardening attributes every session cookie must keep', () => {
-  for (const c of [setCookieHeader(makeToken(SECRET)), setVolunteerCookieHeader(makeVolunteerToken(SECRET))]) {
+  for (const c of [setCookieHeader(makeToken(SECRET)), setVolunteerCookieHeader(makeVolunteerToken(SECRET, PIN))]) {
     assert.match(c, /HttpOnly/, 'must stay unreadable to JS');
     assert.match(c, /SameSite=Lax/, 'this is what carries the CSRF defence');
     assert.match(c, /Path=\//);

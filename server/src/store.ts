@@ -244,6 +244,10 @@ export class Store {
   private readonly file: string;
   private readonly listeners = new Set<ChangeListener>();
   private saveTimer: NodeJS.Timeout | null = null;
+  /** The last write to disk failed, so what is in memory is not what a restart would bring back. */
+  saveFailed = false;
+  /** goes up on every update — see saveCheck */
+  private revision = 0;
 
   constructor() {
     fs.mkdirSync(config.dataDir, { recursive: true });
@@ -375,6 +379,7 @@ export class Store {
   /** Mutate the DB, persist (debounced), and notify listeners synchronously. */
   update(fn: (db: DB) => void): void {
     fn(this.db);
+    this.revision++;
     applyLinks(this.db);
     this.scheduleSave();
     for (const l of this.listeners) {
@@ -386,16 +391,41 @@ export class Store {
     }
   }
 
-  private scheduleSave(): void {
+  private scheduleSave(afterMs = 150): void {
     if (this.saveTimer) return;
-    this.saveTimer = setTimeout(() => {
-      this.saveTimer = null;
-      try {
-        this.persist(this.db);
-      } catch (err) {
-        log.error('failed to persist db.json', err);
-      }
-    }, 150);
+    this.saveTimer = setTimeout(() => this.save(), afterMs);
+    // A retry must not hold a stopping process open; the ordinary save still does.
+    if (afterMs > 150) this.saveTimer.unref?.();
+  }
+
+  private save(): void {
+    if (this.saveTimer) clearTimeout(this.saveTimer);
+    this.saveTimer = null;
+    try {
+      this.persist(this.db);
+      if (this.saveFailed) log.info('db.json could be written again; everything is saved');
+      this.saveFailed = false;
+    } catch (err) {
+      this.saveFailed = true;
+      log.error('failed to persist db.json', err);
+      this.scheduleSave(30_000); // a full disk gets cleared; nothing else would try again
+    }
+  }
+
+  /**
+   * For a request that may change something: call at the start, and call the result before saying it
+   * worked. It writes the change to disk there and then, and returns null, or what to tell the
+   * person who made it. A request that changed nothing is not held to an earlier failure.
+   */
+  saveCheck(): () => string | null {
+    const before = this.revision;
+    return () => {
+      if (this.revision === before) return null;
+      if (this.saveTimer) this.save();
+      return this.saveFailed
+        ? 'This could not be saved — the disk may be full. The change shows for now, but it will be lost if the app restarts.'
+        : null;
+    };
   }
 
   onChange(fn: ChangeListener): void {

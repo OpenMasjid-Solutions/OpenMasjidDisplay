@@ -83,7 +83,7 @@ import {
 } from './webScreen';
 import { clockSuspect } from './render/renderer';
 import { fontOptions } from './render/fonts';
-import { SECURITY_HEADERS, UPLOAD_HEADERS, sendJson, readJsonBody, BODY_TOO_LARGE, pageUnderBase, fromAnotherSite, pathForLog } from './httpio';
+import { SECURITY_HEADERS, UPLOAD_HEADERS, sendJson, readJsonBody, BODY_TOO_LARGE, pageUnderBase, fromAnotherSite, pathForLog, confirmSaved } from './httpio';
 import { rawPath } from './fabricInbound';
 import { widgetPayload, buildModel } from './render/svg';
 import { renderWidgetHtml } from './widget';
@@ -99,10 +99,10 @@ import {
   removeAllAnnouncements,
   uploadFilePath,
   isAllowedImageMime,
-  sniffImageMime,
-  isRenderableImageMime,
+  checkUploadedImage,
   copyAsset,
   logoDataUri,
+  parkingFrameRefs,
 } from './render/background';
 import { renderPreviewPng, renderPreviewMeta, renderAnnouncePng } from './render/renderPool';
 import { probeSource } from './render/renderer';
@@ -119,6 +119,7 @@ import {
   normSchedule,
   normSettings,
   normContent,
+  locationError,
 } from './validate';
 import type { DB, Timetable, Tv } from './types';
 
@@ -186,17 +187,6 @@ const readBody = (req: IncomingMessage, maxBytes = 1_000_000): Promise<Record<st
  */
 const byId = <T extends { id: string }>(list: T[], id: string): T | undefined =>
   list.find((x) => x.id === id);
-
-/** Validate an uploaded image by its BYTES (not the browser's extension-derived label) and
- *  return the true mime to store — or a friendly error. Browsers label an upload's data-URI
- *  by file extension, so a JPEG named "logo.png" arrives as image/png and the display's SVG
- *  renderer then can't decode it (blank). Trusting the bytes fixes that; WebP has no renderer. */
-function checkUploadedImage(buf: Buffer): { mime: string } | { error: string } {
-  const sniffed = sniffImageMime(buf);
-  if (!sniffed) return { error: 'That file isn’t a supported image. Please upload a PNG, JPG, GIF or SVG.' };
-  if (!isRenderableImageMime(sniffed)) return { error: 'WebP images aren’t supported on the display yet — please upload a PNG, JPG, GIF or SVG.' };
-  return { mime: sniffed };
-}
 
 function serveStatic(res: ServerResponse, pathname: string): boolean {
   let rel = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
@@ -730,6 +720,7 @@ export function createApi(deps: Deps) {
             clockSuspect: clockSuspect(),
             bgLight: tone.bgLight,
             autoAccent: tone.autoAccent,
+            parking: tt ? parkingFrameRefs(tt.id) : [],
             fontNames: piFontNames(),
             fontFamilies: piFontFamilies(),
           });
@@ -826,6 +817,7 @@ export function createApi(deps: Deps) {
             clockSuspect: clockSuspect(),
             bgLight: tone.bgLight,
             autoAccent: tone.autoAccent,
+            parking: tt ? parkingFrameRefs(tt.id) : [],
           });
           res.writeHead(200, { ...SECURITY_HEADERS, 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
           res.end(JSON.stringify(state));
@@ -1084,6 +1076,7 @@ export function createApi(deps: Deps) {
       }
       if (pathname === '/api/setup' && method === 'POST') {
         if (!passwordSignInHere()) return;
+        confirmSaved(res, store.saveCheck());
         const body = await readBody(req);
         if (store.db.admin) return sendJson(res, 409, { error: 'The control panel is already set up.' });
         // The local password is a recovery path — but under OpenMasjidOS SSO the
@@ -1156,6 +1149,7 @@ export function createApi(deps: Deps) {
       if (method !== 'GET' && method !== 'HEAD' && fromAnotherSite(req)) {
         return sendJson(res, 403, { error: 'That request came from another site, so it was refused.' });
       }
+      if (method !== 'GET' && method !== 'HEAD') confirmSaved(res, store.saveCheck());
 
       if (pathname === '/api/state' && method === 'GET') {
         return sendJson(res, 200, statePayload(store, orchestrator));
@@ -1222,6 +1216,8 @@ export function createApi(deps: Deps) {
       if (pathname === '/api/timetables' && method === 'POST') {
         if (atCap(res, store.db.timetables)) return;
         const body = await readBody(req);
+        const badLocation = locationError(body);
+        if (badLocation) return sendJson(res, 400, { error: badLocation });
         const tt = normTimetable(body);
         store.update((db) => void db.timetables.push(tt));
         return sendJson(res, 200, tt);
@@ -1259,6 +1255,8 @@ export function createApi(deps: Deps) {
           const body = await readBody(req);
           const idx = store.db.timetables.findIndex((t) => t.id === id);
           if (idx < 0) return sendJson(res, 404, { error: 'Timetable not found.' });
+          const badLocation = locationError(body);
+          if (badLocation) return sendJson(res, 400, { error: badLocation });
           const updated = normTimetable(body, store.db.timetables[idx]);
           store.update((db) => void (db.timetables[idx] = updated));
           return sendJson(res, 200, updated);

@@ -88,6 +88,32 @@ export class LoginLimiter {
 }
 
 /**
+ * A ceiling on wrong guesses at a SHORT secret from every address put together.
+ *
+ * LoginLimiter alone does not bound guessing at one: a machine on the network can give itself as
+ * many IPv6 addresses as it likes, with five free guesses each, and a 4-digit PIN is only ten
+ * thousand of them. The cost is that somebody can use the allowance up on purpose and hold off
+ * new sign-ins for a while; anyone already signed in is not affected.
+ */
+export class WrongGuessCap {
+  private readonly wrong: number[] = [];
+
+  constructor(
+    private readonly max: number,
+    private readonly windowMs: number,
+  ) {}
+
+  blocked(now = Date.now()): boolean {
+    while (this.wrong.length && now - this.wrong[0] > this.windowMs) this.wrong.shift();
+    return this.wrong.length >= this.max;
+  }
+
+  fail(now = Date.now()): void {
+    this.wrong.push(now);
+  }
+}
+
+/**
  * Distinguish real clients on a PUBLIC endpoint.
  *
  * `req.socket.remoteAddress` is the wrong key for anything reached through the

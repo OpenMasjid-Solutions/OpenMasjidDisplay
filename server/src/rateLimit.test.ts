@@ -9,7 +9,7 @@
 import assert from 'node:assert';
 import test from 'node:test';
 import type { IncomingMessage } from 'node:http';
-import { LoginLimiter, RequestLimiter } from './rateLimit';
+import { LoginLimiter, RequestLimiter, WrongGuessCap } from './rateLimit';
 
 const from = (ip: string) => ({ socket: { remoteAddress: ip } }) as unknown as IncomingMessage;
 const HOUR = 3_600_000;
@@ -132,4 +132,14 @@ test('clients are tracked separately, so one attacker cannot lock out another IP
   for (let i = 0; i < 10; i++) lim.fail(attacker);
   assert.ok(lim.retryAfterMs(attacker) > 0);
   assert.equal(lim.retryAfterMs(admin), 0, 'a different IP must be unaffected');
+});
+
+test('wrong guesses are capped across every address, and forgotten after the window', () => {
+  const cap = new WrongGuessCap(3, 1000);
+  for (const t of [0, 100, 200]) {
+    assert.equal(cap.blocked(t), false);
+    cap.fail(t);
+  }
+  assert.equal(cap.blocked(300), true);
+  assert.equal(cap.blocked(1050), false, 'the first one has aged out');
 });

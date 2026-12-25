@@ -13,7 +13,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { videoArgs, redactCreds, shouldDropHardware, ranHealthily, pickTimeoutFlag, cameraFailureText, stripFfmpegTag, retryDelayMs, FF_PROTOCOLS, probeArgs, redactUrlForLog } from './video';
+import { videoArgs, redactCreds, shouldDropHardware, ranHealthily, VideoPlayer, pickTimeoutFlag, cameraFailureText, stripFfmpegTag, retryDelayMs, FF_PROTOCOLS, probeArgs, redactUrlForLog } from './video';
 import type { FbGeometry } from './framebuffer';
 import type { DecodePlan } from './decode';
 
@@ -227,11 +227,11 @@ test('a clean exit is a stream ending, not a failure', () => {
   assert.equal(ranHealthily(33_000), true);
   // And the guard is on the code itself, so even a SHORT clean exit does not accumulate.
   const src = fs.readFileSync(path.resolve(__dirname, 'video.ts'), 'utf8');
-  assert.ok(/if \(code === 0\) \{/.test(src), 'a clean exit must be handled before the failure path');
+  assert.ok(/if \(code === 0 && drew\) \{/.test(src), 'a clean exit must be handled before the failure path');
   // Scoped to the EXIT handler. There is another `failures++` in the spawn-failure path, which
   // legitimately comes earlier in the file — comparing against that one proves nothing.
   const handler = src.slice(src.indexOf("proc.on('exit'"));
-  const zero = handler.indexOf('if (code === 0) {');
+  const zero = handler.indexOf('if (code === 0 && drew) {');
   const bump = handler.indexOf('this.failures++');
   assert.ok(zero >= 0 && bump >= 0, 'both branches must exist in the exit handler');
   assert.ok(zero < bump, 'a clean exit must be handled BEFORE the failure count is raised');
@@ -491,4 +491,17 @@ test('no camera path survives into a log line, whatever shape it is', () => {
     assert.ok(!/\/[A-Za-z0-9]{6,}/.test(out.replace(/^\w+:\/\//, '')), `${u} -> ${out}`);
     assert.ok(!out.includes('pw'), out);
   }
+});
+
+test('a camera that never gives a picture is not reported as playing', async () => {
+  // "Playing" used to mean "ffmpeg is running", which it is for most of every failed reconnect, so
+  // "Camera unavailable" never appeared and the wall kept one frozen frame.
+  // node refuses these arguments and exits: an attempt that ends without a single frame.
+  const p = new VideoPlayer('/dev/null', () => {}, process.execPath, process.execPath);
+  p.play('rtsp://cam/live', HD);
+  assert.equal(p.status().playing, true, 'the first moments are not a failure');
+  for (let i = 0; i < 100 && p.status().playing; i++) await new Promise((r) => setTimeout(r, 100));
+  assert.equal(p.status().playing, false);
+  assert.ok(p.status().failures > 0, 'and it backs off');
+  p.stop();
 });

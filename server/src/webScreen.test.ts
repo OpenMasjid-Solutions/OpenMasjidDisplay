@@ -139,11 +139,12 @@ test('asset URLs are scoped to the screen token, not to a global uploads path', 
   const d = db([tv]);
   d.timetables = [tt];
 
-  const state = webScreenState(d, tv, NOW, { basePrefix: '/display', clockSuspect: false, bgLight: false, autoAccent: null });
+  const state = webScreenState(d, tv, NOW, { basePrefix: '/display', clockSuspect: false, bgLight: false, autoAccent: null, parking: ['car.png?v=7'] });
   assert.equal(state.assets.background, `/display/s/${tv.webToken}/asset/bg.png`);
   assert.equal(state.assets.logo, `/display/s/${tv.webToken}/asset/logo.png`);
   // The base prefix is what makes the same page work behind the platform's tunnel.
   assert.ok(state.assets.background!.startsWith('/display/'), 'must carry the tunnel base path');
+  assert.deepEqual(state.assets.parking, [`/display/s/${tv.webToken}/asset/car.png?v=7`], 'a parking alert keeps its version as a query');
 });
 
 test('a screen showing nothing carries no timetable', () => {

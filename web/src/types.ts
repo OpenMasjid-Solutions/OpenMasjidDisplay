@@ -434,6 +434,8 @@ export interface AppState {
    * section renders against this instead of against a row picked out of a fleet.
    */
   pi?: Pick<PiDeviceInfo, 'id' | 'net' | 'networks' | 'wifiResult'>;
+  /** changes are not reaching the disk, so a restart would lose them */
+  saveFailed?: boolean;
   serverNow: number;
 }
 

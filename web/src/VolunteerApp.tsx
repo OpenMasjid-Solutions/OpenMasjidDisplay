@@ -30,7 +30,7 @@ export function VolunteerApp() {
   );
 }
 
-type Phase = 'loading' | 'off' | 'pin' | 'ready';
+type Phase = 'loading' | 'offline' | 'off' | 'pin' | 'ready';
 
 function VolunteerRoot() {
   const [phase, setPhase] = useState<Phase>('loading');
@@ -39,7 +39,7 @@ function VolunteerRoot() {
     volApi
       .session()
       .then((s) => setPhase(!s.enabled ? 'off' : s.authed ? 'ready' : 'pin'))
-      .catch(() => setPhase('off'));
+      .catch(() => setPhase('offline'));
 
   useEffect(() => {
     void refreshSession();
@@ -48,10 +48,17 @@ function VolunteerRoot() {
     setUnauthHandler(() => setPhase('pin'));
   }, []);
 
+  useEffect(() => {
+    if (phase !== 'offline') return;
+    const t = setInterval(() => void refreshSession(), 5000);
+    return () => clearInterval(t);
+  }, [phase]);
+
   return (
     <div className="vol">
       <div className="scene" aria-hidden="true" />
       {phase === 'loading' && <div className="vol-center"><Spinner /></div>}
+      {phase === 'offline' && <VolMessage title="Can’t connect" body="The display server isn’t answering. Check that this phone is on the masjid’s Wi-Fi. This page keeps trying." />}
       {phase === 'off' && <VolMessage title="Volunteer page is off" body="Ask an admin to turn it on in the control panel's Settings." />}
       {phase === 'pin' && <PinLogin onDone={() => setPhase('ready')} />}
       {phase === 'ready' && <VolReady onLock={() => void volApi.logout().finally(refreshSession)} />}
@@ -289,7 +296,9 @@ function VolReport() {
     if (!plate.trim() && !description.trim()) return toast('Add a license plate or a description.', 'error');
     if (!location.trim()) return toast('Say where the car is.', 'error');
     if (!reason.trim()) return toast('Give a reason.', 'error');
-    const targets = allDisplays || selected.length === 0 ? ['*'] : selected;
+    // Nothing chosen is not "everywhere": it put a licence plate on every screen in the masjid.
+    if (!allDisplays && selected.length === 0) return toast('Choose which display to show this on.', 'error');
+    const targets = allDisplays ? ['*'] : selected;
     setBusy(true);
     try {
       await volApi.addReport({ plate, description, location, reason, images: photos, targets });

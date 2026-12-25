@@ -402,6 +402,11 @@ function Shell({
       </header>
 
       <main className="main">
+        {state.saveFailed && (
+          <p className="panel glass form-error" role="alert">
+            Changes are not being saved — the disk may be full. What you change shows for now, but it will be lost if the app restarts.
+          </p>
+        )}
         {tab === 'screens' && <Screens state={state} refetch={refetch} />}
         {tab === 'timetables' && <Timetables state={state} refetch={refetch} />}
         {tab === 'sources' && <Sources state={state} refetch={refetch} />}

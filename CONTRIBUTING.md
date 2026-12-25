@@ -95,7 +95,7 @@ commercial/dual licenses; you keep your copyright. If you cannot accept the reli
 ## Run it locally
 
 ```bash
-cd server && npm ci && npm run build && npm test
+cd server && npm ci && npm run build && npm test && npm audit --audit-level=high
 cd web    && npm ci && npm run build
 ```
 

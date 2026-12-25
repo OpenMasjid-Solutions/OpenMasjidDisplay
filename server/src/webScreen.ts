@@ -99,7 +99,7 @@ export interface WebScreenState {
   timetable: Timetable | null;
   /** absolute URLs for the images the SVG references; the browser fetches them itself
    *  rather than receiving multi-megabyte data URIs on every poll */
-  assets: { background: string | null; logo: string | null; announcements: string[] };
+  assets: { background: string | null; logo: string | null; announcements: string[]; parking: string[] };
   /** precomputed on the server because they need the decoded image (auto text contrast and
    *  the accent pulled off a wallpaper); recomputing them in the browser would be a second
    *  implementation of something that has to match exactly */
@@ -117,14 +117,23 @@ export interface WebScreenState {
 
 /** Where the browser fetches an uploaded image from. Public like the page itself, and scoped
  *  to the token so an asset URL is no more guessable than the screen it belongs to. */
-const asset = (base: string, token: string, file: string) =>
-  `${base}/s/${encodeURIComponent(token)}/asset/${encodeURIComponent(file)}`;
+const asset = (base: string, token: string, ref: string) => {
+  const [file, query] = ref.split('?'); // a parking alert's ref carries `?v=…`, which must stay a query
+  return `${base}/s/${encodeURIComponent(token)}/asset/${encodeURIComponent(file)}${query ? `?${query}` : ''}`;
+};
 
 export function webScreenState(
   db: DB,
   tv: Tv,
   nowMs: number,
-  opts: { basePrefix: string; clockSuspect: boolean; bgLight: boolean; autoAccent: string | null },
+  opts: {
+    basePrefix: string;
+    clockSuspect: boolean;
+    bgLight: boolean;
+    autoAccent: string | null;
+    /** the incorrect-parking alerts on this timetable, from background.parkingFrameRefs */
+    parking?: string[];
+  },
 ): WebScreenState {
   // The SAME resolution the video pipeline uses, so a schedule rule or a volunteer's override
   // moves a browser screen and a decoder screen identically.
@@ -139,6 +148,7 @@ export function webScreenState(
       background: tt?.backgroundImage ? asset(opts.basePrefix, token, tt.backgroundImage) : null,
       logo: tt?.logoImage ? asset(opts.basePrefix, token, tt.logoImage) : null,
       announcements: (tt?.announcements?.images ?? []).map((f) => asset(opts.basePrefix, token, f)),
+      parking: (opts.parking ?? []).map((f) => asset(opts.basePrefix, token, f)),
     },
     bgLight: opts.bgLight,
     autoAccent: opts.autoAccent,

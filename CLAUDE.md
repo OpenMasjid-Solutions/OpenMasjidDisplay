@@ -435,7 +435,7 @@ See [`CONTRIBUTING.md`](CONTRIBUTING.md) for the full contribution + signing flo
 - **Before a PR, run what CI runs** — anything less is a weaker signal than it looks:
 
   ```sh
-  cd server && npm run build && npm run typecheck:tests && npm test
+  cd server && npm run build && npm run typecheck:tests && npm test && npm audit --audit-level=high
   cd web    && npm run build && npm run typecheck:tests && npm test && npm audit --audit-level=high
   sh server/assets/pi/update.test.sh   # from the repo root: the Pi self-updater (fails on Windows' MSYS curl; CI is Linux)
   ```
@@ -512,8 +512,9 @@ this file.
 - **Sign-in limiters read the body FIRST, then check, verify and record with no `await` between**
   (`/api/login`, `/api/volunteer/login`, the Pi's `/api/login` and `/api/setup`). With the read in the
   middle, a burst of guesses all passed the check before the first failure counted — measured, a
-  hundred wrong volunteer PINs at once were all tried. The Pi's setup code also has a cap across ALL
-  addresses (20 wrong per 10 minutes), because one machine can mint IPv6 addresses without end.
+  hundred wrong volunteer PINs at once were all tried. The Pi's setup code and the volunteer PIN also
+  have a cap across ALL addresses (`WrongGuessCap`: 20 wrong per 10 minutes, and 30 per hour),
+  because one machine can mint IPv6 addresses without end.
 - **A waiting screen's pairing code is never shown in the dashboard.** Typing it off the television
   is the proof that whoever adds a screen can see it; `/api/pi/devices` omits it.
 - **MediaMTX takes PUBLISH from loopback only** (the `MTX_AUTHINTERNALUSERS_*` lines in the

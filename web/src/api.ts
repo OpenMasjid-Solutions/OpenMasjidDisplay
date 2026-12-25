@@ -31,10 +31,6 @@ async function req<T>(method: string, path: string, body?: unknown): Promise<T> 
     body: body !== undefined ? JSON.stringify(body) : undefined,
     credentials: 'same-origin',
   });
-  if (res.status === 401) {
-    onUnauth();
-    throw new Error('Please sign in.');
-  }
   let data: unknown = null;
   try {
     data = await res.json();
@@ -42,8 +38,12 @@ async function req<T>(method: string, path: string, body?: unknown): Promise<T> 
     /* empty body */
   }
   if (!res.ok) {
-    const msg = (data as { error?: string })?.error ?? `Request failed (${res.status})`;
-    throw new Error(msg);
+    // A refused password or PIN is also a 401, but it is an answer to what was just typed, not a
+    // session that ended: say what the server said, and leave the form where it is.
+    const signingIn = /\/(login|setup)$/.test(path);
+    if (res.status === 401 && !signingIn) onUnauth();
+    const fallback = res.status === 401 ? 'Please sign in.' : `Request failed (${res.status})`;
+    throw new Error((data as { error?: string })?.error ?? fallback);
   }
   return data as T;
 }

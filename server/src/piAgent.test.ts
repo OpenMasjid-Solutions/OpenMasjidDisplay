@@ -225,8 +225,9 @@ test('a Pi showing a timetable gets the timetable, and no stream', () => {
   const { device } = enrolDevice(d, { deviceId: 'pi_1' }, NOW);
   device.token = makeDeviceToken();
 
-  const st = piState(d, device, tv, NOW, { basePrefix: '/display', clockSuspect: false, bgLight: false, autoAccent: null, fontNames: [], fontFamilies: { default: 'DejaVu Sans', serif: 'DejaVu Sans', sansSerif: 'DejaVu Sans' } });
+  const st = piState(d, device, tv, NOW, { basePrefix: '/display', clockSuspect: false, bgLight: false, autoAccent: null, parking: ['car.png?v=7'], fontNames: [], fontFamilies: { default: 'DejaVu Sans', serif: 'DejaVu Sans', sansSerif: 'DejaVu Sans' } });
   assert.equal(st.timetable?.id, tt.id);
+  assert.deepEqual(st.assets.parking, [`/display/pi/${device.token}/asset/car.png?v=7`], 'a parking alert keeps its version as a query');
   assert.equal(st.stream, null);
   assert.equal(st.serverNow, NOW, 'the Pi renders against the SERVER clock, not its own');
   // Small, because it is data rather than a picture.

@@ -139,6 +139,52 @@ export function isRenderableImageMime(mime: string): boolean {
   return mime === 'image/png' || mime === 'image/jpeg' || mime === 'image/gif' || mime === 'image/svg+xml';
 }
 
+/** 24 megapixels — a full-size phone photo — is about 100 MB once decoded. The panel shrinks what
+ *  it uploads to under 2000 px a side, so only a file sent some other way comes near this. */
+const MAX_IMAGE_PIXELS = 24_000_000;
+
+/** Width and height from the file's header, without decoding anything. Null if it has none. */
+export function imageSize(buf: Buffer, mime: string): { width: number; height: number } | null {
+  if (mime === 'image/png' && buf.length >= 24) return { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) };
+  if (mime === 'image/gif' && buf.length >= 10) return { width: buf.readUInt16LE(6), height: buf.readUInt16LE(8) };
+  if (mime !== 'image/jpeg') return null;
+  // JPEG: walk the segments to the frame header (SOF0-15, less the three codes that are not one).
+  let i = 2;
+  while (i + 9 <= buf.length) {
+    if (buf[i] !== 0xff) return null;
+    const marker = buf[i + 1];
+    if (marker === 0xff) { i += 1; continue; } // fill byte
+    if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
+      return { height: buf.readUInt16BE(i + 5), width: buf.readUInt16BE(i + 7) };
+    }
+    i += 2 + buf.readUInt16BE(i + 2);
+  }
+  return null;
+}
+
+/**
+ * Validate an uploaded image by its BYTES (not the browser's extension-derived label) and return
+ * the true mime to store — or a friendly error. Browsers label an upload's data-URI by file
+ * extension, so a JPEG named "logo.png" arrives as image/png and the display's SVG renderer then
+ * can't decode it (blank). Trusting the bytes fixes that; WebP has no renderer.
+ *
+ * And by its SIZE IN PIXELS, before anything decodes it: a 61 KB PNG can be 8000×8000, which took
+ * the process to about 450 MB — on a small box that is every screen in the masjid going down.
+ */
+export function checkUploadedImage(buf: Buffer): { mime: string } | { error: string } {
+  const mime = sniffImageMime(buf);
+  if (!mime) return { error: 'That file isn’t a supported image. Please upload a PNG, JPG, GIF or SVG.' };
+  if (!isRenderableImageMime(mime)) return { error: 'WebP images aren’t supported on the display yet — please upload a PNG, JPG, GIF or SVG.' };
+  if (mime !== 'image/svg+xml') {
+    const size = imageSize(buf, mime);
+    if (!size || !size.width || !size.height) return { error: 'That image looks damaged. Please try another one.' };
+    if (size.width * size.height > MAX_IMAGE_PIXELS) {
+      return { error: `That image is too large (${size.width}×${size.height}). Please use one under about 6000×4000.` };
+    }
+  }
+  return { mime };
+}
+
 /** Copy an existing upload to a NEW timetable's id (for duplicating a timetable),
  *  returning the new filename — so the copy owns its own files and deleting the
  *  original never affects it. Returns '' if the source is missing. */
@@ -206,10 +252,34 @@ export function removeAnnouncement(file: string): void {
 // A report's optional photo, stored as `<reportId>.report.<ext>` and embedded into
 // the rendered alert card. Not an `.ann.` file, so it survives timetable edits and
 // is cleaned only when its report is deleted.
-const REPORT_MIME: Record<string, string> = { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/webp': '.webp' };
+const REPORT_MIME: Record<string, string> = { 'image/png': '.png', 'image/jpeg': '.jpg' };
 const MAX_REPORT_IMAGE = 5 * 1024 * 1024;
 
 const MAX_REPORT_IMAGES = 4;
+
+/** One report photo out of its data URL. The type is the BYTES' own, never the label it came with:
+ *  the renderer picks its decoder from the stored extension, so a mislabelled one drew nothing. */
+function reportPhoto(dataUrl: unknown): { buf: Buffer; ext: string } | { error: string } {
+  const m = /^data:([^;]+);base64,(.+)$/s.exec(String(dataUrl || ''));
+  if (!m) return { error: 'That photo could not be read.' };
+  const buf = Buffer.from(m[2], 'base64');
+  if (buf.length > MAX_REPORT_IMAGE) return { error: 'That photo is too large — please keep it under about 5 MB.' };
+  const chk = checkUploadedImage(buf);
+  if ('error' in chk) return chk;
+  const ext = REPORT_MIME[chk.mime];
+  return ext ? { buf, ext } : { error: 'Please use a PNG or JPG photo.' };
+}
+
+/** Why a report's photos cannot be used, or null. Asked BEFORE the report is filed, so a volunteer
+ *  hears about it instead of finding the car on the wall without its picture. */
+export function reportPhotoError(dataUrls: unknown): string | null {
+  if (!Array.isArray(dataUrls)) return null;
+  for (const d of dataUrls.slice(0, MAX_REPORT_IMAGES)) {
+    const p = reportPhoto(d);
+    if ('error' in p) return p.error;
+  }
+  return null;
+}
 
 /** Save a report's photos from data URLs; returns the stored filenames (skips any
  *  invalid/oversized ones), capped at MAX_REPORT_IMAGES. Named `<id>.report.<n>.<ext>`. */
@@ -220,14 +290,10 @@ export function saveReportImages(reportId: string, dataUrls: unknown): string[] 
   removeReportImage(reportId);
   const names: string[] = [];
   for (const dataUrl of dataUrls.slice(0, MAX_REPORT_IMAGES)) {
-    const m = /^data:([^;]+);base64,(.+)$/s.exec(String(dataUrl || ''));
-    if (!m) continue;
-    const ext = REPORT_MIME[m[1]];
-    if (!ext) continue;
-    const buf = Buffer.from(m[2], 'base64');
-    if (buf.length === 0 || buf.length > MAX_REPORT_IMAGE) continue;
-    const name = `${safeId}.report.${names.length}.${crypto.randomBytes(4).toString('hex')}${ext}`;
-    fs.writeFileSync(path.join(uploadsDir(), name), buf);
+    const photo = reportPhoto(dataUrl);
+    if ('error' in photo) continue;
+    const name = `${safeId}.report.${names.length}.${crypto.randomBytes(4).toString('hex')}${photo.ext}`;
+    fs.writeFileSync(path.join(uploadsDir(), name), photo.buf);
     cache.delete(name);
     names.push(name);
   }
@@ -279,6 +345,21 @@ export function listParkingFrames(id: string): string[] {
   } catch {
     return [];
   }
+}
+
+/**
+ * The same frames as references a self-drawing screen can fetch: `<file>?v=<when it was drawn>`.
+ * The filenames are reused as reports come and go, and both a browser and the Pi's card cache by
+ * URL — without the version, a new car's report would show the last car's plate for a day.
+ */
+export function parkingFrameRefs(id: string): string[] {
+  return listParkingFrames(id).flatMap((f) => {
+    try {
+      return [`${f}?v=${Math.round(fs.statSync(path.join(uploadsDir(), f)).mtimeMs)}`];
+    } catch {
+      return []; // removed between the listing and here
+    }
+  });
 }
 
 /** Write the given alert frames as `<id>.ann.parking-<n>.png` and delete any extras

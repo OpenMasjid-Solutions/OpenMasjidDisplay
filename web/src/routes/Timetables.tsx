@@ -5,7 +5,8 @@ import { api } from '../api';
 import { BASE, withBase } from '../base';
 import type { AppState, Timetable, IqamahRule, IqamahConfig, IqamahYear, IqamahScheduleEntry, Hotspot, Announcements, Ticker, TickerMessage, SalahHadith, SalahBlackout, HadithItem, ProhibitedNotice, IqamahCountdown, IqamahChangeNotice, AdhanOffsets, AdhanPopup, TimetableWidget } from '../types';
 import { Modal, Field, Toggle, Spinner, IconPlus, IconEdit, IconTrash, IconCopy, IconClock, IconExpand, IconCalendar, IconCheck, IconDownload, copyText, useToast } from '../ui';
-import { timezoneOptions } from '../timezones';
+import { browserZone, zoneProblem } from '../timezones';
+import { TimezonePicker } from '../TimezonePicker';
 import { readImageForUpload } from '../image';
 import { useCaps } from '../capabilities';
 
@@ -92,7 +93,7 @@ export function Timetables({ state, refetch }: Props) {
               <div style={{ minWidth: 0 }}>
                 <div className="screen-name">{tt.name}</div>
                 <div className="screen-room">
-                  {tt.latitude == null || tt.longitude == null ? 'Location needed' : `${tt.method} · Asr ${tt.asrMadhab}`}
+                  {tt.latitude == null || tt.longitude == null ? 'Location needed' : !tt.timezone ? 'Time zone needed' : `${tt.method} · Asr ${tt.asrMadhab}`}
                 </div>
               </div>
               <div className="row" style={{ gap: '0.2rem' }}>
@@ -144,7 +145,7 @@ export function toForm(tt: Timetable | null, state: AppState): Form {
     masjidName: state.timetables[0]?.masjidName ?? 'Our Masjid',
     location: '',
     latitude: '', longitude: '',
-    method: 'MWL', fajrAngle: 18, ishaAngle: 17, asrMadhab: 'Hanafi', timezone: state.settings.scheduleTimezone ?? '',
+    method: 'MWL', fajrAngle: 18, ishaAngle: 17, asrMadhab: 'Hanafi', timezone: state.settings.scheduleTimezone || browserZone(),
     timeFormat: '12h', language: 'en', hijriOffset: 0, gregorianOffset: 0,
     iqamah: { fajr: { mode: 'offset', offset: 20 }, dhuhr: { mode: 'offset', offset: 10 }, asr: { mode: 'offset', offset: 10 }, maghrib: { mode: 'offset', offset: 5 }, isha: { mode: 'offset', offset: 10 } },
     jumuah: ['13:30'], showSunrise: true, ishraqMinutes: 0, linkedTo: '', sound: { adhan: false, iqamah: false, adhanClip: '', iqamahClip: '' }, showCountdown: true, showDates: true, showLogo: true, showSeconds: false, secondsStyle: 'stacked', showFooter: true, showCelestial: true, showName: true,
@@ -186,13 +187,10 @@ export function followSchedule(form: IqamahConfig, tt: Timetable, before: Iqamah
   return out;
 }
 
-/** Form (with string lat/long) → a timetable body for save/preview. */
-function formBody(f: Form): Partial<Timetable> {
-  return {
-    ...f,
-    latitude: f.latitude.trim() === '' ? null : Number(f.latitude),
-    longitude: f.longitude.trim() === '' ? null : Number(f.longitude),
-  } as Partial<Timetable>;
+/** Form → a timetable body for save/preview. The coordinates go as they were typed: the server
+ *  reads the number, and can only refuse "40.7N" if it is told about it. */
+export function formBody(f: Form): Partial<Timetable> {
+  return { ...f, latitude: f.latitude.trim() || null, longitude: f.longitude.trim() || null } as unknown as Partial<Timetable>;
 }
 
 type EditorTab = 'general' | 'salah' | 'appearance' | 'during' | 'announce' | 'sharing';
@@ -243,6 +241,8 @@ export function TimetableEditor({ state, tt, onClose, onSaved }: { state: AppSta
     const blank = (['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'] as const).find((k) => f.iqamah[k].mode === 'fixed' && !f.iqamah[k].fixed);
     if (blank) return toast(`${PRAYER_TITLE[blank]}'s fixed Iqamah time is empty. Enter a time, or choose “Minutes after Adhan”.`, 'error');
     if (f.jumuah.some((t) => !t)) return toast("A Jumu'ah time is empty. Enter it, or remove it.", 'error');
+    const badZone = zoneProblem(f.timezone, !!f.latitude.trim() || !!f.longitude.trim());
+    if (badZone) return toast(badZone, 'error');
     setBusy(true);
     try {
       const body = formBody(f);
@@ -587,11 +587,17 @@ export function TimetableEditor({ state, tt, onClose, onSaved }: { state: AppSta
           Don't know yours?{' '}
           <a href="https://www.latlong.net/convert-address-to-lat-long.html" target="_blank" rel="noopener noreferrer">Look up your address →</a>
         </p>
+        {/* Past about 48.5° the sun stays within 18° of the horizon on midsummer nights, and the
+            engine falls back to the middle of the night for both prayers. */}
+        {Math.abs(Number(f.latitude)) > 48.5 && (
+          <p className="form-error" role="alert">
+            This far from the equator, the sky does not get fully dark on some summer nights. On those nights this app shows
+            both Fajr and Isha in the middle of the night. Check them against your masjid’s own timetable.
+          </p>
+        )}
         <div className="grid2">
           <Field label="Time zone" hint="Pick the closest city/zone so the clock and times match your local time.">
-            <select className="select" value={f.timezone} onChange={(e) => set('timezone', e.target.value)}>
-              {timezoneOptions(f.timezone).map((tz) => <option key={tz.id || 'server'} value={tz.id}>{tz.label}</option>)}
-            </select>
+            <TimezonePicker value={f.timezone} blank="Choose your time zone" onChange={(z) => set('timezone', z)} />
           </Field>
           <Field label="Clock format" hint="How the big clock and times read: 12-hour (with AM/PM) or 24-hour.">
             <select className="select" value={f.timeFormat} onChange={(e) => set('timeFormat', e.target.value as Form['timeFormat'])}>

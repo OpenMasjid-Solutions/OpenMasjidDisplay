@@ -24,6 +24,7 @@
  * already validated it — this is the second lock on the same door, not the first.
  */
 import { spawn, execFileSync, type ChildProcess } from 'node:child_process';
+import { killWhenSilent, PROGRESS_ARGS } from '../frameWatch';
 import type { FbGeometry } from './framebuffer';
 import { chooseDecode, decodeArgs, hwCaps, parseProbe, type DecodePlan, type SourceInfo } from './decode';
 
@@ -195,6 +196,8 @@ export function videoArgs(
     '-hide_banner',
     '-loglevel',
     'warning',
+    // How many frames have reached the screen, on stdout — see frameWatch.ts.
+    ...PROGRESS_ARGS,
     // Stream protocols only. Never file:, http: or concat: — that is what stops a crafted source
     // turning a camera into a local-file read.
     '-protocol_whitelist',
@@ -434,7 +437,17 @@ export function retryDelayMs(consecutiveFailures: number): number {
   return Math.min(30_000, 1000 * 2 ** Math.min(5, Math.max(0, consecutiveFailures - 1)));
 }
 
+/**
+ * How long the last picture may stand with nothing new behind it before the camera is not playing.
+ *
+ * Long enough for the reconnect some cameras force every minute or so — a TLS handshake, then the
+ * wait for their next full picture — which must stay invisible (see the draw loop in index.ts).
+ */
+export const PICTURE_HOLD_MS = 15_000;
+
 export interface VideoStatus {
+  /** pictures are arriving, or were moments ago. NOT "ffmpeg is running": it runs just as happily
+   *  against a camera that has stopped answering, and the wall then held one frozen frame for good. */
   playing: boolean;
   /** the last thing ffmpeg complained about, already redacted */
   lastError: string;
@@ -472,6 +485,10 @@ export class VideoPlayer {
   /** Set only once hardware decoding has ACTUALLY produced a working stream. Until then there is
    *  nothing to fall back to, and retrying it costs a black screen every reconnect. */
   private hwEverWorked = false;
+  /** when a frame last reached the screen, or when this camera was asked for */
+  private pictureAt = 0;
+  /** an attempt ended without a single frame, so there is nothing to wait politely for */
+  private lost = false;
 
   constructor(
     private readonly device: string,
@@ -483,7 +500,7 @@ export class VideoPlayer {
 
   status(): VideoStatus {
     return {
-      playing: !!this.proc,
+      playing: !this.stopped && !this.lost && Date.now() - this.pictureAt <= PICTURE_HOLD_MS,
       lastError: this.lastError,
       failures: this.failures,
       hardware: this.plan ? this.plan.kind !== 'software' : false,
@@ -500,6 +517,8 @@ export class VideoPlayer {
     this.url = url;
     this.geo = geo;
     this.stopped = false;
+    this.pictureAt = Date.now();
+    this.lost = false;
     this.failures = 0;
     this.plan = null;
     this.source = null;
@@ -611,7 +630,7 @@ export class VideoPlayer {
     try {
       // Array-form, always. The URL is an argument, never part of a command string — that is what
       // stops a crafted source from becoming an extra flag.
-      proc = spawn(this.ffmpeg, args, { stdio: ['ignore', 'ignore', 'pipe'] });
+      proc = spawn(this.ffmpeg, args, { stdio: ['ignore', 'pipe', 'pipe'] });
     } catch (e) {
       this.lastError = (e as Error).message;
       this.failures++;
@@ -619,6 +638,14 @@ export class VideoPlayer {
       return;
     }
     this.proc = proc;
+    const watch = killWhenSilent(proc, {
+      onSilent: () => (this.lastError = 'The camera stopped sending pictures.'),
+      onFrames: () => {
+        if (this.proc !== proc) return;
+        this.pictureAt = Date.now();
+        this.lost = false;
+      },
+    });
 
     // Keep a TAIL, and prefer the FIRST error-looking line in it.
     //
@@ -638,10 +665,15 @@ export class VideoPlayer {
       if (this.proc !== proc) return; // superseded by a newer spawn
       this.proc = null;
       const ranFor = Date.now() - this.startedAt;
+      const drew = watch.frames > 0;
+      if (!drew) this.lost = true;
+      // Time alone does not make a run healthy: a silent camera takes just over ten seconds to time
+      // out, which scored every failed reconnect as a success and never backed off.
+      const healthy = drew && ranHealthily(ranFor);
       // Note whether the HARDWARE decoder is what produced a working stream. Nothing else can tell
       // us that, and re-arming it later depends on it.
       const wasHardware = this.plan ? this.plan.kind !== 'software' : false;
-      if (wasHardware && ranHealthily(ranFor)) this.hwEverWorked = true;
+      if (wasHardware && healthy) this.hwEverWorked = true;
       if (this.stopped) return;
 
       // Exit code ZERO is not a failure.
@@ -650,7 +682,7 @@ export class VideoPlayer {
       // the server tore the RTSP session down and ffmpeg reports that as a clean end of stream.
       // Counting it as a failure grew the backoff for something that had just worked perfectly.
       // Reopen at once, and say what actually happened rather than printing an error.
-      if (code === 0) {
+      if (code === 0 && drew) {
         this.failures = 0;
         this.log(`camera: the stream ended after ${Math.round(ranFor / 1000)}s; reopening`);
         this.scheduleRetry();
@@ -676,7 +708,7 @@ export class VideoPlayer {
         return;
       }
 
-      if (ranHealthily(ranFor)) {
+      if (healthy) {
         // It ran. Whatever went wrong is a fresh problem, so start the backoff over — otherwise a
         // camera that drops every few minutes is stuck at the 30-second cap for good, and every
         // recovery shows half a minute of an error card on the wall.

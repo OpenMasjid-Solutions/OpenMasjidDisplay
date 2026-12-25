@@ -2,7 +2,7 @@
 // Copyright (C) 2026 OpenMasjid-Solutions
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { normTimetable, normSettings } from './validate';
+import { locationError, normTimetable, normSettings } from './validate';
 import type { Settings } from './types';
 
 test('adhan delay offsets: clamped to 0–60, zeros omitted', () => {
@@ -91,4 +91,14 @@ test('an emptied fixed Iqamah time keeps the stored one instead of becoming midn
   const saved = normTimetable({ ...base, iqamah: { ...base.iqamah, fajr: { mode: 'fixed', fixed: '' }, isha: { mode: 'fixed', fixed: '' } } }, base);
   assert.deepEqual(saved.iqamah.fajr, { mode: 'fixed', fixed: '06:10' }, 'not 00:00');
   assert.deepEqual(saved.iqamah.isha, { mode: 'offset', offset: 10 }, 'nothing stored to keep: the rule stays as it was');
+});
+
+test('a location or time zone that cannot be used is named, not dropped', () => {
+  assert.match(locationError({ latitude: '40.7N', longitude: -74 })!, /latitude isn’t valid/);
+  assert.match(locationError({ latitude: 40, longitude: 200 })!, /longitude isn’t valid/);
+  assert.match(locationError({ latitude: 40, longitude: null })!, /both/);
+  assert.match(locationError({ timezone: 'Eastern' })!, /time zone/);
+  assert.equal(locationError({ latitude: null, longitude: null, timezone: '' }), null, 'not set up yet');
+  assert.equal(locationError({ latitude: '0', longitude: '-0.5', timezone: 'Europe/London' }), null);
+  assert.equal(locationError({ name: 'only the name' }), null);
 });

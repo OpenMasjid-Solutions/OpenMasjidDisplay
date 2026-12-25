@@ -198,14 +198,24 @@ export function clearCookieHeader(secure = FORCE_SECURE, path = '/'): string[] {
 }
 
 // ── Volunteer session (separate cookie + audience from the admin) ─────────────
-export function makeVolunteerToken(secret: Buffer): string {
-  return makeToken(secret, VOL_MAX_AGE_MS, 'vol');
+/**
+ * Signed with a key made from the session secret AND the stored PIN, so changing or removing the
+ * PIN ends every session opened with the old one. Without that, a volunteer who had left — or
+ * anyone the PIN had leaked to — kept control of the screens for up to twelve hours after it was
+ * changed, which is exactly when an admin believes they have been locked out.
+ */
+const volunteerKey = (secret: Buffer, pin: { hash: string }): Buffer => Buffer.from(hmac(secret, `vol:${pin.hash}`));
+
+export function makeVolunteerToken(secret: Buffer, pin: { hash: string }): string {
+  return makeToken(volunteerKey(secret, pin), VOL_MAX_AGE_MS, 'vol');
 }
 
-export function hasValidVolunteerSession(req: IncomingMessage, secret: Buffer): boolean {
+export function hasValidVolunteerSession(req: IncomingMessage, secret: Buffer, pin: { hash: string } | null | undefined): boolean {
+  if (!pin) return false;
+  const key = volunteerKey(secret, pin);
   const jar = parseCookies(req.headers.cookie);
   return namesFor(VOL_COOKIE, VOL_COOKIE_S, isSecureRequest(req)).some(
-    (n) => !!jar[n] && verifyToken(secret, jar[n], 'vol'),
+    (n) => !!jar[n] && verifyToken(key, jar[n], 'vol'),
   );
 }
 

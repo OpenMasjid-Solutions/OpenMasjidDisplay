@@ -272,3 +272,16 @@ test('the screen never contradicts itself: the ring and the overlay name the sam
     }
   }
 });
+
+test('from midnight to Fajr on a Friday the countdown is to Fajr', () => {
+  // It counted ten hours to Jumu'ah, straight past Fajr, every Friday.
+  const tt = timetable();
+  for (const [hh, mm] of [[0, 30], [3, 0], [4, 45]] as const) {
+    const m = buildModel(tt, at(...FRI, hh, mm));
+    assert.equal(m.nextKey, 'fajr', `${hh}:${mm}`);
+    assert.equal(m.nextJumuah, null, `${hh}:${mm} is not counting to Jumu'ah`);
+    assert.equal(m.nextHours, m.rows.find((r) => r.key === 'fajr')!.adhan);
+  }
+  const midday = buildModel(tt, at(...FRI, 13, 5));
+  assert.equal(midday.nextJumuah?.ordinal, 1, "after the Dhuhr Adhan it is still Jumu'ah");
+});

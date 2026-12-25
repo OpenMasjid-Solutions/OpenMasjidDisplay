@@ -332,7 +332,7 @@ export interface PiState {
   source: 'override' | 'schedule' | 'default';
   /** the timetable to render locally, when showing one */
   timetable: Timetable | null;
-  assets: { background: string | null; logo: string | null; announcements: string[] };
+  assets: { background: string | null; logo: string | null; announcements: string[]; parking: string[] };
   /**
    * The font files this server renders with, for the Pi to fetch once and draw with.
    *
@@ -413,8 +413,10 @@ export interface PiState {
   } | null;
 }
 
-const asset = (base: string, token: string, file: string) =>
-  `${base}/pi/${encodeURIComponent(token)}/asset/${encodeURIComponent(file)}`;
+const asset = (base: string, token: string, ref: string) => {
+  const [file, query] = ref.split('?'); // a parking alert's ref carries `?v=…`, which must stay a query
+  return `${base}/pi/${encodeURIComponent(token)}/asset/${encodeURIComponent(file)}${query ? `?${query}` : ''}`;
+};
 
 const fontUrl = (base: string, token: string, name: string) =>
   `${base}/pi/${encodeURIComponent(token)}/font/${encodeURIComponent(name)}`;
@@ -429,6 +431,8 @@ export function piState(
     clockSuspect: boolean;
     bgLight: boolean;
     autoAccent: string | null;
+    /** the incorrect-parking alerts on this timetable, from background.parkingFrameRefs */
+    parking?: string[];
     /** basenames of the font files this server draws with, resolved by the caller */
     fontNames: string[];
     /** and the family names it resolves generic families to, so the Pi resolves them identically */
@@ -441,7 +445,7 @@ export function piState(
       content: off,
       source: 'default',
       timetable: null,
-      assets: { background: null, logo: null, announcements: [] },
+      assets: { background: null, logo: null, announcements: [], parking: [] },
       fonts: [],
       fontFamilies: opts.fontFamilies,
       bgLight: false,
@@ -474,6 +478,7 @@ export function piState(
       background: tt?.backgroundImage ? asset(opts.basePrefix, token, tt.backgroundImage) : null,
       logo: tt?.logoImage ? asset(opts.basePrefix, token, tt.logoImage) : null,
       announcements: (tt?.announcements?.images ?? []).map((f) => asset(opts.basePrefix, token, f)),
+      parking: (opts.parking ?? []).map((f) => asset(opts.basePrefix, token, f)),
     },
     fonts: opts.fontNames.map((n) => fontUrl(opts.basePrefix, token, n)),
     fontFamilies: opts.fontFamilies,

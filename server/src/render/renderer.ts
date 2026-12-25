@@ -21,6 +21,7 @@ import { tickerFontFile } from './fonts';
 import { selectEncoder, encoderArgs, encoderPixFmt } from './encoder';
 import { RenderWorker } from './renderPool';
 import { SoundTrack, SOUND_RATE, soundOn, soundEvents, soundPcmFor } from './sound';
+import { killWhenSilent, PROGRESS_ARGS } from '../frameWatch';
 import type { Writable } from 'node:stream';
 import type { Timetable } from '../types';
 
@@ -395,13 +396,13 @@ export function timetableArgs(d: Dims, target: string, ticker: TickerSpec | null
   ];
 }
 
-function transcodeArgs(url: string, d: Dims, target: string): string[] {
+export function transcodeArgs(url: string, d: Dims, target: string): string[] {
   const br = d.height >= 1080 ? 4500 : 2500;
   // Camera re-encoding is where the CPU actually runs out on a small box — every
   // "most compatible" source is its own ffmpeg — so it honours the encoder choice too.
   const enc = selectEncoder(FFMPEG);
   return [
-    '-hide_banner', '-loglevel', 'warning',
+    '-hide_banner', '-loglevel', 'warning', ...PROGRESS_ARGS,
     '-protocol_whitelist', FF_PROTOCOLS,
     '-rtsp_transport', 'tcp', '-i', url,
     '-map', '0:v:0',
@@ -987,6 +988,15 @@ class TranscodePipeline extends FfmpegPipeline {
   }
   protected args(): string[] {
     return transcodeArgs(this.url, this.dims, this.target());
+  }
+  protected override stdio(): ('pipe' | 'ignore')[] {
+    return ['pipe', 'pipe', 'pipe']; // stdout carries the frame count — see frameWatch.ts
+  }
+  protected override onSpawned(): void {
+    if (!this.proc) return;
+    killWhenSilent(this.proc, {
+      onSilent: () => log.warn(`camera ${this.id} stopped sending pictures; reconnecting`),
+    });
   }
 }
 

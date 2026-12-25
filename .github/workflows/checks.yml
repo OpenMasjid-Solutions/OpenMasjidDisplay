@@ -154,6 +154,11 @@ jobs:
       - run: npm test
         working-directory: server
 
+      # `ws` here is what answers the panel's live socket; it had a published advisory and nothing
+      # looked, because only the web half was audited.
+      - run: npm audit --audit-level=high
+        working-directory: server
+
       # The standalone screen's self-updater, actually run.
       #
       # piInstaller.test.ts reads install.sh as text, which is the right tool for "is this line

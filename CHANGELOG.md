@@ -19,8 +19,40 @@ CLAUDE.md § *The changelog has two audiences*.
   is can match the screens in your masjid.
 - **The Companion app can tell when someone is at your masjid.** It is now also given the masjid's
   location as set in the timetable, so it can tell when a phone is close by.
+- **More time zones, and a box to type any other.** Auckland, Perth, Brisbane, Nairobi, Halifax and
+  others are in the short list, every other zone is below it, and you can type a name yourself.
+- **A note for masjids far north or south.** Beyond about 48.5 degrees, where the sky does not get fully
+  dark on some summer nights, the timetable editor says to check Fajr and Isha for those nights.
+- **Reboot, Update, Turn off and Forget networks ask first**, so one stray tap cannot take a screen
+  off the wall.
 
 ### Fixed
+- **On Fridays, the countdown between midnight and Fajr is to Fajr again.** It was counting to
+  Jumu'ah instead.
+- **Isha after midnight is no longer lost.** Where summer nights are short and Isha falls after
+  12:00 AM, the countdown, the Adhan pop-up, the Iqamah countdown and the sound now carry on past
+  midnight instead of stopping at it. A fixed Isha Iqamah such as 12:30 AM works too.
+- **A new timetable starts in your own time zone.** Left blank, it used to be worked out in UTC, which
+  put every prayer time hours out without saying so. A timetable with a location now needs a time
+  zone before it can be saved, and its card says "Time zone needed" until it has one.
+- **A location that cannot be read is refused.** Typing "40.7N" used to say "Timetable saved" and
+  quietly remove the location, and the prayer times with it.
+- **Cameras come back by themselves.** A camera that went silent could leave one frozen picture on a
+  television for good. Decoder, Raspberry Pi and browser screens now all notice and reconnect, and a
+  Pi says "Camera unavailable" when there is no picture.
+- **Incorrect-parking alerts now appear on browser and Raspberry Pi screens.** The volunteer was told
+  the report was showing, but only decoder screens showed it.
+- **A Raspberry Pi running on its own now follows its Schedule and shows its picture slideshow.**
+  Both could be set up, and neither did anything.
+- **A Raspberry Pi connected to a display server no longer does its nightly reboot while that server
+  cannot be reached**, because it would have come back with no prayer times.
+- **A parking report is shown only where you choose.** With no display chosen it went to every
+  screen; now the page asks which one.
+- **You are told when a change could not be saved**, for example because the disk is full. It used to
+  say "saved" and lose the change at the next restart.
+- **A wrong password, setup code or PIN now says so**, instead of "Please sign in".
+- **The volunteer page says it cannot connect when it cannot**, and keeps trying, instead of saying
+  the page is turned off.
 - **A scheduled change now names every prayer it moves.** When a change set a prayer back to the
   time its own fixed Iqamah rule already gave — say Fajr from 5:45 back to 6:00 — the screens moved
   it, but the reminder along the bottom, the WhatsApp post and the announcement picture left that
@@ -35,9 +67,18 @@ CLAUDE.md § *The changelog has two audiences*.
   meant, in **Salah times → Iqamah times** and in scheduled changes.
 - **A volunteer who reaches the 20-report limit is told so**, instead of seeing a network error.
 
+### Security
+- One bad request from the network could stop a Raspberry Pi running on its own, without a password.
+- Changing the volunteer PIN now signs out every phone that used the old one.
+- Wrong volunteer PINs are now limited across the whole network, not only per phone: after 30 in an
+  hour, new sign-ins wait. Phones already signed in are not affected.
+- Pictures are checked for their real type and size before they are opened, so a small file holding
+  an enormous picture cannot stop the screens.
+- The part of the app that keeps the panel up to date live was updated past a published warning.
+
 ### Changed
-- A library used only by the panel's automated tests was updated past a published security
-  warning. Nothing in the app itself changes.
+- Tools used only to build and test the panel were updated past published security warnings, and the
+  server's own libraries are now checked for such warnings on every change.
 
 ## 0.72.0
 

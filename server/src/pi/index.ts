@@ -48,7 +48,7 @@ import { createPiPanel, PANEL_PORT, WEB_DIR } from './panel';
 import { createManagedPanel, type ManagedStatus } from './managedPanel';
 import { newSetupCode, formatSetupCode } from './claim';
 import { Store, rid } from '../store';
-import { backgroundDataUri, logoDataUri, announcementDataUri } from '../render/background';
+import { standaloneAssets, standaloneContent, rebootDue } from './standalone';
 import { clockSuspect } from '../clockFloor';
 import { fontOptions } from '../render/fonts';
 import { fitMode, blitCentered } from './raster';
@@ -62,7 +62,7 @@ const { requestPrivileged, requestWifi } = makeControl((...a) => log(...(a as [s
 import { piStats } from './stats';
 import { AssetCache } from './assetCache';
 import { RenderCadence, cadenceAdvice } from './cadence';
-import { renderDisplaySvg, activeAnnouncementImage, frostedBackgroundSvg, dimsFor } from '../render/svg';
+import { renderDisplaySvg, activeSlide, frostedBackgroundSvg, dimsFor } from '../render/svg';
 import type { Timetable } from '../types';
 import {
   loadConfig,
@@ -133,7 +133,8 @@ const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms
 interface PiStateWire {
   content: { kind: 'timetable' | 'source' | 'off'; id?: string };
   timetable: Timetable | null;
-  assets: { background: string | null; logo: string | null; announcements: string[] };
+  /** `parking` is absent from a server older than this agent */
+  assets: { background: string | null; logo: string | null; announcements: string[]; parking?: string[] };
   fonts: string[];
   fontFamilies?: { default: string; serif: string; sansSerif: string };
   bgLight: boolean;
@@ -721,7 +722,7 @@ function applyDisplaySchedule(live: Live): void {
     else if (hhmm === sch.onAt) requestPrivileged(`sch_${hhmm.replace(':', '')}on`, 'display-on', 'switching the screen back on');
   }
   // Last, so a board scheduled to reboot at the same minute it goes dark does the dark part first.
-  if (reb?.enabled && reb.at && hhmm === reb.at) {
+  if (rebootDue(hhmm, reb, live.stale())) {
     requestPrivileged(`sch_${hhmm.replace(':', '')}reboot`, 'reboot', 'rebooting on the nightly schedule');
   }
 }
@@ -1241,7 +1242,7 @@ async function resolveAssets(live: Live, cache: AssetCache, server: string): Pro
   const st = live.state;
   if (!st) return;
 
-  const urls = [st.assets.background, st.assets.logo, ...st.assets.announcements]
+  const urls = [st.assets.background, st.assets.logo, ...st.assets.announcements, ...(st.assets.parking ?? [])]
     .filter((u): u is string => !!u)
     .map((u) => absolute(u, server))
     .filter((u): u is string => !!u);
@@ -1359,10 +1360,7 @@ function drawFrame(screen: Screen | null, live: Live): number | null {
   const now = live.serverTime();
   // The slideshow phase is epoch-locked inside the shared renderer, so a Pi, a browser screen and
   // a decoder screen showing the same timetable change picture together.
-  const annFile = activeAnnouncementImage(tt, now);
-  const annUrl = annFile
-    ? (st.assets.announcements.find((u) => u.endsWith(encodeURIComponent(annFile))) ?? null)
-    : null;
+  const annUrl = activeSlide(tt, now, st.assets);
 
   // The pre-blurred layer is used only when it was made from THIS background at THIS size. Either
   // having just changed leaves it stale for one poll, and drawing a stale wallpaper is exactly the
@@ -1711,21 +1709,13 @@ function localState(store: Store, live: Live): void {
   // One screen, so one assignment: whatever this device was told to show, or the only timetable
   // there is. A screen with nothing configured says so rather than going black.
   const tv = db.tvs[0];
-  // A volunteer's manual override outranks the default, until it expires — the same precedence
-  // the server applies, and the reason the volunteer page works with no server behind it.
-  const override = tv?.override && (tv.override.until === null || tv.override.until > Date.now()) ? tv.override.content : null;
-  const ref = override ?? tv?.defaultContent ?? { kind: 'timetable' as const, id: db.timetables[0]?.id ?? '' };
+  const ref = standaloneContent(db, Date.now()).content;
   const tt = ref.kind === 'timetable' ? (db.timetables.find((t) => t.id === ref.id) ?? null) : null;
-  const ann = tt?.announcements?.images ?? [];
 
   live.state = {
     content: ref,
     timetable: tt,
-    assets: {
-      background: tt?.backgroundImage ? backgroundDataUri(tt.backgroundImage) : null,
-      logo: tt?.logoImage ? logoDataUri(tt.logoImage) : null,
-      announcements: ann.map((f) => announcementDataUri(f)).filter((u): u is string => !!u),
-    },
+    assets: standaloneAssets(tt),
     // Only for an ENABLED source — a disabled one is "off", not "try anyway". The same rule
     // the server applies when it builds this for an adopted screen.
     stream: ref.kind === 'source' ? (() => {
@@ -1747,9 +1737,9 @@ function localState(store: Store, live: Live): void {
     clockSuspect: clockSuspect(),
     pollMs: POLL_MS,
     screenName: tv?.name ?? '',
-    // shortcut: no weekly schedule and no overnight display schedule yet — those live on the
-    // screen record the server keeps, and a standalone screen has no panel for them until the
-    // Screens page learns its one-screen form. Upgrade with that page.
+    // shortcut: no overnight display schedule yet — that lives on the screen record the server
+    // keeps, and a standalone screen has no panel for it until the Screens page learns its
+    // one-screen form. Upgrade with that page.
   } as PiStateWire;
 }
 
@@ -1882,12 +1872,13 @@ async function runStandalone(screen: Screen | null, cfg: AgentConfig, facts: Dev
       getStatuses: () => {
         const tv = store.db.tvs[0];
         if (!tv) return [];
-        const override = tv.override && (tv.override.until === null || tv.override.until > Date.now()) ? tv.override : null;
+        const now = standaloneContent(store.db, Date.now());
         return [
           {
             tvId: tv.id,
-            effective: override ? override.content : tv.defaultContent,
-            source: override ? ('override' as const) : ('default' as const),
+            effective: now.content,
+            source: now.source,
+            ruleId: now.ruleId,
             streamReady: true,
             ...(clockSuspect() ? { contentStale: true, staleReason: 'clock' as const } : {}),
           },
@@ -1896,7 +1887,15 @@ async function runStandalone(screen: Screen | null, cfg: AgentConfig, facts: Dev
     },
   });
 
-  const server = http.createServer((req, res) => void panel(req, res));
+  const server = http.createServer((req, res) => {
+    // Never leave a rejection uncaught here: Node ends the process for one, and that is the
+    // television going off because of a request anybody on the network can send.
+    panel(req, res).catch((e: unknown) => {
+      log('panel request failed:', (e as Error)?.message ?? e);
+      if (!res.headersSent) res.writeHead(500);
+      res.end();
+    });
+  });
   server.on('error', (e) => log('panel listener:', e.message));
   server.listen(PANEL_PORT, () => log(`panel listening on port ${PANEL_PORT}`));
 

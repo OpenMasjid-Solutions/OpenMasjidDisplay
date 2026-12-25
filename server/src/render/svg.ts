@@ -380,6 +380,26 @@ export function activeAnnouncementImage(tt: Timetable, now: Date, reportFrames: 
   return pool[idx] ?? null;
 }
 
+/**
+ * The slide to show right now, as something the caller can load: one of `assets.announcements`
+ * (1:1 with the timetable's own images) or `assets.parking`, or null for the plain timetable.
+ *
+ * For the screens that draw themselves — a browser, a Pi, a Pi on its own. They hold URLs rather
+ * than files, and each used to match one against the other with `endsWith`: a standalone Pi's are
+ * `data:` URIs, so its slideshow never matched anything, and none of the three passed the parking
+ * alerts in at all, while the volunteer was told the report was on every screen.
+ */
+export function activeSlide(
+  tt: Timetable,
+  now: Date,
+  assets: { announcements: string[]; parking?: string[] },
+): string | null {
+  const parking = assets.parking ?? [];
+  const pick = activeAnnouncementImage(tt, now, parking);
+  if (!pick || parking.includes(pick)) return pick;
+  return assets.announcements[(tt.announcements?.images ?? []).indexOf(pick)] || null;
+}
+
 // Separator between ticker messages. Uses non-breaking spaces ( ) because SVG
 // <text> collapses ordinary whitespace runs to a single space — nbsp keeps the gap,
 // and ffmpeg drawtext renders it fine too.
@@ -768,9 +788,17 @@ interface Model {
    *  adhan (labeled "Jumu'ah", never "Dhuhr") — before the Jumu'ah jamā'ah countdowns
    *  (1st, then 2nd, …). `ordinal` is the Jumu'ah being headed toward (1-based). */
   nextJumuah: { time: number; ordinal: number; count: number; adhan: boolean } | null;
+  /** LAST NIGHT's Isha while it is still running past midnight, in hours on today's clock (so
+   *  0.28 is 00:17, and a negative Adhan was before midnight). Null whenever it is over. */
+  lateIsha: { adhan: number; iqamah: number | null } | null;
 }
 
-export function buildModel(tt: Timetable, now: Date): Model {
+/** The longest anything keeps acting on a jamā'ah after its Iqāmah — the blackout and hadith
+ *  windows are capped at an hour in validate.ts. */
+const AFTER_IQAMAH_HOURS = 1;
+
+/** `lastNight: false` is how the previous day's model is built without looking back again. */
+export function buildModel(tt: Timetable, now: Date, lastNight = true): Model {
   const tz = tt.timezone || undefined;
   const parts = localParts(now, tz);
   /**
@@ -848,6 +876,11 @@ export function buildModel(tt: Timetable, now: Date): Model {
   // base rule.
   const dayKey = `${pad2(parts.month)}-${pad2(parts.day)}`;
   const yearRow = tt.iqamahYear?.[dayKey];
+  // A clock time written for an Isha near midnight — Adhan 23:50 or 00:17, Iqāmah "00:30" — means
+  // the coming midnight, not the one before. Only within three hours of the Adhan, so an AM/PM
+  // slip on an ordinary Isha is still treated as the mistake it is (see iqamahLive).
+  const pastMidnight = (k: string, adhan: number, h: number): number =>
+    k === 'isha' && h < adhan && h + 24 >= adhan && h + 24 - adhan <= 3 ? h + 24 : h;
   const iq = (k: keyof typeof tt.iqamah, adhan: number): number | null => {
     // Maghrib is ALWAYS the calculated sunset adhan + its rule offset — never overridden,
     // since a fixed clock time can't track the drifting sunset. (Any legacy stored Maghrib
@@ -855,9 +888,10 @@ export function buildModel(tt: Timetable, now: Date): Model {
     if (k !== 'maghrib') {
       const ov = yearRow?.[k] ?? (sched as Record<string, string | undefined>)[k];
       const csvH = ov ? parseHHMM(ov) : null;
-      if (csvH != null) return csvH;
+      if (csvH != null) return pastMidnight(k, adhan, csvH);
     }
-    return iqamahHours(adhan, tt.iqamah[k]);
+    const h = iqamahHours(adhan, tt.iqamah[k]);
+    return h == null ? null : pastMidnight(k, adhan, h);
   };
   const rows: Row[] = [];
   rows.push({ key: 'fajr', label: 'fajr', adhan: adj('fajr'), iqamah: iq('fajr', adj('fajr')) });
@@ -903,6 +937,29 @@ export function buildModel(tt: Timetable, now: Date): Model {
   // highlighting Fajr from Sunrise onward (until then no prayer is "active", which is
   // correct: the ring just counts down to Dhuhr).
   if (activeKey === 'fajr' && !countdownToIqamah && nowHours >= times.sunrise) activeKey = null;
+
+  // In a northern summer Isha comes after midnight, and at 00:00 this model starts a new day whose
+  // own Isha is the FOLLOWING night's. Without looking back, the Isha people are waiting for was
+  // simply gone: no countdown, no pop-up, no sound. So until Fajr, last night's still counts.
+  let lateIsha: Model['lateIsha'] = null;
+  if (lastNight && nowHours < eff.fajr) {
+    const prev = buildModel(tt, zonedNoon(parts.year, parts.month, parts.day - 1, tz), false);
+    const adhan = prev.rows.find((r) => r.key === 'isha')!.adhan! - 24;
+    const jam = prev.jamaah.find((j) => j.key === 'isha');
+    const iqamah = jam ? jam.at - 24 : null;
+    // Where the sun never sets far enough, Isha and Fajr are worked out as the same moment; then
+    // there is no Isha left to wait for that Fajr does not already cover.
+    if (adhan < eff.fajr && Math.max(adhan, iqamah ?? adhan) > -AFTER_IQAMAH_HOURS) lateIsha = { adhan, iqamah };
+  }
+  if (lateIsha && nowHours < lateIsha.adhan) {
+    activeKey = 'maghrib';
+    nextKey = 'isha';
+    nextHours = lateIsha.adhan;
+  } else if (lateIsha?.iqamah != null && nowHours < lateIsha.iqamah) {
+    nextKey = 'isha';
+    nextHours = lateIsha.iqamah;
+    countdownToIqamah = true;
+  }
 
   const dhuhrAdhan = adj('dhuhr');
   const asrAdhan = eff['asr'];
@@ -978,9 +1035,11 @@ export function buildModel(tt: Timetable, now: Date): Model {
       nextJumuah = { time: dhuhrAdhan, ordinal: 1, count: jumuah.length, adhan: true };
       nextHours = dhuhrAdhan;
       countdownToIqamah = false;
-    } else if (canTake && upcoming.length && upcoming[0] <= asrAdhan) {
+    } else if (canTake && nowHours >= dhuhrAdhan && upcoming.length && upcoming[0] <= asrAdhan) {
       // Phase 2+: after the adhan — count to the upcoming Jumu'ah jamā'ah (1st, then 2nd, …),
       // but only within the midday window (a Jumu'ah after Asr is a typo, not the jamā'ah).
+      // "After the adhan" has to be asked: from midnight to Fajr phase 1 declines because Fajr is
+      // next, and this then counted ten hours to Jumu'ah straight past it, every Friday.
       nextJumuah = { time: upcoming[0], ordinal: jumuah.indexOf(upcoming[0]) + 1, count: jumuah.length, adhan: false };
       nextHours = upcoming[0];
       countdownToIqamah = false;
@@ -998,7 +1057,7 @@ export function buildModel(tt: Timetable, now: Date): Model {
     // When the ring is counting to a Jumu'ah, no daily row is the "next" one.
     if (!nextJumuah && r.key === nextKey) r.next = true;
   }
-  return { parts, times, rows, activeKey, nextKey, nextHours, countdownToIqamah, isFriday, jumuah, jamaah, nextJumuah };
+  return { parts, times, rows, activeKey, nextKey, nextHours, countdownToIqamah, isFriday, jumuah, jamaah, nextJumuah, lateIsha };
 }
 
 /** One prayer line for the public web widget. */
@@ -3189,6 +3248,9 @@ function adhanPopupRow(tt: Timetable, m: Model, nowHours: number): Row | null {
   for (const r of m.rows) {
     if (r.key === 'sunrise' || r.adhan == null) continue;
     if (nowHours >= r.adhan && nowHours < r.adhan + win) return r;
+    // Last night's Isha, when its Adhan is after midnight (or the pop-up is still up across it).
+    const late = r.key === 'isha' ? m.lateIsha?.adhan : undefined;
+    if (late != null && nowHours >= late && nowHours < late + win) return r;
   }
   return null;
 }
@@ -3276,12 +3338,14 @@ function activeOverlay(tt: Timetable, m: Model, nowHours: number): Overlay | nul
   //  next-prayer ring as a "Prohibited time" countdown; see panelRing / prohibitedRing.)
   // 2) Full-screen countdown for the last minutes before any jamā'ah.
   //
-  // `m.jamaah`, never `m.rows`: on a Friday the jamā'ah is Jumu'ah, so the rows would announce
+  // The jamā'āt, never `m.rows`: on a Friday the jamā'ah is Jumu'ah, so the rows would announce
   // a Dhuhr Iqāmah nobody is praying and stay silent for the Jumu'ah that everybody is.
+  const jamaah: Jamaah[] =
+    m.lateIsha?.iqamah != null ? [{ key: 'isha', at: m.lateIsha.iqamah, adhan: m.lateIsha.adhan }, ...m.jamaah] : m.jamaah;
   const ic = tt.iqamahCountdown;
   if (ic?.enabled) {
     const win = Math.max(1, ic.minutes) / 60;
-    const j = m.jamaah.find(
+    const j = jamaah.find(
       (x) => x.adhan != null && x.adhan <= nowHours && nowHours >= x.at - win && nowHours < x.at,
     );
     if (j) return { kind: 'iqamah', secs: Math.max(0, (j.at - nowHours) * 3600), key: j.key, ordinal: j.ordinal };
@@ -3291,7 +3355,7 @@ function activeOverlay(tt: Timetable, m: Model, nowHours: number): Overlay | nul
   // Same list as the countdown above, for the same reason: on Friday this window belongs to
   // Jumu'ah, and there is one per jamā'ah.
   const inSalah = (win: number): Jamaah | undefined =>
-    m.jamaah.find((x) => x.at <= nowHours && nowHours < x.at + win);
+    jamaah.find((x) => x.at <= nowHours && nowHours < x.at + win);
   // Blackout wins over the hadith when both are enabled — a distraction-free black screen.
   const bo = tt.salahBlackout;
   if (bo?.enabled && inSalah(Math.max(1, bo.minutes) / 60)) return { kind: 'blackout' };

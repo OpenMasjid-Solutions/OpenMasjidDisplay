@@ -55,7 +55,28 @@ export const UPLOAD_HEADERS: Record<string, string> = {
     "default-src 'none'; img-src 'self' data:; media-src 'self'; style-src 'unsafe-inline'; sandbox",
 };
 
-export function sendJson(res: ServerResponse, status: number, obj: unknown): void {
+const beforeSuccess = new WeakMap<ServerResponse, () => string | null>();
+
+/**
+ * Make this response's "it worked" conditional on the change having reached the disk.
+ *
+ * The store changes memory at once and writes a moment later, so with a full or read-only disk
+ * every save was answered 200 and then lost at the next restart, with only a log line to say so.
+ * `flush` writes now and returns what went wrong, or null. Set once per request, where the routes
+ * that change things begin, so no single route can forget it.
+ */
+export function confirmSaved(res: ServerResponse, flush: () => string | null): void {
+  beforeSuccess.set(res, flush);
+}
+
+/** The answer to actually send: the one given, or 507 if it says "it worked" and nothing was saved. */
+export function checkSaved(res: ServerResponse, status: number, obj: unknown): { status: number; obj: unknown } {
+  const unsaved = status < 300 ? beforeSuccess.get(res)?.() : null;
+  return unsaved ? { status: 507, obj: { error: unsaved } } : { status, obj };
+}
+
+export function sendJson(res: ServerResponse, code: number, answer: unknown): void {
+  const { status, obj } = checkSaved(res, code, answer);
   const body = JSON.stringify(obj);
   res.writeHead(status, { ...SECURITY_HEADERS, 'content-type': 'application/json; charset=utf-8' });
   res.end(body);

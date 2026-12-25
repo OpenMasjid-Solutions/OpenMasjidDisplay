@@ -18,7 +18,7 @@ import { useEffect, useRef, useState } from 'react';
 import { api } from '../api';
 import { BASE } from '../base';
 import type { PiDeviceInfo } from '../types';
-import { Modal, Spinner, IconDownload, IconPower, IconCheck, IconSparkle, IconCopy, IconTerminal, copyText, useToast } from '../ui';
+import { Modal, ConfirmModal, Spinner, IconDownload, IconPower, IconCheck, IconSparkle, IconCopy, IconTerminal, copyText, useToast } from '../ui';
 import { WifiSection } from './WifiPanel';
 import { PiTerminal } from './PiTerminal';
 import { installCommand } from '../../../server/src/pi/lanHost';
@@ -150,6 +150,7 @@ export function PiSettings({
 }) {
   const toast = useToast();
   const [sending, setSending] = useState<'' | 'reboot' | 'reinstall' | 'logs'>('');
+  const [confirming, setConfirming] = useState<'reboot' | 'reinstall' | null>(null);
   const [showLog, setShowLog] = useState(false);
   /** When we asked, so the viewer can say "waiting" instead of showing a stale log as current. */
   const [askedAt, setAskedAt] = useState(0);
@@ -474,7 +475,7 @@ export function PiSettings({
                     ? `Already running ${device.agentVersion}. Running this again installs system updates and re-applies its setup.`
                     : "Install system updates and the current version of this app, and re-apply the screen's setup"
             }
-            onClick={() => void ask('reinstall')}
+            onClick={() => setConfirming('reinstall')}
           >
             {sending === 'reinstall' || updating ? <Spinner /> : <IconDownload size={14} />}{' '}
             {updating ? 'Updating…' : 'Update'}
@@ -486,7 +487,7 @@ export function PiSettings({
             className="btn btn--ghost btn--sm"
             disabled={sending !== ''}
             title="Restart the whole Raspberry Pi"
-            onClick={() => void ask('reboot')}
+            onClick={() => setConfirming('reboot')}
           >
             {sending === 'reboot' ? <Spinner /> : <IconPower size={14} />} Reboot
           </button>
@@ -517,6 +518,20 @@ export function PiSettings({
 
           Kept mounted inside this window, so the scrollback lives exactly as long as the settings
           window does — close the settings and the console goes with it. */}
+      {confirming && (
+        <ConfirmModal
+          title={confirming === 'reboot' ? `Reboot ${screenName}?` : `Update ${screenName}?`}
+          body={
+            confirming === 'reboot'
+              ? 'The television goes dark for about a minute while the Raspberry Pi restarts.'
+              : 'It takes a few minutes, and the television goes dark while the screen restarts. Avoid prayer times.'
+          }
+          action={confirming === 'reboot' ? 'Reboot' : 'Update'}
+          onConfirm={() => void ask(confirming)}
+          onClose={() => setConfirming(null)}
+        />
+      )}
+
       {consoleOpen && (
         <Modal
           open

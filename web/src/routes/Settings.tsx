@@ -6,7 +6,8 @@ import { BASE } from '../base';
 import type { AppState, Settings, WhatsAppStatus, WhatsAppReason, WhatsAppLogEntry } from '../types';
 import { Field, Toggle, Spinner, IconCheck, useToast } from '../ui';
 import { usePrefs, prefsStore, WALLPAPERS, fetchOmosAppearance } from '../prefs';
-import { timezoneOptions } from '../timezones';
+import { zoneProblem } from '../timezones';
+import { TimezonePicker } from '../TimezonePicker';
 import { useCaps } from '../capabilities';
 import { WifiSection } from './WifiPanel';
 import { ServerLinkSection } from './ServerLink';
@@ -29,9 +30,11 @@ export function SettingsPage({ state, refetch }: Props) {
   const following = canFollow && prefs.followOmos;
 
   const save = async () => {
+    const badZone = zoneProblem(tz, false);
+    if (badZone) return toast(badZone, 'error');
     setBusy(true);
     try {
-      await api.saveSettings({ defaultQuality: quality, scheduleTimezone: tz.trim() });
+      await api.saveSettings({ defaultQuality: quality, scheduleTimezone: tz });
       await refetch();
       toast('Settings saved.');
     } catch (e) {
@@ -58,9 +61,7 @@ export function SettingsPage({ state, refetch }: Props) {
             </select>
           </Field>
           <Field label="Schedule time zone" hint="Used to run schedule rules.">
-            <select className="select" value={tz} onChange={(e) => setTz(e.target.value)}>
-              {timezoneOptions(tz).map((z) => <option key={z.id || 'server'} value={z.id}>{z.label}</option>)}
-            </select>
+            <TimezonePicker value={tz} blank="The display server’s own clock (usually UTC)" onChange={setTz} />
           </Field>
         </div>
       </div>

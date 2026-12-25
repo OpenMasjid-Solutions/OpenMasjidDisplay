@@ -22,7 +22,7 @@ import { useEffect, useRef, useState } from 'react';
 import { api } from '../api';
 import { withBase } from '../base';
 import type { PiDeviceInfo } from '../types';
-import { Modal, Spinner, useToast } from '../ui';
+import { Modal, ConfirmModal, Spinner, useToast } from '../ui';
 
 /** The modes worth offering by name. Anything else can still be typed. */
 const MODES = ['auto', '1920x1080', '1920x1080@60', '1280x720', '1024x768', '800x600'];
@@ -146,6 +146,7 @@ export function PiDisplaySection({ device, screenName }: { device: PiDeviceInfo;
   const toast = useToast();
   const [busy, setBusy] = useState('');
   const [preview, setPreview] = useState(false);
+  const [confirmOff, setConfirmOff] = useState(false);
 
   // ── the nightly schedule ──
   const sch = device.displaySchedule;
@@ -190,9 +191,7 @@ export function PiDisplaySection({ device, screenName }: { device: PiDeviceInfo;
             className="btn btn--ghost btn--sm"
             disabled={busy !== ''}
             title="Put the television to sleep. It stays asleep until it is turned back on, or until the schedule below turns it on."
-            onClick={() =>
-              void send('off', () => api.piCommand(device.id, 'display-off'), 'Asked the screen to turn its display off.')
-            }
+            onClick={() => setConfirmOff(true)}
           >
             {busy === 'off' ? <Spinner /> : null} Turn off
           </button>
@@ -351,6 +350,18 @@ export function PiDisplaySection({ device, screenName }: { device: PiDeviceInfo;
           by itself if you cannot.
         </p>
       </section>
+
+      {confirmOff && (
+        <ConfirmModal
+          title={`Turn off ${screenName}?`}
+          body="The television goes dark, and stays dark until somebody turns it back on here or the nightly schedule does."
+          action="Turn off"
+          onConfirm={() =>
+            void send('off', () => api.piCommand(device.id, 'display-off'), 'Asked the screen to turn its display off.')
+          }
+          onClose={() => setConfirmOff(false)}
+        />
+      )}
 
       {preview && <PreviewWindow device={device} screenName={screenName} onClose={() => setPreview(false)} />}
     </>

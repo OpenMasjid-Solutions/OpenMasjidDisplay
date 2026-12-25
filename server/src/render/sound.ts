@@ -275,6 +275,15 @@ export function soundEvents(tt: Timetable, now: Date): SoundEvent[] {
   if (tt.sound.iqamah) {
     for (const j of m.jamaah) out.push({ at: at(j.at), kind: 'iqamah' });
   }
+  // Last night's Isha when it falls after midnight. Measured from YESTERDAY's noon, so it is the
+  // very same moment the scan before midnight queued — `retain` drops any moment not listed here.
+  if (m.lateIsha) {
+    const yNoon = zonedNoon(m.parts.year, m.parts.month, m.parts.day - 1, tt.timezone || undefined).getTime();
+    const late = (hours: number): number => yNoon + (hours + 24 - 12) * 3_600_000;
+    const { adhan, iqamah } = m.lateIsha;
+    if (tt.sound.adhan && adhan >= 0) out.push({ at: late(adhan), kind: 'adhan' });
+    if (tt.sound.iqamah && iqamah != null && iqamah >= 0) out.push({ at: late(iqamah), kind: 'iqamah' });
+  }
   return out;
 }
 

@@ -902,3 +902,44 @@ test('the panel cannot restart or reconfigure anything — it only writes the fi
     assert.ok(!code.includes(forbidden), `the panel must not reference ${forbidden}`);
   }
 });
+
+test('a request line that is not a URL is answered, not thrown', async () => {
+  // `GET //` was a rejection nobody caught: one request, no sign-in, and the television went off.
+  const { handler } = panel({ claimed: true });
+  assert.equal((await call(handler, 'GET', '//')).status, 400);
+  const index = fs.readFileSync(path.join(__dirname, 'index.ts'), 'utf8');
+  assert.match(index, /panel\(req, res\)\.catch\(/, 'and anything else it throws is caught by the listener');
+});
+
+test('a timetable with an unusable location is refused, not saved without one', async () => {
+  const { handler, store } = panel();
+  const cookie = await claim(handler);
+  const before = store.db.timetables.length;
+  for (const body of [{ latitude: '40.7N', longitude: '-74' }, { latitude: '40.7', longitude: null }, { timezone: 'Mars/Olympus' }]) {
+    const r = await call(handler, 'POST', '/api/timetables', { name: 'X', ...body }, cookie);
+    assert.equal(r.status, 400, JSON.stringify(body));
+  }
+  assert.equal(store.db.timetables.length, before);
+  const ok = await call(handler, 'POST', '/api/timetables', { name: 'X', latitude: '-36.85', longitude: '174.76', timezone: 'Pacific/Auckland' }, cookie);
+  assert.ok(ok.status < 300, ok.body);
+  assert.equal(store.db.timetables.at(-1)!.latitude, -36.85);
+});
+
+test('a change that does not reach the disk is not reported as saved', async () => {
+  const { handler, store } = panel();
+  const cookie = await claim(handler);
+  const disk = store as unknown as { persist: (db: unknown) => void };
+  const write = disk.persist;
+  disk.persist = () => {
+    throw new Error('ENOSPC: no space left on device');
+  };
+  const r = await call(handler, 'POST', '/api/timetables', { name: 'Lost' }, cookie);
+  assert.equal(r.status, 507);
+  assert.match(String(r.json().error), /could not be saved/);
+  assert.equal((await call(handler, 'GET', '/api/state', undefined, cookie)).json().saveFailed, true, 'and the panel keeps saying so');
+
+  disk.persist = write;
+  const again = await call(handler, 'POST', '/api/timetables', { name: 'Kept' }, cookie);
+  assert.ok(again.status < 300, again.body);
+  assert.equal(store.saveFailed, false);
+});

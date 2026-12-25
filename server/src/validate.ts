@@ -89,6 +89,33 @@ function geoOrNull(v: unknown, lo: number, hi: number): number | null {
   const n = numOrNull(v);
   return n == null || n < lo || n > hi ? null : n;
 }
+/**
+ * What is wrong with the location or time zone in a timetable somebody is saving, or null.
+ *
+ * `geoOrNull` drops a value it cannot use, which is right for stored data and wrong for a person
+ * pressing Save: "40.7N" became no location at all, the panel said "Timetable saved", and the
+ * screens lost their prayer times. Blank is allowed — that is a timetable not set up yet.
+ */
+export function locationError(input: unknown): string | null {
+  const o = asObj(input);
+  const bad = (v: unknown, lim: number): boolean => v !== undefined && v !== null && v !== '' && geoOrNull(v, -lim, lim) == null;
+  if (bad(o.latitude, 90)) return 'That latitude isn’t valid. Use a number from -90 to 90, such as 40.7128.';
+  if (bad(o.longitude, 180)) return 'That longitude isn’t valid. Use a number from -180 to 180, such as -74.006.';
+  if ('latitude' in o && 'longitude' in o && (numOrNull(o.latitude) == null) !== (numOrNull(o.longitude) == null)) {
+    return 'Enter both the latitude and the longitude. Prayer times need the two together.';
+  }
+  const zone = typeof o.timezone === 'string' ? o.timezone.trim() : '';
+  if (zone && !validZone(zone)) return 'That time zone isn’t valid. Use a name such as America/New_York.';
+  return null;
+}
+function validZone(zone: string): boolean {
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: zone });
+    return true;
+  } catch {
+    return false;
+  }
+}
 function hhmmOrNull(v: unknown): string | null {
   const s = String(v ?? '').trim();
   return parseHHMM(s) != null ? s : null;

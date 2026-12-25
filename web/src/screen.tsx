@@ -22,7 +22,7 @@
  * ## What the browser has to do that the SVG does not
  *
  * Four things live outside the SVG, and each is handled here rather than reimplemented:
- *  - the announcement slideshow phase (`activeAnnouncementImage`, exported and pure),
+ *  - the announcement slideshow phase (`activeSlide`, exported and pure — parking alerts included),
  *  - the ticker's MOTION (ffmpeg scrolls it in the video path; here it is CSS, so it moves at
  *    the compositor's frame rate and costs no redraws),
  *  - marking a stale picture, which in the video path is pixel arithmetic on a frame,
@@ -31,7 +31,7 @@
  */
 import {
   renderDisplaySvg,
-  activeAnnouncementImage,
+  activeSlide,
   bottomBandSplit,
   activeTicker,
   tickerTextColor,
@@ -39,12 +39,13 @@ import {
   FONT_SANS,
 } from '../../server/src/render/svg';
 import type { Timetable } from '../../server/src/types';
+import { CameraPlayer } from './cameraPlayer';
 
 interface ScreenState {
   content: { kind: 'timetable' | 'source' | 'off'; id?: string };
   source: 'override' | 'schedule' | 'default';
   timetable: Timetable | null;
-  assets: { background: string | null; logo: string | null; announcements: string[] };
+  assets: { background: string | null; logo: string | null; announcements: string[]; parking?: string[] };
   bgLight: boolean;
   autoAccent: string | null;
   serverNow: number;
@@ -210,111 +211,7 @@ function syncTicker(tt: Timetable, now: Date, w: number, h: number): void {
 
 // ── video: a camera or HDMI source on a browser screen ──────────────────────
 
-let video: HTMLVideoElement | null = null;
-let hls: { destroy(): void } | null = null;
-/** Remember what we are already playing, so a 1 Hz redraw does not tear the stream down and
- *  rebuild it every second. */
-let playingId = '';
-
-function stopVideo(): void {
-  hls?.destroy();
-  hls = null;
-  video?.remove();
-  video = null;
-  playingId = '';
-}
-
-/**
- * Play the screen's current source.
- *
- * Native HLS first (Safari, iOS, several smart-TV browsers) because it costs nothing; hls.js
- * only where the browser cannot — and it is a DYNAMIC import, so a masjid whose screens only
- * ever show a timetable never downloads it.
- */
-async function showVideo(sourceId: string): Promise<void> {
-  const src = `${SELF}/hls/index.m3u8`;
-  // Keyed on the SOURCE, not the URL. The URL is identical for every camera — the server
-  // resolves it against whatever the screen is currently showing — so comparing URLs would
-  // leave the previous camera playing after a switch between two of them.
-  if (playingId === sourceId && video) return;
-  stopVideo();
-  hideMessage();
-
-  const el = document.createElement('video');
-  el.autoplay = true;
-  el.muted = true; // a browser will refuse to autoplay with sound, and a wall has no speakers
-  el.playsInline = true;
-  el.controls = false;
-  el.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#000;z-index:1;';
-  document.body.appendChild(el);
-  video = el;
-  playingId = sourceId;
-
-  // Say so rather than showing black while the stream warms up — MediaMTX pulls a source on
-  // demand, so the first few seconds after a switch are genuinely empty.
-  showMessage('Connecting to the camera…', state?.name ?? '');
-  el.addEventListener('playing', hideMessage, { once: true });
-
-  if (el.canPlayType('application/vnd.apple.mpegurl')) {
-    el.src = src;
-    return;
-  }
-  try {
-    const { default: Hls } = await import('hls.js');
-    if (!Hls.isSupported()) {
-      showMessage('This screen’s browser cannot play video', 'Use a decoder box for camera screens.');
-      return;
-    }
-    const h = new Hls({
-      // Low latency is deliberately OFF. It asks for a "part" every fraction of a second,
-      // which on a Raspberry Pi is a lot of CPU and a lot of requests to watch a camera that
-      // nobody is frame-racing. A second or two behind is fine on a wall.
-      lowLatencyMode: false,
-      // Keep almost nothing behind the live edge: a wall screen is never scrubbed backwards,
-      // and buffered video is memory a small box does not have to spare.
-      backBufferLength: 10,
-      // The first playlist request is EXPECTED to 404 for a few seconds. MediaMTX pulls a
-      // camera on demand, so nothing exists until our request wakes it — being patient here
-      // is the difference between "it works" and "Camera unavailable" every time a screen
-      // switches to a camera.
-      manifestLoadPolicy: {
-        default: {
-          maxTimeToFirstByteMs: 20_000,
-          maxLoadTimeMs: 30_000,
-          timeoutRetry: { maxNumRetry: 6, retryDelayMs: 1000, maxRetryDelayMs: 4000 },
-          errorRetry: { maxNumRetry: 8, retryDelayMs: 1000, maxRetryDelayMs: 4000 },
-        },
-      },
-    });
-    h.loadSource(src);
-    h.attachMedia(el);
-
-    // Only give up on the wall after hls.js has exhausted its own retries, and keep trying
-    // underneath the message — a camera that comes back should heal without anyone driving to
-    // the masjid. A message that flickers on every transient hiccup is worse than none, so
-    // non-fatal errors are left to hls.js entirely.
-    let recovering = false;
-    h.on(Hls.Events.ERROR, (_e, data) => {
-      if (!data.fatal) return;
-      showMessage('Camera unavailable', 'Still trying — it will appear when the stream returns.');
-      if (recovering) return;
-      recovering = true;
-      setTimeout(() => {
-        recovering = false;
-        try {
-          if (data.type === Hls.ErrorTypes.MEDIA_ERROR) h.recoverMediaError();
-          else h.startLoad();
-        } catch {
-          /* the next error will bring us back here */
-        }
-      }, 3000);
-    });
-    h.on(Hls.Events.FRAG_BUFFERED, hideMessage);
-    hls = h;
-  } catch {
-    showMessage('Could not start the video player', '');
-  }
-}
+const camera = new CameraPlayer({ src: `${SELF}/hls/index.m3u8`, show: showMessage, hide: hideMessage });
 
 // ── a message on the wall, instead of a black rectangle ─────────────────────
 
@@ -358,7 +255,7 @@ function draw(): void {
     ticker.el?.remove();
     ticker = { text: '', el: null };
     applyStaleMark(null);
-    void showVideo(state.content.id ?? '');
+    camera.play(state.content.id ?? '', state.name);
     return;
   }
   if (!tt) {
@@ -366,7 +263,7 @@ function draw(): void {
     // look switched off ON PURPOSE, and one that is misconfigured should say so — a masjid
     // staring at a black TV has no way to tell those apart, which is exactly the bug this
     // replaced.
-    stopVideo();
+    camera.stop();
     root.innerHTML = '';
     ticker.el?.remove();
     ticker = { text: '', el: null };
@@ -375,18 +272,16 @@ function draw(): void {
     return;
   }
   // Back to a timetable: tear down anything the other two modes left behind.
-  stopVideo();
+  camera.stop();
   hideMessage();
 
   // The slideshow phase is epoch-locked in the same function the render worker calls, so a
   // browser screen and a decoder screen showing the same timetable change picture together.
-  const annFile = activeAnnouncementImage(tt, now);
-  const annUrl = annFile ? (state.assets.announcements.find((u) => u.endsWith(encodeURIComponent(annFile))) ?? null) : null;
 
   root.innerHTML = renderDisplaySvg(tt, now, {
     bg: state.assets.background,
     logo: state.assets.logo,
-    announcement: annUrl,
+    announcement: activeSlide(tt, now, state.assets),
     bgLight: state.bgLight,
     ...(state.autoAccent ? { autoAccent: state.autoAccent } : {}),
     // Exactly as the video path does: the SVG paints the band, the motion is composited over

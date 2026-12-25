@@ -32,10 +32,10 @@ import {
   isSecureRequest,
 } from './auth';
 import { normContent } from './validate';
-import { SECURITY_HEADERS, UPLOAD_HEADERS, sendJson, readJsonBody, pageUnderBase, fromAnotherSite } from './httpio';
-import { LoginLimiter } from './rateLimit';
+import { SECURITY_HEADERS, UPLOAD_HEADERS, sendJson, readJsonBody, pageUnderBase, fromAnotherSite, confirmSaved } from './httpio';
+import { LoginLimiter, WrongGuessCap } from './rateLimit';
 import { rid } from './store';
-import { saveReportImages, removeReportImage, reportImageFile } from './render/background';
+import { saveReportImages, reportPhotoError, removeReportImage, reportImageFile } from './render/background';
 import { regenerateReportFrames } from './render/reportFrames';
 import type { ContentRef, ParkingReport } from './types';
 
@@ -109,8 +109,11 @@ function labelFor(store: Store, c: ContentRef): string {
 export function createVolunteerApi(deps: { store: Store; orchestrator: ScreenStatuses }) {
   const { store, orchestrator } = deps;
   const loginLimiter = new LoginLimiter();
+  // Thirty an hour is far more than a masjid's volunteers mistype, and puts trying every 4-digit
+  // PIN at two weeks of solid guessing rather than a few minutes.
+  const wrongPins = new WrongGuessCap(30, 60 * 60_000);
   const enabled = () => store.db.settings.volunteerEnabled && !!store.db.volunteerAuth;
-  const authed = (req: IncomingMessage) => hasValidVolunteerSession(req, store.secret);
+  const authed = (req: IncomingMessage) => hasValidVolunteerSession(req, store.secret, store.db.volunteerAuth);
   const MAX_REPORTS = 20;
 
   return async function handler(req: IncomingMessage, res: ServerResponse): Promise<void> {
@@ -150,13 +153,18 @@ export function createVolunteerApi(deps: { store: Store; orchestrator: ScreenSta
         const body = await readBody(req);
         const wait = loginLimiter.retryAfterMs(req);
         if (wait > 0) return sendJson(res, 429, { error: `Too many attempts. Try again in ${Math.ceil(wait / 1000)}s.` });
+        if (wrongPins.blocked()) {
+          log.warn('volunteer sign-in paused: too many wrong PINs in the last hour');
+          return sendJson(res, 429, { error: 'Too many wrong PINs have been tried. Wait a while, then try again.' });
+        }
         const pin = String(body.pin ?? '');
         if (store.db.volunteerAuth && verifyPassword(pin, store.db.volunteerAuth)) {
           loginLimiter.succeed(req);
-          res.setHeader('set-cookie', setVolunteerCookieHeader(makeVolunteerToken(store.secret), isSecureRequest(req), basePrefix));
+          res.setHeader('set-cookie', setVolunteerCookieHeader(makeVolunteerToken(store.secret, store.db.volunteerAuth), isSecureRequest(req), basePrefix));
           return sendJson(res, 200, { ok: true });
         }
         loginLimiter.fail(req);
+        wrongPins.fail();
         return sendJson(res, 401, { error: 'Wrong PIN.' });
       }
       if (pathname === '/api/volunteer/logout' && method === 'POST') {
@@ -176,6 +184,7 @@ export function createVolunteerApi(deps: { store: Store; orchestrator: ScreenSta
       if (method !== 'GET' && method !== 'HEAD' && fromAnotherSite(req)) {
         return sendJson(res, 403, { error: 'That request came from another site, so it was refused.' });
       }
+      if (method !== 'GET' && method !== 'HEAD') confirmSaved(res, store.saveCheck());
 
       if (pathname === '/api/volunteer/tvs' && method === 'GET') {
         const statuses = orchestrator.getStatuses();
@@ -253,9 +262,14 @@ export function createVolunteerApi(deps: { store: Store; orchestrator: ScreenSta
         if (!plate && !description) return sendJson(res, 400, { error: 'Add at least a license plate or a description of the car.' });
         if (!location) return sendJson(res, 400, { error: 'Say where the car is (the location).' });
         if (!reason) return sendJson(res, 400, { error: 'Give a reason for the report.' });
+        // Every display is something the volunteer CHOOSES ('*'), never what an empty or stale choice
+        // turns into: this puts somebody's plate and photos on the wall.
         const known = new Set(store.db.timetables.map((t) => t.id));
-        let targets = Array.isArray(body.targets) ? body.targets.map(String).filter((id) => known.has(id)) : [];
-        if (targets.length === 0) targets = ['*']; // no/blank selection → show on every display
+        const asked = Array.isArray(body.targets) ? body.targets.map(String) : [];
+        const targets = asked.includes('*') ? ['*'] : asked.filter((id) => known.has(id));
+        if (targets.length === 0) return sendJson(res, 400, { error: 'Choose which display to show this on.' });
+        const badPhoto = reportPhotoError(body.images);
+        if (badPhoto) return sendJson(res, 400, { error: badPhoto });
         const id = rid('rep');
         const images = saveReportImages(id, body.images);
         const report: ParkingReport = { id, plate, description, location, reason, images, targets, createdAt: new Date().toISOString() };

@@ -588,6 +588,25 @@ export function Modal({ open, onClose, title, children, footer, wide, windowed, 
   );
 }
 
+/** Asks before something one stray tap should not do: a screen going dark, or off the network. */
+export function ConfirmModal({ title, body, action, onConfirm, onClose }: { title: string; body: string; action: string; onConfirm: () => void; onClose: () => void }) {
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title={title}
+      footer={
+        <>
+          <button className="btn" onClick={onClose}>Cancel</button>
+          <button className="btn btn--danger" onClick={() => { onClose(); onConfirm(); }}>{action}</button>
+        </>
+      }
+    >
+      <p className="muted">{body}</p>
+    </Modal>
+  );
+}
+
 export function Spinner() {
   return <span className="spinner" aria-label="Loading" />;
 }

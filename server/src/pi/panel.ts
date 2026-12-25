@@ -34,11 +34,11 @@ import {
   clearCookieHeader,
   isSecureRequest,
 } from '../auth';
-import { LoginLimiter } from '../rateLimit';
+import { LoginLimiter, WrongGuessCap } from '../rateLimit';
 import { PI_CAPABILITIES } from '../capabilities';
 import { statePayload, type ScreenStatuses } from '../statePayload';
 import { createVolunteerApi } from '../volunteerApi';
-import { normTimetable, normTv, normSettings, normSource, normSchedule } from '../validate';
+import { locationError, normTimetable, normTv, normSettings, normSource, normSchedule } from '../validate';
 import {
   saveLogo,
   removeLogo,
@@ -47,8 +47,7 @@ import {
   saveAnnouncement,
   removeAnnouncement,
   uploadFilePath,
-  sniffImageMime,
-  isRenderableImageMime,
+  checkUploadedImage,
 } from '../render/background';
 import { saveSoundClip, setSoundClip, soundWav, SOUND_MAX_UPLOAD_BYTES } from '../render/sound';
 import { copyAsset } from '../render/background';
@@ -62,7 +61,7 @@ import { isWifiAction, type WifiAction } from './control';
 // Shared with the server deliberately: a file somebody uploaded is sandboxed the same way
 // whoever is serving it. httpio imports nothing but node's own types, so the agent bundle pays
 // nothing for this.
-import { UPLOAD_HEADERS } from '../httpio';
+import { UPLOAD_HEADERS, checkSaved, confirmSaved } from '../httpio';
 import { normaliseServerOrigin, type AgentConfig } from './agentConfig';
 
 /**
@@ -156,8 +155,9 @@ export interface PanelDevice {
   wifi: (action: WifiAction, wifi?: { ssid: string; psk: string }) => string | null;
 }
 
-const sendJson = (res: ServerResponse, code: number, body: unknown): void => {
-  res.writeHead(code, { ...SECURITY_HEADERS, 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+const sendJson = (res: ServerResponse, code: number, answer: unknown): void => {
+  const { status, obj: body } = checkSaved(res, code, answer);
+  res.writeHead(status, { ...SECURITY_HEADERS, 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
   res.end(JSON.stringify(body));
 };
 
@@ -199,9 +199,7 @@ export function createPiPanel(deps: PanelDeps) {
    * changes. Twenty wrong codes per ten minutes from everywhere together puts an eight-digit code
    * decades out of reach, and costs the person reading it off the television nothing.
    */
-  const wrongSetupCodes: number[] = [];
-  const SETUP_WRONG_MAX = 20;
-  const SETUP_WRONG_WINDOW_MS = 10 * 60_000;
+  const wrongSetupCodes = new WrongGuessCap(20, 10 * 60_000);
   /**
    * The volunteer page, served by this same listener.
    *
@@ -252,7 +250,14 @@ export function createPiPanel(deps: PanelDeps) {
   }
 
   return async function handler(req: IncomingMessage, res: ServerResponse): Promise<void> {
-    const url = new URL(req.url ?? '/', 'http://localhost');
+    let url: URL;
+    try {
+      url = new URL(req.url ?? '/', 'http://localhost');
+    } catch {
+      // `GET //` is a request line Node accepts and `URL` does not. Thrown here it was a rejection
+      // nobody caught, which ends the process: one request, no sign-in, and the television went off.
+      return sendJson(res, 400, { error: 'Bad request.' });
+    }
     const pathname = url.pathname;
     const method = req.method ?? 'GET';
 
@@ -286,9 +291,7 @@ export function createPiPanel(deps: PanelDeps) {
         if (!body) return sendJson(res, 400, { error: 'That request was too large.' });
         const wait = loginLimiter.retryAfterMs(req);
         if (wait > 0) return sendJson(res, 429, { error: `Too many attempts. Try again in ${Math.ceil(wait / 1000)}s.` });
-        const nowMs = Date.now();
-        while (wrongSetupCodes.length && nowMs - wrongSetupCodes[0] > SETUP_WRONG_WINDOW_MS) wrongSetupCodes.shift();
-        if (wrongSetupCodes.length >= SETUP_WRONG_MAX) {
+        if (wrongSetupCodes.blocked()) {
           return sendJson(res, 429, { error: 'Too many wrong codes have been tried on this screen. Wait ten minutes, then try again.' });
         }
         if (store.db.admin) return sendJson(res, 409, { error: 'This screen has already been set up.' });
@@ -304,7 +307,7 @@ export function createPiPanel(deps: PanelDeps) {
         }
         if (!setupCodeMatches(String(body.code ?? ''), code)) {
           loginLimiter.fail(req);
-          wrongSetupCodes.push(nowMs);
+          wrongSetupCodes.fail();
           return sendJson(res, 401, { error: 'That code does not match the one on the television.' });
         }
 
@@ -370,6 +373,7 @@ export function createPiPanel(deps: PanelDeps) {
       // Everything else needs a session. This is the line that makes the list above the whole
       // of the unauthenticated surface.
       if (!authed(req)) return sendJson(res, 401, { error: 'Please sign in.' });
+      if (method !== 'GET' && method !== 'HEAD') confirmSaved(res, store.saveCheck());
 
       if (pathname === '/api/state' && method === 'GET') {
         /**
@@ -565,12 +569,10 @@ export function createPiPanel(deps: PanelDeps) {
             return sendJson(res, 400, { error: 'That file could not be read.' });
           }
 
-          const sniffed = sniffImageMime(buf);
-          if (!sniffed || !isRenderableImageMime(sniffed)) {
-            return sendJson(res, 400, { error: 'That file isn’t an image this screen can draw. Please use a PNG, JPG, GIF or SVG.' });
-          }
+          const chk = checkUploadedImage(buf);
+          if ('error' in chk) return sendJson(res, 400, { error: chk.error });
           if (kind === 'logo') {
-            const file = saveLogo(ttId, sniffed, buf);
+            const file = saveLogo(ttId, chk.mime, buf);
             store.update((db) => {
               const t = db.timetables.find((x) => x.id === ttId);
               if (t) t.logoImage = file;
@@ -578,14 +580,14 @@ export function createPiPanel(deps: PanelDeps) {
             return back();
           }
           if (kind === 'background') {
-            const file = saveBackground(ttId, sniffed, buf);
+            const file = saveBackground(ttId, chk.mime, buf);
             store.update((db) => {
               const t = db.timetables.find((x) => x.id === ttId);
               if (t) t.backgroundImage = file;
             });
             return back();
           }
-          const file = saveAnnouncement(ttId, sniffed, buf);
+          const file = saveAnnouncement(ttId, chk.mime, buf);
           store.update((db) => {
             const t = db.timetables.find((x) => x.id === ttId);
             if (!t) return;
@@ -715,6 +717,8 @@ export function createPiPanel(deps: PanelDeps) {
         { path: '/api/sources', key: 'sources' as const, norm: normSource },
         { path: '/api/schedules', key: 'schedules' as const, norm: normSchedule },
       ];
+      const badLocation = pathname.startsWith('/api/timetables') ? locationError(body) : null;
+      if (badLocation) return sendJson(res, 400, { error: badLocation });
       for (const c of collections) {
         if (pathname === c.path && method === 'POST') {
           const made = c.norm(body) as never;
