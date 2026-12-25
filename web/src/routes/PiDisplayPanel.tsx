@@ -118,7 +118,7 @@ function PreviewWindow({
       )}
       <div className="pi-row" style={{ marginBlockStart: '0.5rem' }}>
         {live ? (
-          <span className="hint" style={{ color: 'var(--color-success)' }}>
+          <span className="hint" style={{ color: 'var(--color-success-ink)' }}>
             live · updated {ago(shotIso)}
           </span>
         ) : (
@@ -127,7 +127,7 @@ function PreviewWindow({
           </span>
         )}
         {error && (
-          <span className="hint" style={{ color: 'var(--color-warning)' }}>
+          <span className="hint" style={{ color: 'var(--color-warning-ink)' }}>
             {error}
           </span>
         )}
@@ -207,12 +207,12 @@ export function PiDisplaySection({ device, screenName }: { device: PiDeviceInfo;
           {/* What the DEVICE says, not what was last pressed. Undefined is its own state: an agent
               too old to report this must not be drawn as "on". */}
           {device.displayOff === true && (
-            <span className="hint" style={{ color: 'var(--color-warning)' }}>
+            <span className="hint" style={{ color: 'var(--color-warning-ink)' }}>
               the display is asleep
             </span>
           )}
           {device.displayOff === false && (
-            <span className="hint" style={{ color: 'var(--color-success)' }}>
+            <span className="hint" style={{ color: 'var(--color-success-ink)' }}>
               the display is on
             </span>
           )}
@@ -281,7 +281,7 @@ export function PiDisplaySection({ device, screenName }: { device: PiDeviceInfo;
           // the setting that made it show nothing, so the screen puts it back on its own unless
           // somebody says the picture is fine.
           <div className="pi-row">
-            <span className="hint" style={{ color: 'var(--color-warning)' }}>
+            <span className="hint" style={{ color: 'var(--color-warning-ink)' }}>
               Can you see the timetable on this screen?
             </span>
             <button

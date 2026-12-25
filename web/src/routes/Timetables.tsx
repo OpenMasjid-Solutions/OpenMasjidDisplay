@@ -76,10 +76,19 @@ export function Timetables({ state, refetch }: Props) {
       <div className="page-head row-between">
         <div>
           <h1 className="page-title">Timetables</h1>
-          <p className="page-sub">Design a prayer display for each look you need. Open one to edit it live.</p>
+          <p className="page-sub">The prayer times your screens show. Make one for each look you need, then open it to change it.</p>
         </div>
         <button className="btn btn--primary" disabled={creating} onClick={createNew}>{creating ? <Spinner /> : <IconPlus size={16} />} New timetable</button>
       </div>
+
+      {state.timetables.length === 0 && (
+        <div className="empty-state glass" style={{ borderRadius: 'var(--radius-card)' }}>
+          <div className="empty-art"><IconClock size={56} /></div>
+          <h3>No timetables yet</h3>
+          <p>Make one with your masjid’s name, location and Iqamah times. Then choose it on the Screens page.</p>
+          <button className="btn btn--primary" style={{ marginTop: '1rem' }} disabled={creating} onClick={createNew}><IconPlus size={16} /> Create your first timetable</button>
+        </div>
+      )}
 
       <div className="screens-grid">
         {state.timetables.map((tt) => (

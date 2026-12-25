@@ -45,7 +45,7 @@ mpv --rtsp-transport=tcp --fs --no-osc rtsp://192.168.1.50:8554/tv_a1b2c3
 
 ## Add a camera or HDMI source
 
-In **Sources**, add the device's RTSP or secure RTSPS URL, for example:
+In **Media**, add the device's RTSP or secure RTSPS URL, for example:
 
 - Camera (RTSP): `rtsp://user:pass@192.168.1.80:554/stream1`
 - Camera (secure RTSPS): `rtsps://192.168.1.1:7441/abcd1234?enableSrtp`

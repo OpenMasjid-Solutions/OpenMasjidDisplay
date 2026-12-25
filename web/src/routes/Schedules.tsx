@@ -48,7 +48,7 @@ export function Schedules({ state, refetch }: Props) {
       <div className="page-head row-between">
         <div>
           <h1 className="page-title">Schedule</h1>
-          <p className="page-sub">Switch screens automatically — e.g. show the imam camera during Jumu'ah, then back to the timetable.</p>
+          <p className="page-sub">Change screens automatically, such as the imam’s camera during Jumu'ah, then back to the timetable.</p>
         </div>
         <button className="btn btn--primary" onClick={() => setEdit('new')}><IconPlus size={16} /> New rule</button>
       </div>
@@ -56,9 +56,9 @@ export function Schedules({ state, refetch }: Props) {
       {state.schedules.length === 0 ? (
         <div className="empty-state glass" style={{ borderRadius: 'var(--radius-card)' }}>
           <div className="empty-art"><IconCalendar size={56} /></div>
-          <h3>No schedule rules</h3>
-          <p>Rules let a screen change on its own at set times each week. A volunteer can always override from the Screens page.</p>
-          <button className="btn btn--primary" style={{ marginTop: '1rem' }} onClick={() => setEdit('new')}><IconPlus size={16} /> Create a rule</button>
+          <h3>Nothing scheduled yet</h3>
+          <p>A rule changes your screens by itself at set times each week. You can still change any screen by hand on the Screens page.</p>
+          <button className="btn btn--primary" style={{ marginTop: '1rem' }} onClick={() => setEdit('new')}><IconPlus size={16} /> Create your first rule</button>
         </div>
       ) : (
         <div className="panel glass">
@@ -103,7 +103,7 @@ export function Schedules({ state, refetch }: Props) {
           </>
         }
       >
-        <p className="muted">Screens will go back to their normal content at the next check.</p>
+        <p className="muted">Screens go back to what they normally show within a few seconds.</p>
       </Modal>
     </div>
   );
@@ -175,7 +175,7 @@ function ScheduleModal({ state, rule, onClose, onSaved }: { state: AppState; rul
 
       <div className="grid2">
         <Field label="From"><input className="input" type="time" value={start} onChange={(e) => setStart(e.target.value)} /></Field>
-        <Field label="Until" hint="If 'until' is earlier than 'from', the window runs past midnight."><input className="input" type="time" value={end} onChange={(e) => setEnd(e.target.value)} /></Field>
+        <Field label="Until" hint="If this is earlier than “From”, it carries on past midnight."><input className="input" type="time" value={end} onChange={(e) => setEnd(e.target.value)} /></Field>
       </div>
 
       <Field label="Priority" hint="If two rules overlap, the higher number wins.">

@@ -25,7 +25,7 @@ export function contentOptions(state: AppState): ContentOption[] {
 export function contentLabel(c: ContentRef, state: AppState): string {
   if (c.kind === 'off') return 'Off';
   if (c.kind === 'timetable') return state.timetables.find((t) => t.id === c.id)?.name ?? 'Timetable (removed)';
-  return state.sources.find((s) => s.id === c.id)?.name ?? 'Source (removed)';
+  return state.sources.find((s) => s.id === c.id)?.name ?? 'Camera or HDMI (removed)';
 }
 
 function iconFor(kind: ContentOption['kind']) {

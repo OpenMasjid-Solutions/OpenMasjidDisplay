@@ -223,7 +223,7 @@ mode, a smart TV, or a spare laptop. It shows exactly what your other screens sh
 > decoder box is still the simpler choice for a screen that shows nothing but a camera. And this is
 > **beta**: it works, but it hasn't been through a season in a real masjid yet.
 
-### 📷 Cameras and 🖥️ HDMI sources
+### 📷 Cameras and 🖥️ HDMI sources (the Media page)
 
 - Bring in any IP/security camera or an imam camera and put it on a screen with one tap — great for overflow
   rooms and the women's section. Works with **RTSP**, secure **RTSPS**, and **RTMP/RTMPS**, including **UniFi** cameras (turn on
@@ -284,7 +284,7 @@ didn't arrive (notifications not turned on, permission not granted, platform add
 - **Appearance matching** — pull the theme and wallpaper straight from your OpenMasjidOS dashboard, or set them
   here, including a **custom wallpaper image URL**.
 - **Defaults** for new timetables (picture quality) and the **time zone schedules run in**.
-- Step-by-step *"Connecting a decoder box"* help in Settings → Advanced.
+- Step-by-step *"Connecting a TV player"* (a decoder box) help in Settings → Advanced.
 - **"What's new"** in the account menu — the release notes for the version you're actually running, every
   release back to the first, readable with **no internet** because they ship inside the app. OpenMasjidOS
   updates apps quietly in the background, so otherwise nothing ever tells you the app changed under you.

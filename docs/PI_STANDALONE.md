@@ -102,7 +102,7 @@ serves, so anything you learn here carries over if you add a server later.
 |---|---|
 | **Timetables** | prayer times — calculated, typed, or uploaded. Iqamah schedules, Jumu'ah, the masjid name and logo. |
 | **Screens** | this screen: its design, orientation, language, what it is showing right now |
-| **Sources** | cameras (RTSP) and the HDMI input, if you have a capture device |
+| **Media** | cameras (RTSP) and the HDMI input, if you have a capture device |
 | **Schedule** | what to show and when — the timetable in the day, a camera at Fajr, anything you like |
 | **Settings** | wallpaper, theme, Wi-Fi, the volunteer PIN, the schedule time zone, and a Display server to join |
 
@@ -202,7 +202,7 @@ last error.
 |---|---|
 | **"Clock is wrong"** | A Pi has no battery, so after a power cut it does not know the date until it reaches the internet. Prayer times computed against a wrong clock are wrong in the one way nobody checks, so it refuses to show any. It fixes itself within a minute of being online. |
 | **A setup code, after you already set it up** | The configuration was reset. Set it up again; nothing else is lost. |
-| **A camera that will not load** | The card names the camera and the last error. Check the address in **Sources**, and that the Pi and the camera are on the same network. |
+| **A camera that will not load** | The card names the camera and the last error. Check the address in **Media**, and that the Pi and the camera are on the same network. |
 | **Nothing at all on the television** | Power first, then the HDMI cable, then the input on the television. If the Pi's green light is blinking, it is alive — SSH in and run `sudo systemctl status openmasjid-screen`. |
 | **You cannot reach the panel** | The television shows the Pi's address. If it has changed, your router gave it a new one — give it a fixed address in the router. |
 

@@ -48,7 +48,7 @@ test('on a server: everyday sections first, technical things under Advanced', as
   assert.deepEqual(cards(), ['Screen alerts', 'WhatsApp']);
   assert.equal(document.querySelector('.settings-nav__item[aria-current="page"]')?.textContent?.trim(), 'Notifications');
   await m.click('Advanced');
-  assert.deepEqual(cards(), ['Timetables and schedules', 'Raspberry Pi and browser screens', 'Connecting a decoder box', 'About this app']);
+  assert.deepEqual(cards(), ['Timetables and schedules', 'Raspberry Pi and browser screens', 'Connecting a TV player', 'About this app']);
 });
 
 test('on a screen running on its own: no empty Notifications section, and Wi-Fi is under Advanced', async (t) => {
@@ -57,7 +57,7 @@ test('on a screen running on its own: no empty Notifications section, and Wi-Fi 
   assert.deepEqual(nav(), ['Appearance', 'Volunteers', 'Advanced']);
   await m.click('Advanced');
   assert.deepEqual(cards(), ['Timetables and schedules', 'Wi-Fi', 'Display server', 'About this app']);
-  assert.doesNotMatch(m.html(), /WhatsApp|decoder box plays|Alert connection/);
+  assert.doesNotMatch(m.html(), /WhatsApp|TV player|Alert connection/);
 });
 
 test('a half-typed PIN survives a look at another section', async (t) => {

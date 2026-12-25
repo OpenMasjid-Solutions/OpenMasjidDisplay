@@ -194,6 +194,8 @@
   --ease-settle: linear(0, 0.18, 0.45, 0.73, 0.92, 1.01, 1.02, 1);
   --dur-micro: 140ms;
   --dur-settle: 420ms;
+  /* What a page leaves free at its end so nothing stops underneath the floating dock. */
+  --dock-clearance: calc(8rem + env(safe-area-inset-bottom, 0px));
   --lift-y: -6px;
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-display: "Segoe UI", system-ui, ui-sans-serif, var(--font-sans);
@@ -371,7 +373,8 @@ h1, h2, h3, p, a, span, small, label, button, input, select, textarea, pre,
   *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    /* 0s, not a sliver: inherited ink otherwise crosses the tree one level a frame when the theme flips. */
+    transition-duration: 0s !important;
     scroll-behavior: auto !important;
   }
 }

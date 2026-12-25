@@ -337,13 +337,13 @@ export function PiSettings({
           <span className="hint muted">agent {device.agentVersion || '?'}</span>
           {device.agentVersion ? (
             updating ? (
-              <span className="hint" style={{ color: 'var(--color-warning)' }}>
+              <span className="hint" style={{ color: 'var(--color-warning-ink)' }}>
                 · installing…
               </span>
             ) : (
               <span
                 className="hint"
-                style={{ color: device.upToDate ? 'var(--color-success)' : 'var(--color-warning)' }}
+                style={{ color: device.upToDate ? 'var(--color-success-ink)' : 'var(--color-warning-ink)' }}
               >
                 {device.upToDate ? '· up to date' : '· update available'}
               </span>

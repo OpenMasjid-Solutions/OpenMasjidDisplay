@@ -80,12 +80,23 @@ CLAUDE.md § *The changelog has two audiences*.
 - The part of the app that keeps the panel up to date live was updated past a published warning.
 
 ### Changed
+- **Every tab along the bottom now shows its name**, not only an icon. On a phone the name sits under it.
+- **Sources is now called Media.** It is the same page, with the same cameras and HDMI devices in it.
+- **Pages end above the tab bar**, so the last button or box on a page is never stuck behind it, and
+  words scrolling past no longer show through the tabs or behind the logo and clock.
+- **Messages such as "Settings saved" appear at the top**, and never get in the way of a tap.
+- **Plainer words** on Screens, Timetables, Media, Schedule and Settings, and a Timetables page with
+  nothing in it now offers to make the first one. A decoder box is called a TV player in the panel.
+- **Offline, up-to-date and warning labels are easier to read in light mode.**
+- Settings no longer says a web browser screen cannot show cameras. It can.
 - **Settings is sorted into sections, in plain words.** Appearance, Volunteers and Notifications hold what
   you use day to day, and Advanced holds what you set once: the time zone for schedules, picture quality,
   Raspberry Pi and browser screens, decoder box help, and on a Raspberry Pi its Wi-Fi and display server.
   Each setting says what it does in one line. On a phone the sections are a strip across the top.
 - **Easier to read in light mode and over your own wallpaper picture**, and the background no longer runs
   out on long pages.
+- **On a phone, the Screens page no longer slides sideways** when a screen has a long link, and the date
+  shows under the clock.
 - **On a phone, a Raspberry Pi's own panel no longer slides sideways.**
 - Tools used only to build and test the panel were updated past published security warnings, and the
   server's own libraries are now checked for such warnings on every change.

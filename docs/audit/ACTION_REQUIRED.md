@@ -257,7 +257,7 @@ they belong here rather than in a changelog.
 
 `createPiPanel` is served by `http.createServer` on port 80 (`server/src/pi/index.ts:1850`). There
 is no TLS, so the admin password typed at first run, the session cookie, and any camera credentials
-pasted into **Sources** are readable by anything on the masjid's network. The cookie's `Secure` flag
+pasted into **Media** are readable by anything on the masjid's network. The cookie's `Secure` flag
 is already decided per request (`isSecureRequest`), so it is simply never set here.
 
 This is the same posture as the camera's own web interface and the router's, and it is **LAN-only**

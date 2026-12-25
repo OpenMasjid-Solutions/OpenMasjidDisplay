@@ -133,7 +133,7 @@ export function ManagedScreen() {
         {/* The one thing worth a colour. A screen whose server has gone quiet may be showing a
             decision that was changed hours ago, and that is exactly what somebody opening this
             page is trying to find out. */}
-        <p className="pill" style={st.serverReachable ? undefined : { color: 'var(--color-warning)' }}>
+        <p className="pill" style={st.serverReachable ? undefined : { color: 'var(--color-warning-ink)' }}>
           {st.serverReachable ? (
             <>
               <IconCheck size={14} /> In contact with the server

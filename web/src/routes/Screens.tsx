@@ -109,7 +109,7 @@ export function Screens({ state, refetch }: Props) {
           <h3>{fleet ? 'No screens yet' : 'Starting up'}</h3>
           <p>
             {fleet
-              ? 'Add a screen for each TV — a Raspberry Pi behind it, a browser, or a decoder box.'
+              ? 'Add a screen for each TV: a Raspberry Pi behind it, a web browser, or a TV player.'
               : 'This screen is getting itself ready. It will appear here in a moment.'}
           </p>
           {fleet && (
@@ -168,7 +168,7 @@ export function Screens({ state, refetch }: Props) {
           </>
         }
       >
-        <p className="muted">The screen's link will stop working. Timetables and sources are not affected.</p>
+        <p className="muted">The screen's link will stop working. Your timetables and cameras are not affected.</p>
       </Modal>
     </div>
   );
@@ -268,8 +268,8 @@ function ScreenCard({
             {tv.name}
             {stale ? (
               <span
-                className="tag"
-                style={{ marginInlineStart: '0.5rem', background: 'rgba(229,115,107,0.24)', color: '#e5736b', fontWeight: 700 }}
+                className="tag tag--bad"
+                style={{ marginInlineStart: '0.5rem', fontWeight: 700 }}
                 title={
                   status?.staleReason === 'clock'
                     ? "This machine's clock is clearly wrong, so every prayer time on this screen is wrong. Set the clock (or fix its time sync) and the screen corrects itself. It is marked on the screen too."
@@ -286,7 +286,7 @@ function ScreenCard({
               </span>
             ) : (
               effective.kind !== 'off' && !ready && (
-                <span className="tag" style={{ marginInlineStart: '0.5rem', background: 'rgba(229,115,107,0.16)', color: '#e5736b' }} title={tv.kind === 'web' ? "This screen’s browser hasn’t checked in — the screen may be off, or the page was closed." : "This screen isn’t pulling its stream — the screen or its decoder may be off or disconnected."}>Offline</span>
+                <span className="tag tag--bad" style={{ marginInlineStart: '0.5rem' }} title={tv.kind === 'web' ? "This screen’s browser hasn’t checked in — the screen may be off, or the page was closed." : "This screen isn’t playing its link. The TV or its player may be off or disconnected."}>Offline</span>
               )
             )}
           </div>
@@ -364,11 +364,11 @@ function ScreenCard({
               device's own rate limit refuses the second press without a word. */}
           {device?.agentVersion ? (
             updating ? (
-              <span className="hint" style={{ color: 'var(--color-warning)' }}>· installing…</span>
+              <span className="hint" style={{ color: 'var(--color-warning-ink)' }}>· installing…</span>
             ) : (
               <span
                 className="hint"
-                style={{ color: device.upToDate ? 'var(--color-success)' : 'var(--color-warning)' }}
+                style={{ color: device.upToDate ? 'var(--color-success-ink)' : 'var(--color-warning-ink)' }}
               >
                 {device.upToDate ? '· up to date' : '· update available'}
               </span>
@@ -415,21 +415,19 @@ function ScreenCard({
         </div>
       )}
       {isWeb && effective.kind === 'source' && state.sources.find((x) => x.id === effective.id)?.mode === 'normalize' && (
-        <div className="hint" style={{ color: 'var(--color-warning)' }}>
-          This camera is set to <b>Most compatible</b>, which re-encodes it — that is the expensive
-          part of running this screen. A browser plays <b>Direct</b> straight through with almost no
-          CPU, as long as the camera is H.264. Worth trying Direct on the Sources page first.
+        <div className="hint" style={{ color: 'var(--color-warning-ink)' }}>
+          This camera is set to <b>Most compatible</b>, which makes the server work much harder. A browser
+          can play most cameras on <b>Direct</b>, so try that first: edit the camera on the <b>Media</b> page.
         </div>
       )}
       {isWeb ? (
         <div className="hint">
-          Open one of these in a browser on the screen (a Raspberry Pi in kiosk mode, a smart TV, or any
-          computer). It draws the timetable itself, so it uses almost no network after it loads.
+          Open one of these links in a web browser on the TV: a smart TV, or any computer plugged into it.
           <br />
-          Use the <b>first (local) link</b> for screens in the masjid — it stays on your network.
+          Use the <b>first link</b> for screens in the masjid. It works even when the internet is down.
           {publicScreenUrl
-            ? ' Use the second for a screen somewhere else, or one you host in the cloud.'
-            : ' Turn on remote access in OpenMasjidOS to also get an address that works off-site.'}
+            ? ' Use the second for a screen in another building.'
+            : ' Turn on remote access in OpenMasjidOS to also get a link that works in another building.'}
         </div>
       ) : (
         localHost && (
@@ -488,7 +486,7 @@ function NetBadge({ net }: { net?: PiDeviceNet }) {
       <span
         className="hint"
         title={`On Wi-Fi${net.ssid ? ` — ${net.ssid}` : ''}${net.signal ? `, signal ${net.signal}%` : ''}${weak ? '. A weak signal is a common cause of a screen stuttering or dropping out.' : ''}`}
-        style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', color: weak ? 'var(--color-warning)' : undefined }}
+        style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', color: weak ? 'var(--color-warning-ink)' : undefined }}
       >
         <IconWifi size={14} /> {net.ssid || 'Wi-Fi'}
         {net.signal ? <SignalBars percent={net.signal} /> : null}
@@ -849,8 +847,8 @@ function TvModal({
           Pi screen in particular is bound to a specific device. */}
       {beta && !tv && (
         <Field
-          label="How this screen receives the picture"
-          hint="Pick this first — it changes what the rest of this asks for."
+          label="What is behind the TV?"
+          hint="Pick this first: it changes what you are asked next."
         >
           {/* Ordered best-first, with the decoder box marked as the older route.
               The DEFAULT is deliberately left alone. A masjid adding a fourth decoder to a wall
@@ -858,17 +856,17 @@ function TvModal({
               used to have one answer — and relabelling a route is not a reason to change what
               somebody gets when they do not choose. */}
           <select className="select" value={kind} onChange={(e) => setKind(e.target.value as TvKind)}>
-            <option value="pi">Raspberry Pi — draws the timetable AND plays cameras itself (beta)</option>
-            <option value="web">Web page — a browser draws the timetable itself (beta)</option>
-            <option value="rtsp">Video stream — an RTSP decoder box pulls from this server (legacy)</option>
+            <option value="pi">Raspberry Pi: shows timetables and cameras by itself (beta)</option>
+            <option value="web">Web browser, on a smart TV or a computer (beta)</option>
+            <option value="rtsp">TV player: a small box that plays a video link (older way)</option>
           </select>
         </Field>
       )}
       {beta && !tv && kind !== 'pi' && (
         <p className="hint" style={{ marginBlockStart: '-0.4rem', marginBlockEnd: '0.9rem' }}>
           {kind === 'rtsp'
-            ? 'This server renders the picture and sends it as video — about 1.5 Mbit/s per screen, continuously.'
-            : 'Almost no network for a timetable: the page is sent the timetable and draws it locally. A camera plays in the page as video, so it costs about as much as a decoder screen while it is up.'}
+            ? 'The picture is sent as video all day, about 1.5 Mbit/s of your network for each screen.'
+            : 'A timetable uses almost none of your network. A camera is sent as video for as long as it is showing.'}
         </p>
       )}
 

@@ -216,14 +216,14 @@ function AdvancedPane({ state, refetch, alertTest }: Props & { alertTest: Notify
 
       {fleet && <BrowserScreensPanel state={state} refetch={refetch} />}
 
-      {/* A decoder box pointed at this server. A standalone screen IS the screen: there is
+      {/* A TV player (an RTSP decoder box) pointed at this server. A standalone screen IS the screen: there is
           nothing to connect and no link to copy. */}
       {fleet && (
-        <Card title="Connecting a decoder box" sub="A decoder box is the small device that plugs into a television and plays a screen’s link.">
+        <Card title="Connecting a TV player" sub="A TV player is the small box that plugs into a television and plays a screen’s link. Shops call it an RTSP decoder.">
           <ol className="muted" style={{ paddingInlineStart: '1.2rem', lineHeight: 1.7, margin: 0 }}>
             <li>On the <b>Screens</b> page, add a screen and copy its link.</li>
-            <li>In the box’s own settings, paste the link and set the transport to <b>TCP</b>.</li>
-            <li>Back on the <b>Screens</b> page, pick what it shows: a timetable, a camera or an HDMI source.</li>
+            <li>In the TV player’s own settings, paste the link. If it asks for a “transport”, choose <b>TCP</b>.</li>
+            <li>Back on the <b>Screens</b> page, pick what it shows: a timetable, a camera or an HDMI device.</li>
           </ol>
         </Card>
       )}
@@ -656,7 +656,7 @@ function BrowserScreensPanel({ state, refetch }: Props) {
   };
 
   return (
-    <Card title="Raspberry Pi and browser screens" sub="A second kind of screen that needs no decoder box. It is new, so leave it off unless you want to try it.">
+    <Card title="Raspberry Pi and browser screens" sub="A second kind of screen that needs no TV player. It is new, so leave it off unless you want to try it.">
       <SettingRow
         title="Screens that are a web page"
         hint="Lets you add a Raspberry Pi, a smart TV or a spare computer as a screen. It draws the timetable itself, so it uses far less of your network."
@@ -664,8 +664,7 @@ function BrowserScreensPanel({ state, refetch }: Props) {
         <Toggle checked={webScreens} onChange={save} label="Screens that are a web page" />
       </SettingRow>
       <p className="setting-row__hint">
-        A web browser can show <b>only a timetable</b>; cameras and HDMI need a Raspberry Pi or a decoder box. Turning this off
-        later does not switch off screens you already added.
+        Turning this off later does not switch off screens you already added.
       </p>
     </Card>
   );

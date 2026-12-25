@@ -37,7 +37,7 @@ type Tab = 'screens' | 'timetables' | 'sources' | 'schedules' | 'settings';
 const TABS: { id: Tab; label: string; Icon: (p: { size?: number }) => JSX.Element }[] = [
   { id: 'screens', label: 'Screens', Icon: IconScreen },
   { id: 'timetables', label: 'Timetables', Icon: IconClock },
-  { id: 'sources', label: 'Sources', Icon: IconCamera },
+  { id: 'sources', label: 'Media', Icon: IconCamera },
   { id: 'schedules', label: 'Schedule', Icon: IconCalendar },
   { id: 'settings', label: 'Settings', Icon: IconCog },
 ];
@@ -204,10 +204,9 @@ function Dock({ tab, setTab }: { tab: Tab; setTab: (t: Tab) => void }) {
             className={`nav-item${tab === id ? ' is-active' : ''}`}
             onClick={() => setTab(id)}
             aria-current={tab === id ? 'page' : undefined}
-            aria-label={label}
-            title={label}
           >
             <Icon size={20} />
+            {label}
           </button>
         ))}
       </nav>

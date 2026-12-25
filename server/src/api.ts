@@ -1564,7 +1564,7 @@ export function createApi(deps: Deps) {
         if (method === 'PUT') {
           const body = await readBody(req);
           const idx = store.db.sources.findIndex((s) => s.id === id);
-          if (idx < 0) return sendJson(res, 404, { error: 'Source not found.' });
+          if (idx < 0) return sendJson(res, 404, { error: 'That camera or HDMI device was not found.' });
           const updated = normSource(body, store.db.sources[idx]);
           store.update((db) => void (db.sources[idx] = updated));
           return sendJson(res, 200, updated);

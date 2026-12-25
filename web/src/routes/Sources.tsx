@@ -20,7 +20,7 @@ export function Sources({ state, refetch }: Props) {
       await api.updateSource(s.id, { enabled: !s.enabled });
       await refetch();
     } catch (e) {
-      toast(e instanceof Error ? e.message : 'Could not update the source.', 'error');
+      toast(e instanceof Error ? e.message : 'Could not save that change.', 'error');
     }
   };
   const remove = async (s: Source) => {
@@ -28,9 +28,9 @@ export function Sources({ state, refetch }: Props) {
       await api.deleteSource(s.id);
       setConfirm(null);
       await refetch();
-      toast('Source removed.');
+      toast(`${s.name} removed.`);
     } catch (e) {
-      toast(e instanceof Error ? e.message : 'Could not remove the source.', 'error');
+      toast(e instanceof Error ? e.message : 'Could not remove it.', 'error');
     }
   };
 
@@ -38,18 +38,18 @@ export function Sources({ state, refetch }: Props) {
     <div>
       <div className="page-head row-between">
         <div>
-          <h1 className="page-title">Sources</h1>
-          <p className="page-sub">Cameras and HDMI encoders you can send to any screen. Use the link from your device, e.g. an imam camera or an overflow feed.</p>
+          <h1 className="page-title">Media & cameras</h1>
+          <p className="page-sub">Cameras and HDMI devices you can show on any screen, such as the imam’s camera in an overflow room.</p>
         </div>
-        <button className="btn btn--primary" onClick={() => setEdit('new')}><IconPlus size={16} /> Add source</button>
+        <button className="btn btn--primary" onClick={() => setEdit('new')}><IconPlus size={16} /> Add media</button>
       </div>
 
       {state.sources.length === 0 ? (
         <div className="empty-state glass" style={{ borderRadius: 'var(--radius-card)' }}>
           <div className="empty-art"><IconCamera size={56} /></div>
-          <h3>No sources yet</h3>
-          <p>Add a security/imam camera or an HDMI encoder by its RTSP or secure RTSPS link (UniFi cameras included).</p>
-          <button className="btn btn--primary" style={{ marginTop: '1rem' }} onClick={() => setEdit('new')}><IconPlus size={16} /> Add a source</button>
+          <h3>No cameras yet</h3>
+          <p>Add a camera, or a laptop connected through an HDMI box, using the link from its own settings. Then choose it on the Screens page.</p>
+          <button className="btn btn--primary" style={{ marginTop: '1rem' }} onClick={() => setEdit('new')}><IconPlus size={16} /> Add your first camera</button>
         </div>
       ) : (
         <div className="panel glass">
@@ -84,7 +84,7 @@ export function Sources({ state, refetch }: Props) {
       <Modal
         open={!!confirm}
         onClose={() => setConfirm(null)}
-        title={`Remove ${confirm?.name ?? 'source'}?`}
+        title={`Remove ${confirm?.name ?? 'this'}?`}
         footer={
           <>
             <button className="btn" onClick={() => setConfirm(null)}>Cancel</button>
@@ -92,7 +92,7 @@ export function Sources({ state, refetch }: Props) {
           </>
         }
       >
-        <p className="muted">Any screen showing this source will switch to nothing until you pick another.</p>
+        <p className="muted">Any screen showing it will go blank until you pick something else.</p>
       </Modal>
     </div>
   );
@@ -138,11 +138,11 @@ function SourceModal({ src, onClose, onSaved }: { src: Source | null; onClose: (
     }
     setBusy(true);
     try {
-      const body = { name: name.trim() || 'Source', type, url: url.trim(), mode, quality, enabled };
+      const body = { name: name.trim() || (type === 'hdmi' ? 'HDMI' : 'Camera'), type, url: url.trim(), mode, quality, enabled };
       if (src) await api.updateSource(src.id, body);
       else await api.createSource(body);
       onSaved();
-      toast(src ? 'Source saved.' : 'Source added.');
+      toast(src ? 'Changes saved.' : 'Added. Choose it on the Screens page to show it.');
     } catch (e) {
       toast(e instanceof Error ? e.message : 'Could not save.', 'error');
       setBusy(false);
@@ -154,11 +154,11 @@ function SourceModal({ src, onClose, onSaved }: { src: Source | null; onClose: (
       open
       windowed
       onClose={onClose}
-      title={src ? 'Edit source' : 'Add a source'}
+      title={src ? `Edit ${src.name}` : 'Add a camera or HDMI device'}
       footer={
         <>
           <button className="btn" onClick={onClose}>Cancel</button>
-          <button className="btn btn--primary" onClick={save} disabled={busy}>{src ? 'Save' : 'Add source'}</button>
+          <button className="btn btn--primary" onClick={save} disabled={busy}>{src ? 'Save' : 'Add'}</button>
         </>
       }
     >
@@ -167,14 +167,14 @@ function SourceModal({ src, onClose, onSaved }: { src: Source | null; onClose: (
         <Field label="Type">
           <select className="select" value={type} onChange={(e) => setType(e.target.value as Source['type'])}>
             <option value="camera">Camera</option>
-            <option value="hdmi">HDMI encoder</option>
+            <option value="hdmi">HDMI device</option>
           </select>
         </Field>
       </div>
-      <Field label="Camera or stream link" hint="Works with both RTSP and secure RTSPS links. Any username/password in the link is kept private.">
+      <Field label="Link" hint="Copy it from the camera’s or HDMI box’s own settings. It starts with rtsp:// or rtsps://. Any password in it is kept private.">
         <input className="input" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="rtsp://user:pass@192.168.1.50:554/stream1  ·  or  rtsps://…" />
         <p className="hint" style={{ marginBlockStart: '0.4rem', lineHeight: 1.5 }}>
-          <strong>UniFi cameras:</strong> in UniFi Protect open the camera’s settings, turn on <strong>RTSP</strong> (it’s off by default), and paste the link it shows — the secure <code>rtsps://…</code> one works too. If a secure link won’t connect, switch the option below to <em>Most compatible</em>.
+          <strong>UniFi cameras:</strong> in UniFi Protect open the camera’s settings, turn on <strong>RTSP</strong> (it’s off by default), and paste the link it shows. If that link won’t connect, switch the option below to <em>Most compatible</em>.
         </p>
         {/* Not a nicety. A camera's top stream is often 4MP or 4K at 30fps, and that is past what a
             Raspberry Pi can decode in software — measured on a Pi 3 with a 2688x1512 camera, it
@@ -193,23 +193,23 @@ function SourceModal({ src, onClose, onSaved }: { src: Source | null; onClose: (
         <div className="row" style={{ gap: '0.6rem', marginBlockStart: '0.5rem', alignItems: 'center' }}>
           <button type="button" className="btn btn--ghost btn--sm" onClick={test} disabled={testing}>{testing ? <><Spinner /> Testing…</> : 'Test connection'}</button>
           {testResult && (
-            <span className="hint" style={{ color: testResult.ok ? 'var(--color-success)' : 'var(--color-danger)' }}>
+            <span className="hint" style={{ color: testResult.ok ? 'var(--color-success-ink)' : 'var(--color-danger-ink)' }}>
               {testResult.ok ? `✓ ${testResult.message}` : `✗ ${testResult.message}`}
             </span>
           )}
         </div>
         {testResult && testResult.ok && testResult.transport === 'udp' && (
-          <p className="hint" style={{ marginBlockStart: '0.3rem' }}>This camera answered over UDP. If a screen won’t play it, choose <em>Most compatible (re-encode)</em> below.</p>
+          <p className="hint" style={{ marginBlockStart: '0.3rem' }}>If a screen won’t show this camera, choose <em>Most compatible</em> below.</p>
         )}
       </Field>
       <div className="grid2">
-        <Field label="Compatibility" hint="'Most compatible' re-encodes so it plays on more screens (more processor — best on a mini-PC). UniFi cameras need re-encode.">
+        <Field label="Compatibility" hint="Try Direct first. If a screen stays blank, or for UniFi cameras, choose Most compatible. It makes the server work harder.">
           <select className="select" value={mode} onChange={(e) => setMode(e.target.value as Source['mode'])}>
-            <option value="direct">Direct (lightest)</option>
-            <option value="normalize">Most compatible (re-encode)</option>
+            <option value="direct">Direct</option>
+            <option value="normalize">Most compatible</option>
           </select>
         </Field>
-        <Field label="Picture quality" hint="Used when re-encoding. 720p is best for a Raspberry Pi.">
+        <Field label="Picture quality" hint="Used only with Most compatible. 720p is best for a Raspberry Pi.">
           <select className="select" value={quality} onChange={(e) => setQuality(e.target.value as Source['quality'])}>
             <option value="720p">720p</option>
             <option value="1080p">1080p (Full HD)</option>

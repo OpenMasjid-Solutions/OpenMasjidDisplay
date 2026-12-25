@@ -2,10 +2,9 @@
 /* Copyright (C) 2026 OpenMasjid-Solutions */
 /* Base + components. Layout uses logical properties so it works LTR and RTL. */
 
-html { height: 100%; }
-/* As tall as the page, not the window: `.scene` below is sized by it. */
+/* Tabbing to a control scrolls it clear of the dock, never underneath. */
+html { scroll-padding-block-end: var(--dock-clearance); }
 body {
-  position: relative; min-height: 100%;
   margin: 0;
   font-family: var(--font-sans);
   color: var(--color-ink);
@@ -26,13 +25,11 @@ label:has(> .file-pick:focus-visible) { outline: 2px solid var(--color-primary);
 h1, h2, h3, p { margin: 0; }
 
 /* ── Ambient scene ──────────────────────────────────────────────────────── */
-/* The backdrop covers the whole PAGE, so a long one never runs out of it part-way down. Only the soft
-   light pools stay with the window as it scrolls: one window's worth is all a phone should have to
-   blur. `clip`, not `hidden`: `hidden` would stop them sticking. */
-.scene { position: absolute; inset: 0; z-index: -1; background: var(--scene-gradient); overflow: hidden; overflow: clip; }
+/* Fixed to the window, so no page is ever longer than its backdrop. `100lvh` is the tallest the window
+   gets: a phone hiding its address bar shows no seam either. As in OpenMasjidOS. */
+.scene { position: fixed; inset: 0; height: 100lvh; z-index: -1; background: var(--scene-gradient); overflow: hidden; }
 .scene::before {
-  content: ""; display: block; position: sticky; inset-block-start: -30vh;
-  height: 160vh; margin-block: -30vh; margin-inline: -30%;
+  content: ""; position: absolute; inset: -30%;
   background:
     radial-gradient(40% 50% at 20% 25%, var(--aurora-cyan), transparent 70%),
     radial-gradient(45% 55% at 80% 20%, var(--aurora-navy), transparent 70%),
@@ -54,7 +51,7 @@ h1, h2, h3, p { margin: 0; }
 /* Custom wallpaper image — a standalone backdrop layer with NO preset gradient,
    aurora glow or geometric pattern, so it fully replaces the built-in wallpaper. */
 .scene-img {
-  position: fixed; inset: 0; z-index: -1;
+  position: fixed; inset: 0; height: 100lvh; z-index: -1;
   background-color: var(--scene-base);
   background-size: cover; background-position: center; background-repeat: no-repeat;
 }
@@ -64,12 +61,19 @@ h1, h2, h3, p { margin: 0; }
 
 /* ── Shell ──────────────────────────────────────────────────────────────── */
 .shell { min-height: 100vh; min-height: 100dvh; }
-.main { max-width: 1080px; margin-inline: auto; padding: 1.25rem 1.1rem 7rem; }
+.main { max-width: 1080px; margin-inline: auto; padding: 1.25rem 1.1rem var(--dock-clearance); }
 .topbar {
   position: sticky; top: 0; z-index: 30;
   display: flex; align-items: center; gap: 0.9rem;
   /* full-width so the heading hugs the top-left corner and the profile the top-right */
   padding: 0.85rem 1.5rem;
+}
+/* Frosts what scrolls behind the logo and clock, fading out below them. A layer of its own: a
+   backdrop-filter on the bar itself would take the account menu's frosting away. */
+.topbar::before {
+  content: ""; position: absolute; inset: 0 0 -0.75rem; z-index: -1; pointer-events: none;
+  -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
+  -webkit-mask: linear-gradient(#000 70%, transparent); mask: linear-gradient(#000 70%, transparent);
 }
 @media (max-width: 520px) { .topbar { padding-inline: 1rem; } }
 .brand { display: flex; align-items: center; gap: 0.6rem; color: var(--color-primary); font-weight: 700; }
@@ -85,7 +89,6 @@ h1, h2, h3, p { margin: 0; }
 .topclock { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.12; text-shadow: var(--text-shadow-scene); }
 .topclock-time { font-weight: 700; font-size: 0.95rem; color: var(--color-ink); font-variant-numeric: tabular-nums; }
 .topclock-date { font-size: 0.72rem; color: var(--color-ink-muted); }
-@media (max-width: 420px) { .topclock-date { display: none; } }
 /* A Raspberry Pi's header also says Standalone or Managed; on a phone the logo alone makes room for it. */
 @media (max-width: 420px) { .brand:has(+ .pill) b { display: none; } }
 .brand b { color: var(--color-ink); font-family: var(--font-display); letter-spacing: -0.01em; }
@@ -123,6 +126,7 @@ h1, h2, h3, p { margin: 0; }
 @media (prefers-reduced-motion: reduce) { .profile-menu { animation: none; } }
 .spacer { flex: 1; }
 .page-head { margin-block: 0.5rem 1.25rem; }
+.page-head .btn { flex-shrink: 0; white-space: nowrap; }
 .page-title { font-family: var(--font-display); font-size: 1.6rem; font-weight: 700; letter-spacing: -0.02em; }
 .page-sub { color: var(--color-ink-muted); margin-block-start: 0.25rem; font-size: 0.95rem; }
 .section-title { font-family: var(--font-display); font-size: 1.1rem; font-weight: 600; margin-block: 1.5rem 0.8rem; }
@@ -221,7 +225,7 @@ h1, h2, h3, p { margin: 0; }
 .setting-row > .btn, .setting-row > .pill { flex-shrink: 0; }
 .setting-row + .setting-fields { margin-block-start: 1rem; }
 /* The one line under a setting is there to be read, so it takes the muted ink, not the faint one. */
-.settings-pane .hint, .settings-pane .pi-fold__count { color: var(--color-ink-muted); }
+.settings-pane .hint, .settings-pane .pi-fold__count, .screen-card .hint { color: var(--color-ink-muted); }
 
 .warn-banner {
   display: flex; align-items: center; gap: 0.75rem; padding: 0.9rem 1.1rem; margin-block: 0.8rem;
@@ -256,8 +260,10 @@ h1, h2, h3, p { margin: 0; }
   font-size: 0.66rem; font-weight: 700; padding: 0.12rem 0.5rem; border-radius: 999px;
   letter-spacing: 0.03em; text-transform: uppercase;
 }
-.tag--cam { background: var(--color-primary-subtle); color: var(--color-primary); }
-.tag--hdmi { background: var(--color-gold-subtle); color: var(--color-gold); }
+/* Tinted over a card colour, as `.settings-nav__item.is-active` is, so small words keep AA wherever they sit. */
+.tag--cam { background: linear-gradient(var(--color-primary-subtle), var(--color-primary-subtle)), var(--color-surface-raised); color: var(--color-primary); }
+.tag--hdmi { background: linear-gradient(var(--color-gold-subtle), var(--color-gold-subtle)), var(--color-surface-raised); color: var(--color-warning-ink); }
+.tag--bad { background: color-mix(in srgb, var(--color-danger) 14%, var(--color-surface-raised)); color: var(--color-danger-ink); }
 
 /* ── Screens grid ───────────────────────────────────────────────────────── */
 .screens-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 1rem; }
@@ -446,8 +452,13 @@ span.tl--min:hover { filter: none; transform: none; }
 @media (prefers-reduced-motion: reduce) { .modal, .modal-backdrop { animation: none; } }
 
 /* ── Toasts ─────────────────────────────────────────────────────────────── */
-.toasts { position: fixed; inset-block-end: 5.5rem; inset-inline: 0; display: flex; flex-direction: column; align-items: center; gap: 0.5rem; z-index: 200; pointer-events: none; }
-.toast { pointer-events: auto; padding: 0.65rem 1rem; border-radius: var(--radius-button); font-weight: 500; max-width: min(28rem, 90vw); }
+/* Beside the logo and clock, clear of the dock and the page's own buttons. Narrow enough to leave the
+   account button showing on a phone, and never in the way of a click. */
+.toasts { position: fixed; inset-block-start: calc(0.75rem + env(safe-area-inset-top, 0px)); inset-inline: 0; display: flex; flex-direction: column; align-items: center; gap: 0.5rem; z-index: 200; pointer-events: none; }
+.toast {
+  padding: 0.65rem 1rem; border-radius: var(--radius-button); font-weight: 500; max-width: min(28rem, 100% - 8.5rem);
+  background-color: color-mix(in srgb, var(--color-surface-raised) 96%, transparent);
+}
 .toast--error { box-shadow: inset 0 0 0 1px var(--color-danger); }
 .toast--success { box-shadow: inset 0 0 0 1px var(--color-success); }
 
@@ -465,7 +476,7 @@ span.tl--min:hover { filter: none; transform: none; }
 
 /* ── Bottom dock (primary navigation — matches OpenMasjidOS) ─────────────── */
 .dock-wrap {
-  position: fixed; inset-block-end: 1rem; inset-inline: 0; z-index: 40;
+  position: fixed; inset-block-end: calc(1rem + env(safe-area-inset-bottom, 0px)); inset-inline: 0; z-index: 40;
   display: flex; justify-content: center; pointer-events: none;
   padding-inline: max(0.75rem, env(safe-area-inset-left));
 }
@@ -473,15 +484,22 @@ span.tl--min:hover { filter: none; transform: none; }
   pointer-events: auto; display: flex; align-items: center; gap: 0.3rem;
   padding: 0.45rem; border-radius: 20px; max-width: 100%;
   overflow-x: auto; scrollbar-width: none;
+  /* Nearly solid: the names must stay readable over whatever scrolls behind them. */
+  background-color: color-mix(in srgb, var(--color-surface-raised) 94%, transparent);
 }
 .dock::-webkit-scrollbar { display: none; }
-/* Icon-only dock tiles (matches OpenMasjidOS). */
 .dock .nav-item {
-  flex-shrink: 0; width: 2.75rem; height: 2.75rem; padding: 0; border-radius: 14px;
-  display: inline-flex; align-items: center; justify-content: center; gap: 0;
+  flex-shrink: 0; height: 2.75rem; padding: 0 0.8rem; border-radius: 14px;
+  justify-content: center; font-size: 0.88rem; white-space: nowrap;
 }
+.dock .nav-item svg { flex-shrink: 0; }
 .dock .nav-item.is-active { color: var(--color-primary); background: var(--color-primary-subtle); }
 .dock .nav-item:active { transform: scale(0.92); }
+/* A phone: five equal places across, each name under its icon. */
+@media (max-width: 40rem) {
+  .dock { width: 100%; gap: 0.1rem; padding: 0.35rem; }
+  .dock .nav-item { flex: 1 1 0; min-width: 0; height: 3.1rem; padding: 0; flex-direction: column; gap: 0.2rem; font-size: 0.7rem; }
+}
 
 /* ── Timetable studio (live editor) ─────────────────────────────────────── */
 .modal--wide { width: min(62rem, 100%); }
@@ -624,7 +642,7 @@ span.tl--min:hover { filter: none; transform: none; }
 
 @media (max-width: 720px) {
   .grid2 { grid-template-columns: 1fr; }
-  .screens-grid { grid-template-columns: 1fr; }
+  .screens-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* ── Volunteer page (mobile) ─────────────────────────────────────────────── */
