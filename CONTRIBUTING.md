@@ -70,7 +70,7 @@ commercial/dual licenses; you keep your copyright. If you cannot accept the reli
 - Don't weaken the security invariants noted in the code (stream-scheme allowlist, ffmpeg's
   `-protocol_whitelist` and array-form `spawn`, audience-bound tokens, scrypt + constant-time compare,
   server-to-server SSO verification, the `/api/setup` guard on an OpenMasjidOS install).
-- There are **two kinds of inbound** Fabric route and they are **not** the same trust boundary. Both
+- There are **three kinds of inbound** Fabric route and they are **not** the same trust boundary. All
   authenticate the same single way — the caller presents our OWN `OPENMASJID_APP_SECRET` back to us,
   constant-time compared — and everything else about them differs. The shared primitives live in
   `server/src/fabricInbound.ts`; what they must never share is a handler or a caller rule.
@@ -89,6 +89,9 @@ commercial/dual licenses; you keep your copyright. If you cannot accept the reli
     security control. LAN-only is enforced by comparing the **raw request line**, not by refusing
     forwarding headers: the broker *is* a proxy, so that test would kill the route silently on a real
     box. See `docs/USING_THE_FABRIC.md` §8.
+  - `POST /fabric/topology/snapshot` — the OpenMasjidOS dashboard reading what is on every screen, through
+    the same envelope as the timetable. Read-only. A camera address holds its password, so it leaves only
+    through `maskLink` in `server/src/fabricTopology.ts`. See `docs/USING_THE_FABRIC.md` §9.
 - WhatsApp messages are **queued, never sent** — nothing may report delivery — and message bodies, captions
   and image data are never logged.
 

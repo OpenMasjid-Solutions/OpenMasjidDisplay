@@ -24,6 +24,7 @@ import { probePlatform, omosInstall, notify, siteInfo, whatsappAvailability, wha
 import { decideAnnounce, announceMessage, announceCaptionFor, type WhatsAppAnnouncer } from './whatsappAnnounce';
 import type { FabricCommands } from './fabricCommands';
 import { handleFabricTimetable, TIMETABLE_METHOD_BY_PATH, TIMETABLE_MAX_BODY_BYTES } from './fabricTimetable';
+import { handleFabricTopology, TOPOLOGY_SNAPSHOT_PATH } from './fabricTopology';
 import {
   originFor,
   renderInstaller,
@@ -482,6 +483,14 @@ export function createApi(deps: Deps) {
         const body = await readBody(req, TIMETABLE_MAX_BODY_BYTES).catch(() => null);
         if (!body) return sendJson(res, 400, { error: 'bad_request' });
         return handleFabricTimetable(req, res, timetableMethod, body, store);
+      }
+
+      // The `topology` capability: OpenMasjidOS reading what is on every screen, for its map. Same
+      // envelope and same rules as the timetable above; the request has no parameters.
+      if (pathname === TOPOLOGY_SNAPSHOT_PATH) {
+        if (!fabricAppLimiter.allow(req)) return sendJson(res, 429, { error: 'too_many_requests' });
+        if (method !== 'POST') return sendJson(res, 405, { error: 'method_not_allowed' });
+        return handleFabricTopology(req, res, store, orchestrator);
       }
 
       // ---- Volunteer page (also served here, not just on its own port) ----

@@ -66,6 +66,11 @@ export class Orchestrator {
    */
   private readonly ALERT_MIN_GAP_MS = 30 * 60_000;
 
+  /** When the video server last came up, or null while it is down. */
+  private mediaUpSince: number | null = null;
+  /** Sources a screen is asking for with no picture arriving, and since when. */
+  private feedDownSince = new Map<string, number>();
+
   constructor(
     private readonly store: Store,
     private readonly render: RenderManager,
@@ -76,6 +81,20 @@ export class Orchestrator {
 
   getStatuses(): TvStatus[] {
     return this.statuses;
+  }
+
+  /** Can the statuses be believed? After a start or a restart every screen reads as not pulling
+   *  until its decoder reconnects, so for OFFLINE_MS that means "not back yet", not "offline". */
+  mediaState(now: number): 'down' | 'settling' | 'up' {
+    if (this.mediaUpSince === null) return 'down';
+    return now - this.mediaUpSince < this.OFFLINE_MS ? 'settling' : 'up';
+  }
+
+  /** A screen has wanted this source for OFFLINE_MS and got no picture. The wait matters: a feed
+   *  runs on demand, so it is never ready at the moment a screen switches to it. */
+  feedMissing(sourceId: string, now: number): boolean {
+    const since = this.feedDownSince.get(sourceId);
+    return since !== undefined && now - since >= this.OFFLINE_MS;
   }
 
   /** Resolve a content ref to its MediaMTX path name, or null if invalid/off. */
@@ -249,6 +268,20 @@ export class Orchestrator {
         frameAgeMs: isTt && reason !== 'clock' ? this.render.frameAgeMs(cp!) : undefined,
       });
     }
+    // Sources a screen that is ON is showing through us. A Pi opens the camera itself, so our copy
+    // of the feed not running says nothing about it.
+    const watched = new Set<string>();
+    resolutions.forEach(({ tv, res }, i) => {
+      if (tv.kind !== 'pi' && statuses[i].streamReady && res.content.id && refSrc.has(res.content.id)) watched.add(res.content.id);
+    });
+    const feedDown = new Map<string, number>();
+    for (const id of watched) {
+      if (!(await getPathState(id))?.ready) feedDown.set(id, this.feedDownSince.get(id) ?? now.getTime());
+    }
+    // Asked again, because a video server that died during this pass failed every question above.
+    const up = reachable && (await ping());
+    this.feedDownSince = up ? feedDown : new Map();
+    this.mediaUpSince = up ? this.mediaUpSince ?? Date.now() : null;
     this.statuses = statuses;
     this.onStatus(this.statuses);
 

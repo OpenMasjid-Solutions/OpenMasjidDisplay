@@ -22,9 +22,10 @@ domain: true         # learn our PUBLIC url behind the admin's tunnel (widget + 
 https: true          # serve the control panel through the platform's TLS proxy
 whatsapp: true       # post the Iqamah-change notice to a group the admin approved
 commands:            # things an admin can run by messaging the masjid's number (!display)
-fabric:              # what we PROVIDE to other apps: `timetable`, over the app-to-app broker
+fabric:              # what we PROVIDE: `timetable` to other apps, `topology` to the dashboard
   provides:
     - capability: timetable
+    - capability: topology
 ```
 
 ### 1. Single sign-on (implemented — keep it)
@@ -254,7 +255,7 @@ written before it. `argument.required` is **false**, which is what makes a bare 
 
 ### 8. Providing `timetable` to other apps (implemented — keep it)
 
-This is the only thing Display **provides**. Everything else above is Display consuming the
+This and `topology` (§9) are the only things Display **provides**. Everything else above is Display consuming the
 platform; here another app on the same box consumes Display, through the platform's **app-to-app
 broker**, and the platform is the only route between them.
 
@@ -424,6 +425,46 @@ direction, on the public route, would expose ones they never published.
 
 **Adding a field is additive and bumps nothing; changing or removing one is a new `v`.** A
 consumer must ignore fields it does not know.
+
+### 9. Providing `topology` to the dashboard (implemented — keep it)
+
+OpenMasjidOS draws a map of the masjid's screens and what is on each one. It asks us:
+
+```
+POST /fabric/topology/snapshot   → { v:1, devices:[…], links:[…] }
+```
+
+The request has no parameters. The shape is the `Topology*` types in `server/src/fabricTopology.ts`.
+It carries reason **codes**, never English, because the dashboard translates them. The envelope is
+§8's, including the raw-path rule that keeps it off the tunnel, with one difference the contract asks
+for: a refusal is `401 {error:'forbidden'}`. A Display too old to have this route also answers 401,
+with `{error:'Please sign in.'}`, so a caller must read the body to tell the two apart. The rest is
+`405`, `429` and `503 {error:'not_ready'}`, as in §8.
+
+**Devices.** Every timetable, source and screen. A source of type `hdmi` has kind `encoder`. `quality`
+is left out for a `direct` source, which is relayed at whatever size it arrives.
+
+| Device | `state` (`reason`) |
+|---|---|
+| Screen | `idle` (`off`) · `unknown` (`cannot-tell`) · `offline` · `attention`, with no reason: lit up, but its prayer times are out of date · `ok` |
+| Camera, encoder | `idle` (`disabled` or `not-mapped`) · `offline` (`no-picture`) · `ok` |
+| Timetable | `idle` (`not-mapped`) · `ok` |
+
+- **`unknown` is not `offline`.** While the video server is down, every screen that should be on is
+  `unknown`. For 90 seconds after it returns, a screen not yet seen pulling stays `unknown`, because
+  decoders need that long to reconnect and a restart must not turn the whole map red.
+- **A camera nobody is watching is never `offline`.** Feeds run on demand, so an unwatched one is
+  always "not ready". `no-picture` needs a screen that is on and has waited 90 seconds. A Raspberry
+  Pi opens the camera itself, so a camera shown only on Pis is never `no-picture` here.
+
+**Links.** `shows` is what is on a screen now, with `why` (`default`, `schedule` plus `ruleName`, or
+`override` plus `until`: epoch ms, or null for "until changed"). `scheduled` is one per enabled rule
+and screen, with `days` (0 = Sunday), `start` and `end` in the masjid's schedule time zone; an `end`
+earlier than `start` runs past midnight.
+
+**A source's address holds its password.** `maskLink` keeps the scheme, host and port and hides the
+rest, the whole path included: on a UniFi camera a path segment is the only credential. Never send
+`source.url`, and never log a device name.
 
 ## What Display does NOT need — but exists
 

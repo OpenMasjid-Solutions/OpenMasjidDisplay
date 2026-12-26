@@ -800,7 +800,7 @@ test('the manifest declares the capability, and still keeps commands out of it',
   const block = /^fabric:\r?\n((?:[ \t].*\r?\n|\r?\n)*)/m.exec(y);
   assert.ok(block, 'manifest.yaml must carry a fabric: block');
   const provided = [...block![1].matchAll(/^\s*-\s*capability:\s*(\S+)/gm)].map((m) => m[1]);
-  assert.deepEqual(provided, ['timetable']);
+  assert.deepEqual(provided, ['timetable', 'topology']);
   assert.ok(!provided.includes('commands'), 'commands is reserved: in provides it would expose the wizard');
   // The path segment IS the capability name, which is what makes one grant unable to reach
   // another capability's handler.

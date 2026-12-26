@@ -98,9 +98,15 @@ commands:
 # the capability on the LAN. The platform decides WHICH apps may call it; we never keep a
 # second list. Note `commands` above stays OUT of this block on purpose: it is reserved, it can
 # write, and putting it here would hand the Iqamah wizard to any app with a grant.
+#
+# `topology` lets the OpenMasjidOS dashboard draw a map of this masjid's screens: which
+# timetables, cameras, RTSP encoders and screens there are, and what is showing where. Read-only,
+# at POST /fabric/topology/snapshot (server/src/fabricTopology.ts). Camera addresses are masked
+# HERE, before they are sent, because they hold passwords.
 fabric:
   provides:
     - capability: timetable
+    - capability: topology
 # Serve the CONTROL PANEL over HTTPS. The platform runs a TLS proxy on a dedicated
 # port (terminating with the dashboard's cert) in front of the first published port
 # (the control panel) and makes "Open" use it. This gives the panel a secure context

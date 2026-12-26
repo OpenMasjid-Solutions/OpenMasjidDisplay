@@ -525,8 +525,8 @@ this file.
   — anyone who learnt a timetable's id could replace every screen's picture. Those overrides are
   positions in MediaMTX's default list, so `mediamtxConfig.test.ts` fails on any MediaMTX version
   bump until somebody re-verifies: publish from another host → 401, a read from one → plays.
-- **There are exactly TWO inbound Fabric routes, and they are different trust boundaries** sharing
-  the `/fabric/` prefix. That prefix is not a permission. Both are authenticated the same single
+- **There are exactly THREE inbound Fabric routes, and they are different trust boundaries** sharing
+  the `/fabric/` prefix. That prefix is not a permission. All are authenticated the same single
   way — by the caller presenting **our own** `OPENMASJID_APP_SECRET` back to us, constant-time
   compared, length-checked first — and everything else about them differs. The shared primitives
   live in `fabricInbound.ts`; **what they must never share is a handler or a caller rule.**
@@ -585,6 +585,14 @@ this file.
     masjid publishes times on their own *website*; this is a different, admin-granted, same-box
     channel. Applying it would hide timetables the admin meant to share — and dropping it from the
     *public* `/w/<id>` route would expose ones they never published.
+- **`POST /fabric/topology/snapshot`** is the OpenMasjidOS dashboard reading what is on every screen,
+  the `topology` capability. `fabricTopology.ts`, and `docs/USING_THE_FABRIC.md` §9. Read-only, same
+  envelope as the timetable, except that a refusal is 401 (its contract says so). Two things hold:
+  - **A source's address leaves only through `maskLink`**, which keeps the scheme, host and port and
+    hides everything else, whole path included. Never send `source.url`, and never log a device name.
+  - **"Offline" needs evidence.** With the video server down every screen that should be on is
+    `unknown`, and stays so for 90 seconds after it returns unless it is seen pulling. A camera is
+    `no-picture` only once a screen that is on has waited 90 seconds for it.
 - **WhatsApp is queued, never sent.** `202 {queued:true}` means accepted for later delivery. The 202
   now carries an `id` and `/api/fabric/whatsapp/status/<id>` answers `queued`/`sent`/`failed`/
   `expired` (OpenMasjidOS **0.51.1+**, advertised as `outcomes` — absent must read as false; per-app
