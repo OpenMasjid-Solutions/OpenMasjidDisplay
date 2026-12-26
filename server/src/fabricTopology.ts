@@ -15,6 +15,8 @@ import { config } from './config';
 import { makeLog } from './logger';
 import { sendJson } from './httpio';
 import { checkBrokerEnvelope } from './fabricInbound';
+import { PLATFORM_CALLER } from './fabricCommands';
+import { ALLOWED_SOURCE_SCHEMES } from './validate';
 import type { Store } from './store';
 import type { DB, Quality, SourceMode, TvStatus } from './types';
 
@@ -33,9 +35,9 @@ export interface ScreenHealth {
 }
 
 type Health =
-  | { state: 'ok' | 'attention' | 'offline' }
+  | { state: 'ok' | 'attention' }
   | { state: 'idle'; reason: 'off' | 'disabled' | 'not-mapped' }
-  | { state: 'offline'; reason: 'no-picture' }
+  | { state: 'offline'; reason: 'no-picture' | 'not-seen' }
   | { state: 'unknown'; reason: 'cannot-tell' };
 
 export type TopologyDevice = Health & {
@@ -82,6 +84,9 @@ export function maskLink(raw: string): string {
   } catch {
     return DOTS;
   }
+  // Without `rtsp://`, `admin:secret@host/x` parses with the USERNAME as the scheme. So a scheme is
+  // only ever repeated when it is one of ours.
+  if (!ALLOWED_SOURCE_SCHEMES.includes(u.protocol)) return DOTS;
   const rest = u.pathname + u.search + u.hash;
   // `rtsp://admin:12/34@cam/1` — a password typed with a bare `/`, `?` or `#` in it — parses with
   // the username as the host and half the password as the port. An `@` after the host is the sign.
@@ -102,7 +107,7 @@ export function buildSnapshot(db: DB, health: ScreenHealth, now: number): Topolo
     // Before streamReady: with the video server down that is false for every screen at once, and
     // for a moment after a restart too, until the decoders have reconnected.
     if (!s || media === 'down' || (media === 'settling' && !s.streamReady)) return { state: 'unknown', reason: 'cannot-tell' };
-    if (!s.streamReady) return { state: 'offline' };
+    if (!s.streamReady) return { state: 'offline', reason: 'not-seen' };
     // Lit up with prayer times that are not current. The contract has no reason code for it.
     return { state: s.contentStale ? 'attention' : 'ok' };
   };
@@ -169,11 +174,14 @@ export function buildSnapshot(db: DB, health: ScreenHealth, now: number): Topolo
 
 export function handleFabricTopology(req: IncomingMessage, res: ServerResponse, store: Store, health: ScreenHealth): void {
   const env = checkBrokerEnvelope(req, TOPOLOGY_SNAPSHOT_PATH, config.omosAppSecret);
-  if (!env.ok) {
+  // Only the platform itself. An app reaching us through the broker arrives under its own id, which
+  // can never hold a colon, so no app gets the map of the building even if it was granted one.
+  if (!env.ok || env.caller !== PLATFORM_CALLER) {
+    const error = env.ok ? 'forbidden' : env.error;
     // Metadata only. Never a device name: they describe the building.
-    log.warn(`refused a topology/snapshot call from ${env.caller} (${env.error})`);
+    log.warn(`refused a topology/snapshot call from ${env.caller} (${error})`);
     // This contract says 401 where the timetable one says 403.
-    return sendJson(res, env.status === 403 ? 401 : env.status, { error: env.error });
+    return sendJson(res, error === 'forbidden' ? 401 : 503, { error });
   }
   return sendJson(res, 200, buildSnapshot(store.db, health, Date.now()));
 }

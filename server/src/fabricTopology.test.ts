@@ -18,7 +18,7 @@ import type { ScreenHealth, TopologySnapshot } from './fabricTopology';
 import type { DB, TvStatus } from './types';
 
 const SECRET = 'test-app-secret-not-a-real-one';
-const GOOD = { 'x-openmasjid-app-secret': SECRET, 'x-openmasjid-caller-app': 'openmasjidos' };
+const GOOD = { 'x-openmasjid-app-secret': SECRET, 'x-openmasjid-caller-app': 'omos:platform' };
 const PATH = '/fabric/topology/snapshot';
 const DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'omd-fabtopo-'));
 const MIN = 60_000;
@@ -114,11 +114,19 @@ function call(rawPath: string, headers: Record<string, string>, method = 'POST')
 // --- who gets in --------------------------------------------------------------------------------
 
 test('a wrong or missing secret gets 401, whichever half is wrong', async () => {
-  for (const h of [{}, { ...GOOD, 'x-openmasjid-app-secret': 'nope' }, { 'x-openmasjid-caller-app': 'openmasjidos' }, { 'x-openmasjid-app-secret': SECRET }]) {
+  for (const h of [{}, { ...GOOD, 'x-openmasjid-app-secret': 'nope' }, { 'x-openmasjid-caller-app': 'omos:platform' }, { 'x-openmasjid-app-secret': SECRET }]) {
     const r = await call(PATH, h as Record<string, string>);
     assert.equal(r.status, 401, JSON.stringify(h));
     assert.deepEqual(JSON.parse(r.body), { error: 'forbidden' });
   }
+});
+
+test('only the platform may ask: an app with the right secret gets 401', async () => {
+  for (const caller of ['companion', 'kiosk', 'display', 'openmasjidos', 'omos', 'omos:platform-x', 'OMOS:PLATFORM', '']) {
+    const r = await call(PATH, { ...GOOD, 'x-openmasjid-caller-app': caller });
+    assert.deepEqual([r.status, JSON.parse(r.body)], [401, { error: 'forbidden' }], caller);
+  }
+  assert.equal((await call(PATH, GOOD)).status, 200);
 });
 
 test('nothing the tunnel can deliver reaches it, even with the right secret', async () => {
@@ -156,6 +164,12 @@ test('a password in a source link never appears in the reply', async () => {
   );
 });
 
+test('an address with no scheme gives nothing away, not even the user name', () => {
+  for (const raw of ['admin:secret@host/x', 'admin:secret@host:554/x', 'admin@host/x', '//admin:secret@host/x', 'admin://secret@host/x', 'admin', '']) {
+    assert.equal(topo.maskLink(raw), '••••••', raw);
+  }
+});
+
 test('only the agreed fields are sent: no url, no screen token, no device id', () => {
   const tv = { ...TV, kind: 'web', webToken: 'a-screen-token-1234', piDeviceId: 'pi_1' };
   const s = snap(makeDb({ tvs: [tv], schedules: [RULE] }));
@@ -185,7 +199,7 @@ test('the state of a screen', () => {
   const dark = status({ streamReady: false });
   const cannotTell = ['unknown', 'cannot-tell'];
   assert.deepEqual(of(status()), ['ok', undefined]);
-  assert.deepEqual(of(dark), ['offline', undefined]);
+  assert.deepEqual(of(dark), ['offline', 'not-seen']);
   assert.deepEqual(of(off), ['idle', 'off']);
   assert.deepEqual(of(status({ contentStale: true })), ['attention', undefined], 'out-of-date prayer times are not "ok"');
   // The video server is down: nothing is known about any screen that should be on.

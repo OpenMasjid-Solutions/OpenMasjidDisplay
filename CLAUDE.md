@@ -587,7 +587,9 @@ this file.
     *public* `/w/<id>` route would expose ones they never published.
 - **`POST /fabric/topology/snapshot`** is the OpenMasjidOS dashboard reading what is on every screen,
   the `topology` capability. `fabricTopology.ts`, and `docs/USING_THE_FABRIC.md` §9. Read-only, same
-  envelope as the timetable, except that a refusal is 401 (its contract says so). Two things hold:
+  envelope as the timetable, except that a refusal is 401 (its contract says so). Three things hold:
+  - **Only `omos:platform` may call it**, checked exactly as the commands route does. The names of
+    cameras and rooms describe the building, so no other app gets them, whatever it was granted.
   - **A source's address leaves only through `maskLink`**, which keeps the scheme, host and port and
     hides everything else, whole path included. Never send `source.url`, and never log a device name.
   - **"Offline" needs evidence.** With the video server down every screen that should be on is

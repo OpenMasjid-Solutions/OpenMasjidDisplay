@@ -436,8 +436,9 @@ POST /fabric/topology/snapshot   → { v:1, devices:[…], links:[…] }
 
 The request has no parameters. The shape is the `Topology*` types in `server/src/fabricTopology.ts`.
 It carries reason **codes**, never English, because the dashboard translates them. The envelope is
-§8's, including the raw-path rule that keeps it off the tunnel, with one difference the contract asks
-for: a refusal is `401 {error:'forbidden'}`. A Display too old to have this route also answers 401,
+§8's, including the raw-path rule that keeps it off the tunnel, with two differences. The caller must
+be exactly `omos:platform`, as in §7, so no other app can read this map whatever it was granted. And a
+refusal is `401 {error:'forbidden'}`, because the contract says so. A Display too old to have this route also answers 401,
 with `{error:'Please sign in.'}`, so a caller must read the body to tell the two apart. The rest is
 `405`, `429` and `503 {error:'not_ready'}`, as in §8.
 
@@ -446,7 +447,7 @@ is left out for a `direct` source, which is relayed at whatever size it arrives.
 
 | Device | `state` (`reason`) |
 |---|---|
-| Screen | `idle` (`off`) · `unknown` (`cannot-tell`) · `offline` · `attention`, with no reason: lit up, but its prayer times are out of date · `ok` |
+| Screen | `idle` (`off`) · `unknown` (`cannot-tell`) · `offline` (`not-seen`) · `attention`, with no reason: lit up, but its prayer times are out of date · `ok` |
 | Camera, encoder | `idle` (`disabled` or `not-mapped`) · `offline` (`no-picture`) · `ok` |
 | Timetable | `idle` (`not-mapped`) · `ok` |
 
@@ -463,7 +464,8 @@ and screen, with `days` (0 = Sunday), `start` and `end` in the masjid's schedule
 earlier than `start` runs past midnight.
 
 **A source's address holds its password.** `maskLink` keeps the scheme, host and port and hides the
-rest, the whole path included: on a UniFi camera a path segment is the only credential. Never send
+rest, the whole path included: on a UniFi camera a path segment is the only credential. An address
+without one of our stream schemes is hidden completely. Never send
 `source.url`, and never log a device name.
 
 ## What Display does NOT need — but exists

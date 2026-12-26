@@ -444,7 +444,7 @@ export function normTimetable(input: unknown, base?: Timetable): Timetable {
 
 /** Only stream protocols are allowed for a source URL — blocks ffmpeg/MediaMTX
  *  abuse like file:// (read local files onto a screen) or http:// SSRF. */
-const ALLOWED_SOURCE_SCHEMES = ['rtsp:', 'rtsps:', 'rtmp:', 'rtmps:'];
+export const ALLOWED_SOURCE_SCHEMES = ['rtsp:', 'rtsps:', 'rtmp:', 'rtmps:'];
 function safeSourceUrl(raw: string): string {
   const u = raw.trim();
   if (!u) return '';

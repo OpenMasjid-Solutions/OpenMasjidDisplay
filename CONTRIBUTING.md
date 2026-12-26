@@ -90,8 +90,8 @@ commercial/dual licenses; you keep your copyright. If you cannot accept the reli
     forwarding headers: the broker *is* a proxy, so that test would kill the route silently on a real
     box. See `docs/USING_THE_FABRIC.md` §8.
   - `POST /fabric/topology/snapshot` — the OpenMasjidOS dashboard reading what is on every screen, through
-    the same envelope as the timetable. Read-only. A camera address holds its password, so it leaves only
-    through `maskLink` in `server/src/fabricTopology.ts`. See `docs/USING_THE_FABRIC.md` §9.
+    the same envelope as the timetable, and only for the caller `omos:platform`. Read-only. A camera
+    address holds its password, so it leaves only through `maskLink` in `server/src/fabricTopology.ts`. See `docs/USING_THE_FABRIC.md` §9.
 - WhatsApp messages are **queued, never sent** — nothing may report delivery — and message bodies, captions
   and image data are never logged.
 

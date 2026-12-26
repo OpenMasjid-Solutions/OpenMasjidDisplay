@@ -45,7 +45,7 @@ import { header, secretMatches } from './fabricInbound';
 const log = makeLog('commands');
 
 /** The one value the platform identifies itself with. No app id can contain a colon. */
-const PLATFORM_CALLER = 'omos:platform';
+export const PLATFORM_CALLER = 'omos:platform';
 
 /** Headers that only an intermediary adds. The platform calls us directly over the LAN and
  *  builds its header set from scratch, so ANY of these means the request was proxied — which
