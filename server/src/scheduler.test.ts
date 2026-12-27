@@ -2,7 +2,7 @@
 // Copyright (C) 2026 OpenMasjid-Solutions
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { resolveTv, ruleActive } from './scheduler';
+import { nextChange, resolveTv, ruleActive, ruleMoments } from './scheduler';
 import type { Tv, ScheduleRule, ContentRef } from './types';
 
 const TT: ContentRef = { kind: 'timetable', id: 'tt_main' };
@@ -89,4 +89,30 @@ test('a rule targeting another screen does not apply', () => {
   const friday = new Date('2024-03-22T13:30:00Z');
   const r = resolveTv(tv(), [rule({ targets: ['tv_other'] })], friday, 'UTC');
   assert.equal(r.source, 'default');
+});
+
+test('nextChange agrees with asking minute by minute, including when the clocks change', () => {
+  // 02:30 is skipped in spring and 01:30 comes round twice in autumn; Lord Howe moves by half an hour.
+  const rule = (id: string, start: string, end: string, n: number) =>
+    ({ id, name: id, enabled: true, targets: ['*'], content: { kind: 'source', id }, days: [0, 1, 2, 3, 4, 5, 6], start, end, priority: n, createdAt: '' }) as ScheduleRule;
+  const rules = [rule('a', '02:30', '04:00', 0), rule('b', '01:30', '01:45', 1), rule('c', '23:00', '00:15', 0)];
+  const tv = { id: 'tv', name: 'Hall', defaultContent: { kind: 'off' }, createdAt: '' } as Tv;
+  for (const [zone, from] of [
+    ['America/New_York', Date.UTC(2026, 2, 7, 18)],
+    ['America/New_York', Date.UTC(2026, 9, 31, 18)],
+    ['Australia/Lord_Howe', Date.UTC(2026, 9, 3, 2)],
+    ['Pacific/Kiritimati', Date.UTC(2026, 5, 5, 2)],
+  ] as const) {
+    const expected: number[] = [];
+    let shown = resolveTv(tv, rules, new Date(from), zone).content.id;
+    for (let t = from + 60_000; t <= from + 36 * 3_600_000; t += 60_000) {
+      const id = resolveTv(tv, rules, new Date(t), zone).content.id;
+      if (id !== shown) expected.push(t);
+      shown = id;
+    }
+    assert.ok(expected.length >= 6);
+    let now: number = from;
+    const got = expected.map(() => (now = nextChange(tv, rules, ruleMoments(rules, now, zone), now, zone)!.at));
+    assert.deepEqual(got.map((t) => new Date(t).toISOString()), expected.map((t) => new Date(t).toISOString()), zone);
+  }
 });

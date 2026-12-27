@@ -18,7 +18,8 @@ import { checkBrokerEnvelope } from './fabricInbound';
 import { PLATFORM_CALLER } from './fabricCommands';
 import { ALLOWED_SOURCE_SCHEMES } from './validate';
 import type { Store } from './store';
-import type { DB, Quality, SourceMode, TvStatus } from './types';
+import { nextChange, ruleMoments } from './scheduler';
+import type { ContentRef, DB, Quality, SourceMode, TvStatus } from './types';
 
 const log = makeLog('fabric-topology');
 
@@ -49,6 +50,8 @@ export type TopologyDevice = Health & {
   mode?: SourceMode;
   /** masked — see maskLink */
   link?: string;
+  /** screens only: when it next shows something different; null = not in the next 7 days */
+  next?: { at: number; contentId: string | null; why: TvStatus['source']; ruleName?: string } | null;
 };
 
 export interface TopologyLink {
@@ -102,6 +105,16 @@ export function buildSnapshot(db: DB, health: ScreenHealth, now: number): Topolo
   const contentIds = new Set([...db.timetables, ...db.sources].map((x) => x.id));
   const onScreen = new Set(db.tvs.map((tv) => statuses.get(tv.id)?.effective.id));
 
+  const moments = ruleMoments(db.schedules, now, db.settings.scheduleTimezone);
+  // Off, or set to something since deleted: either way the screen goes blank.
+  const shownId = (c: ContentRef): string | null => (c.id && contentIds.has(c.id) ? c.id : null);
+  const next = (tv: DB['tvs'][number]): TopologyDevice['next'] => {
+    const change = nextChange(tv, db.schedules, moments, now, db.settings.scheduleTimezone);
+    if (!change) return null;
+    const rule = db.schedules.find((r) => r.id === change.res.ruleId);
+    return { at: change.at, contentId: shownId(change.res.content), why: change.res.source, ...(rule ? { ruleName: rule.name } : {}) };
+  };
+
   const screenHealth = (s: TvStatus | undefined): Health => {
     if (s?.effective.kind === 'off') return { state: 'idle', reason: 'off' };
     // Before streamReady: with the video server down that is false for every screen at once, and
@@ -142,6 +155,7 @@ export function buildSnapshot(db: DB, health: ScreenHealth, now: number): Topolo
       name: tv.name,
       ...(tv.room ? { room: tv.room } : {}),
       ...screenHealth(statuses.get(tv.id)),
+      next: next(tv),
     })),
   ];
 

@@ -173,7 +173,7 @@ test('an address with no scheme gives nothing away, not even the user name', () 
 test('only the agreed fields are sent: no url, no screen token, no device id', () => {
   const tv = { ...TV, kind: 'web', webToken: 'a-screen-token-1234', piDeviceId: 'pi_1' };
   const s = snap(makeDb({ tvs: [tv], schedules: [RULE] }));
-  assert.deepEqual([...new Set(s.devices.flatMap(Object.keys))].sort(), ['id', 'kind', 'link', 'mode', 'name', 'quality', 'reason', 'room', 'state']);
+  assert.deepEqual([...new Set(s.devices.flatMap(Object.keys))].sort(), ['id', 'kind', 'link', 'mode', 'name', 'next', 'quality', 'reason', 'room', 'state']);
   assert.deepEqual([...new Set(s.links.flatMap(Object.keys))].sort(), ['days', 'end', 'from', 'ruleName', 'start', 'to', 'type', 'why']);
 });
 
@@ -187,7 +187,7 @@ test('the module cannot write anything', () => {
 test('timetables, sources and screens become devices, and an HDMI source is an encoder', () => {
   const s = snap(makeDb());
   assert.deepEqual(device(s, 'tt_1'), { id: 'tt_1', kind: 'timetable', name: 'Main timetable', quality: '1080p', state: 'ok' });
-  assert.deepEqual(device(s, 'tv_1'), { id: 'tv_1', kind: 'screen', name: 'Hall', room: 'Main hall', state: 'ok' });
+  assert.deepEqual(device(s, 'tv_1'), { id: 'tv_1', kind: 'screen', name: 'Hall', room: 'Main hall', state: 'ok', next: null });
   assert.equal(device(s, 'src_cam').kind, 'camera');
   assert.equal(device(s, 'src_cam').quality, undefined, 'a direct source keeps its own size, which we do not know');
   assert.deepEqual([device(s, 'src_enc').kind, device(s, 'src_enc').quality], ['encoder', '720p']);
@@ -248,6 +248,45 @@ test('an enabled schedule links its source to every screen it targets', () => {
   for (const never of [{ enabled: false }, { days: [] }, { end: '13:00' }, { content: { kind: 'off' } }, { content: { kind: 'source', id: 'src_deleted' } }]) {
     assert.deepEqual(scheduled(never), [], JSON.stringify(never));
   }
+});
+
+// --- what a screen shows next --------------------------------------------------------------------
+
+// Friday 2026-06-05, 12:00 UTC.
+const FRI = Date.UTC(2026, 5, 5, 12);
+const HOUR = 60 * MIN;
+const nextOf = (over: object, now = FRI) => device(topo.buildSnapshot(makeDb(over), healthy(), now), 'tv_1').next;
+
+test('next: a schedule about to start, and then the usual content coming back', () => {
+  assert.deepEqual(nextOf({ schedules: [RULE] }), { at: FRI + HOUR, contentId: 'src_cam', why: 'schedule', ruleName: 'Jumuah' });
+  assert.deepEqual(nextOf({ schedules: [RULE] }, FRI + 1.5 * HOUR), { at: FRI + 2 * HOUR, contentId: 'tt_1', why: 'default' });
+  assert.equal((nextOf({ schedules: [RULE] }, FRI + 3 * HOUR) as { at: number }).at, FRI + 7 * 24 * HOUR + HOUR, 'next Friday');
+});
+
+test('next: an off rule turns the screen off, and so does content that was deleted', () => {
+  for (const content of [{ kind: 'off' }, { kind: 'source', id: 'gone' }]) {
+    assert.deepEqual(nextOf({ schedules: [{ ...RULE, content }] }), { at: FRI + HOUR, contentId: null, why: 'schedule', ruleName: 'Jumuah' });
+  }
+});
+
+test('next: the higher priority wins, and a rule for another screen or a disabled one is not a change', () => {
+  const high = { ...RULE, id: 'rule_2', name: 'Lecture', content: { kind: 'source', id: 'src_enc' }, priority: 5 };
+  assert.equal((nextOf({ schedules: [RULE, high] }) as { ruleName: string }).ruleName, 'Lecture');
+  assert.equal(nextOf({ schedules: [{ ...RULE, enabled: false }, { ...RULE, targets: ['tv_9'] }] }), null);
+  assert.equal(nextOf({}), null, 'nothing scheduled');
+});
+
+test('next: somebody’s own choice with no end time stays; with one, it says what comes after', () => {
+  const held = (until: number | null) => nextOf({ schedules: [RULE], tvs: [{ ...TV, override: { content: { kind: 'source', id: 'src_enc' }, until } }] });
+  assert.equal(held(null), null);
+  assert.deepEqual(held(FRI + HOUR / 2), { at: FRI + HOUR / 2, contentId: 'tt_1', why: 'default' });
+  assert.deepEqual(held(FRI + 1.25 * HOUR), { at: FRI + 1.25 * HOUR, contentId: 'src_cam', why: 'schedule', ruleName: 'Jumuah' });
+  assert.equal(held(FRI + 8 * 24 * HOUR), null, 'further off than the 7 days');
+});
+
+test('next: times are in the masjid’s schedule time zone, not UTC', () => {
+  const settings = { scheduleTimezone: 'America/New_York' }; // UTC-4 in June
+  assert.equal((nextOf({ settings, schedules: [RULE] }) as { at: number }).at, FRI + 5 * HOUR);
 });
 
 test('a large masjid fits well inside the 256 KB the platform accepts', () => {

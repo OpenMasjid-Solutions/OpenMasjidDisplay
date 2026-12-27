@@ -13,6 +13,9 @@ CLAUDE.md § *The changelog has two audiences*.
 ## Unreleased
 
 ### Added
+- **The dashboard can say what each screen shows next.** Along with what is on a screen now, OpenMasjidOS is
+  told when it next changes within 7 days, and to what: a schedule starting or ending, or somebody's own
+  choice running out. You see it once your OpenMasjidOS has the "On screens now" list.
 - **Manage slideshow pictures by message.** From `!display` you can now see a timetable's slideshow
   pictures as a numbered list, and remove some or all of them. Adding a picture by message works too, once
   OpenMasjidOS can pass the picture on. A donation QR slide you remove this way does not come back.

@@ -523,6 +523,12 @@ is left out for a `direct` source, which is relayed at whatever size it arrives.
   always "not ready". `no-picture` needs a screen that is on and has waited 90 seconds. A Raspberry
   Pi opens the camera itself, so a camera shown only on Pis is never `no-picture` here.
 
+**What a screen shows next.** Each screen also carries `next: { at, contentId, why, ruleName? } | null`,
+still `v: 1`. `at` is epoch ms. `contentId` is null when the screen goes off, or to something since
+deleted. `next` is null when nothing different is coming within 7 days, or when somebody's own choice has no
+end time. Two windows in a row with the same content are not a change. It is `nextChange()` in
+`server/src/scheduler.ts`, on the same rules and `scheduleTimezone` that switch the screens.
+
 **Links.** `shows` is what is on a screen now, with `why` (`default`, `schedule` plus `ruleName`, or
 `override` plus `until`: epoch ms, or null for "until changed"). `scheduled` is one per enabled rule
 and screen, with `days` (0 = Sunday), `start` and `end` in the masjid's schedule time zone; an `end`
