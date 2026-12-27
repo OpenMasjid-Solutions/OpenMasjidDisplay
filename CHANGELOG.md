@@ -16,6 +16,9 @@ CLAUDE.md § *The changelog has two audiences*.
 - **The dashboard can say what each screen shows next.** Along with what is on a screen now, OpenMasjidOS is
   told when it next changes within 7 days, and to what: a schedule starting or ending, or somebody's own
   choice running out. You see it once your OpenMasjidOS has the "On screens now" list.
+- **A plain background.** If your OpenMasjidOS dashboard has no wallpaper, this control panel matches it with
+  one flat colour, and drops any picture it was still showing. You can also choose **Plain** yourself under
+  Settings → Appearance. The screens in your masjid keep their own look.
 - **Manage slideshow pictures by message.** From `!display` you can now see a timetable's slideshow
   pictures as a numbered list, and remove some or all of them. Adding a picture by message works too, once
   OpenMasjidOS can pass the picture on. A donation QR slide you remove this way does not come back.

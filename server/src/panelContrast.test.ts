@@ -192,6 +192,27 @@ test('body and muted ink clear AA on both surfaces', () => {
   assert.deepEqual(bad, [], 'body text below AA');
 });
 
+test('on the plain background everything written straight on the page clears AA, and nothing is drawn behind it', () => {
+  const base = (sel: string) => {
+    const rule = TOKENS.split('\n').find((l) => l.startsWith(`${sel} {`));
+    return /--scene-base:\s*(#[0-9a-f]{6});/i.exec(rule ?? '')?.[1] ?? '';
+  };
+  const bg = { dark: base('[data-wallpaper="none"]'), light: base('[data-theme="light"][data-wallpaper="none"]') };
+  assert.deepEqual(bg, { dark: '#131416', light: '#ffffff' });
+  const bad: string[] = [];
+  for (const theme of ['dark', 'light'] as const) {
+    const inks = ['--ink-scene', '--ink-scene-muted', '--ink-scene-faint', '--color-ink', '--color-ink-muted', '--color-primary', '--color-danger-ink'].map((k) => [k, THEMES[theme][k]]);
+    for (const [id, a] of Object.entries(ACCENTS)) inks.push([id, theme === 'light' ? a.textLight : a.primary]);
+    for (const [what, ink] of inks) {
+      const r = contrastRatio(ink, bg[theme]);
+      if (!(r >= AA)) bad.push(`${theme}: ${what} is ${r.toFixed(2)}:1`);
+    }
+  }
+  assert.deepEqual(bad, []);
+  assert.match(TOKENS, /\[data-wallpaper="none"\] \{[^}]*--scene-gradient: var\(--scene-base\)/);
+  assert.match(APP_CSS, /\[data-wallpaper="none"\] \.scene::before, \[data-wallpaper="none"\] \.scene::after \{ display: none; \}/);
+});
+
 // ── and the habit that caused it ─────────────────────────────────────────────
 
 test('no rule paints a fixed white on a themed fill', () => {

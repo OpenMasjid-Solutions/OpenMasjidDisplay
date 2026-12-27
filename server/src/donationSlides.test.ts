@@ -288,11 +288,14 @@ test('the dashboard’s look answers before sign-in, at the root and through the
   look = { status: 500, body: {} };
   const realNow = Date.now;
   const realPerf = performance.now.bind(performance);
-  const later = 60_000;
+  let later = 60_000;
   Date.now = () => realNow() + later;
   performance.now = () => realPerf() + later;
   try {
     assert.deepEqual(await platformAppearance(), want, 'the last look we had, not a blank one');
+    later *= 2;
+    look = { status: 200, body: { theme: 'dark', wallpaper: 'none', wallpaperImage: '' } };
+    assert.deepEqual(await platformAppearance(), look.body, 'a plain background arrives whole, empty picture included');
   } finally {
     Date.now = realNow;
     performance.now = realPerf;

@@ -53,6 +53,8 @@ export const WALLPAPERS: Record<string, { label: string; preview: string }> = {
   forest: { label: 'Forest', preview: 'linear-gradient(150deg, #4ADE80, #15803D 55%, #04140e 100%)' },
   night: { label: 'Night', preview: 'linear-gradient(150deg, #60A5FA, #1E3A8A 55%, #02060f 100%)' },
   graphite: { label: 'Graphite', preview: 'linear-gradient(150deg, #64748B, #334155 55%, #0b0f17 100%)' },
+  // One flat colour per theme, the dashboard's own. What OpenMasjidOS sends once it has no wallpapers.
+  none: { label: 'Plain', preview: 'linear-gradient(135deg, #131416 50%, #ffffff 50%)' },
 };
 
 export function resolveTheme(theme: Prefs['theme']): 'dark' | 'light' {
@@ -180,7 +182,10 @@ function appearancePatch(p: OmosAppearance): Partial<Prefs> {
   const out: Partial<Prefs> = {};
   if (p.theme != null) out.theme = normTheme(p.theme);
   if (typeof p.wallpaper === 'string') out.wallpaper = p.wallpaper;
+  // A real answer with no wallpaper in it means plain. `{}` is the platform being unreachable: keep what we have.
+  else if (typeof p.theme === 'string') out.wallpaper = 'none';
   if (typeof p.wallpaperImage === 'string') out.wallpaperImage = p.wallpaperImage;
+  else if (out.wallpaper === 'none') out.wallpaperImage = '';
   if (typeof p.accent === 'string' && p.accent) out.accent = p.accent;
   if (typeof p.lang === 'string' && p.lang) out.lang = p.lang;
   return out;
@@ -195,17 +200,17 @@ function sameHost(url: string): boolean {
 }
 
 /** Read the `#omos=…` appearance fragment OpenMasjidOS adds when it opens us
- *  (base64url JSON). Applied once, then the hash is cleared. */
+ *  (base64url JSON). Applied once, then taken out of the address; anything else there stays. */
 function readOmosFragment(): OmosAppearance | null {
   const m = location.hash.match(/omos=([^&]+)/);
   if (!m) return null;
+  const rest = location.hash.slice(1).split('&').filter((part) => !part.startsWith('omos=')).join('&');
+  history.replaceState(null, '', location.pathname + location.search + (rest && `#${rest}`));
   try {
     let b64 = m[1].replace(/-/g, '+').replace(/_/g, '/');
     b64 += '='.repeat((4 - (b64.length % 4)) % 4);
     const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
-    const p = JSON.parse(new TextDecoder().decode(bytes)) as OmosAppearance;
-    history.replaceState(null, '', location.pathname + location.search);
-    return p;
+    return JSON.parse(new TextDecoder().decode(bytes)) as OmosAppearance;
   } catch {
     return null;
   }

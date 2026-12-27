@@ -48,6 +48,7 @@ h1, h2, h3, p { margin: 0; }
   box-shadow: inset 0 0 240px 80px var(--scene-vignette);
 }
 @media (prefers-reduced-motion: reduce) { .scene::before { animation: none; } }
+[data-wallpaper="none"] .scene::before, [data-wallpaper="none"] .scene::after { display: none; }
 /* Custom wallpaper image — a standalone backdrop layer with NO preset gradient,
    aurora glow or geometric pattern, so it fully replaces the built-in wallpaper. */
 .scene-img {

@@ -378,3 +378,7 @@ h1, h2, h3, p, a, span, small, label, button, input, select, textarea, pre,
     scroll-behavior: auto !important;
   }
 }
+
+/* Plain: OpenMasjidOS's own flat colours, with nothing drawn behind the page. */
+[data-wallpaper="none"] { --scene-base: #131416; --scene-gradient: var(--scene-base); }
+[data-theme="light"][data-wallpaper="none"] { --scene-base: #ffffff; }

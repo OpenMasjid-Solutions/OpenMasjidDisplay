@@ -54,6 +54,10 @@ Match the dashboard's theme/wallpaper via the `#omos=` hash (`web/src/prefs.ts`)
 itself: the panel is https and that address is http, so it is blocked as mixed content. The route answers
 without a session because the sign-in page uses it; it passes on five presentation fields and nothing else.
 
+`wallpaper: "none"` with `wallpaperImage: ""` is a plain background: one flat colour, and any saved picture is
+cleared. An answer that has a `theme` but no `wallpaper` means the same. `{}` means the platform could not be
+reached, and changes nothing. Without OpenMasjidOS the default is still Aurora.
+
 ### 3. Notifications (implemented — keep it)
 
 Relay screen offline/online alerts: `POST ${OPENMASJID_BASE_URL}/api/fabric/notify` with the app
