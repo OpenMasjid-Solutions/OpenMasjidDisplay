@@ -5,7 +5,7 @@
  *
  * Almost every Fabric call this app makes goes outward: we present our secret to
  * OpenMasjidOS. A small number come the other way, and they share exactly one property —
- * the platform presents *our own* `OPENMASJID_APP_SECRET` back to us. There are two of them
+ * the platform presents *our own* `OPENMASJID_APP_SECRET` back to us. There are three of them
  * and they are NOT the same trust boundary, which is the reason this file holds primitives
  * rather than one blanket check:
  *
@@ -15,6 +15,8 @@
  *  - `POST /fabric/timetable/{list,get,logo}` — ANOTHER APP reading our timetable (and the
  *    masjid's own logo) through the app-to-app broker. Read-only, and the caller is a real app
  *    id. See fabricTimetable.ts.
+ *  - `POST /fabric/topology/snapshot` — the platform's dashboard reading what is on every screen.
+ *    Read-only, camera addresses masked. See fabricTopology.ts.
  *
  * The one thing they must never share is a handler. A capability in `fabric.provides` is
  * reachable by any app the admin granted it to; the commands route is reachable only by the

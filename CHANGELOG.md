@@ -34,6 +34,10 @@ CLAUDE.md § *The changelog has two audiences*.
   already have schedules it is left as it is, and Settings says so.
 - **A link back to your OpenMasjidOS dashboard** in the account menu and on the sign-in page. Where
   Settings says to go to OpenMasjidOS, that is now a link too.
+- **Your OpenMasjidOS dashboard can now draw a map of your screens.** Display tells it which
+  timetables, cameras, encoders and screens you have, what is on each screen and what is scheduled.
+  A camera's user name, password and link path are hidden before anything is sent. You will see the
+  map once your OpenMasjidOS has it too.
 - **The Companion app can now follow your masjid's calculation.** When another OpenMasjid app reads
   a timetable, it is now also told how the prayer times are calculated — the method and its Fajr
   and Isha angles, the Asr school and your Adhan delays — so a phone working out times wherever it

@@ -11,7 +11,7 @@ canonical spec is OpenMasjidAPPS `docs/BUILDING_AN_APP.md` §7.
 `OPENMASJID_APP_SECRET`; header `X-OpenMasjid-App-Secret`; cookie `omos_session`.
 **Golden rule:** read those env vars **every process start**; never persist them (or anything fetched
 from the Fabric) to the data volume — the platform changes them across restarts/migrations. One
-exception, on purpose: a donation QR slide keeps the appeal it was drawn from (§9), so an outage does not
+exception, on purpose: a donation QR slide keeps the appeal it was drawn from (§10), so an outage does not
 take it off a wall.
 
 ## What Display uses today
@@ -27,6 +27,7 @@ commands:            # things an admin can run by messaging the masjid's number 
 fabric:              # apps talking to each other, over the app-to-app broker
   provides:
     - capability: timetable
+    - capability: topology
   consumes:
     - donations/appeals
 ```
@@ -319,7 +320,7 @@ when its number changes. Title is `Unnamed picture` when we never knew the file'
 
 ### 8. Providing `timetable` to other apps (implemented — keep it)
 
-This is the only thing Display **provides**. Everything above is Display consuming the
+This and `topology` (§9) are the only things Display **provides**. Everything else above is Display consuming the
 platform; here another app on the same box consumes Display, through the platform's **app-to-app
 broker**, and the platform is the only route between them.
 
@@ -490,7 +491,49 @@ direction, on the public route, would expose ones they never published.
 **Adding a field is additive and bumps nothing; changing or removing one is a new `v`.** A
 consumer must ignore fields it does not know.
 
-### 9. Donation QR slides, from Donations' `appeals` (implemented — keep it)
+### 9. Providing `topology` to the dashboard (implemented — keep it)
+
+OpenMasjidOS draws a map of the masjid's screens and what is on each one. It asks us:
+
+```
+POST /fabric/topology/snapshot   → { v:1, devices:[…], links:[…] }
+```
+
+The request has no parameters. The shape is the `Topology*` types in `server/src/fabricTopology.ts`.
+It carries reason **codes**, never English, because the dashboard translates them. The envelope is
+§8's, including the raw-path rule that keeps it off the tunnel, with two differences. The caller must
+be exactly `omos:platform`, as in §7, so no other app can read this map whatever it was granted. And a
+refusal is `401 {error:'forbidden'}`, because the contract says so. A Display too old to have this route also answers 401,
+with `{error:'Please sign in.'}`, so a caller must read the body to tell the two apart. The rest is
+`405`, `429` and `503 {error:'not_ready'}`, as in §8.
+
+**Devices.** Every timetable, source and screen. A source of type `hdmi` has kind `encoder`. `quality`
+is left out for a `direct` source, which is relayed at whatever size it arrives.
+
+| Device | `state` (`reason`) |
+|---|---|
+| Screen | `idle` (`off`) · `unknown` (`cannot-tell`) · `offline` (`not-seen`) · `attention`, with no reason: lit up, but its prayer times are out of date · `ok` |
+| Camera, encoder | `idle` (`disabled` or `not-mapped`) · `offline` (`no-picture`) · `ok` |
+| Timetable | `idle` (`not-mapped`) · `ok` |
+
+- **`unknown` is not `offline`.** While the video server is down, every screen that should be on is
+  `unknown`. For 90 seconds after it returns, a screen not yet seen pulling stays `unknown`, because
+  decoders need that long to reconnect and a restart must not turn the whole map red.
+- **A camera nobody is watching is never `offline`.** Feeds run on demand, so an unwatched one is
+  always "not ready". `no-picture` needs a screen that is on and has waited 90 seconds. A Raspberry
+  Pi opens the camera itself, so a camera shown only on Pis is never `no-picture` here.
+
+**Links.** `shows` is what is on a screen now, with `why` (`default`, `schedule` plus `ruleName`, or
+`override` plus `until`: epoch ms, or null for "until changed"). `scheduled` is one per enabled rule
+and screen, with `days` (0 = Sunday), `start` and `end` in the masjid's schedule time zone; an `end`
+earlier than `start` runs past midnight.
+
+**A source's address holds its password.** `maskLink` keeps the scheme, host and port and hides the
+rest, the whole path included: on a UniFi camera a path segment is the only credential. An address
+without one of our stream schemes is hidden completely. Never send
+`source.url`, and never log a device name.
+
+### 10. Donation QR slides, from Donations' `appeals` (implemented — keep it)
 
 "Add a donation QR slide" asks OpenMasjid Donations what it is collecting for:
 `POST ${OPENMASJID_BASE_URL}/api/fabric/app/donations/appeals/list` with `{}` (`callApp()` in
