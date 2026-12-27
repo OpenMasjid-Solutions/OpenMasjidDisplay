@@ -998,3 +998,6 @@ span.tl--min:hover { filter: none; transform: none; }
   color: var(--color-ink-faint);
 }
 .pi-net__tag--on { color: var(--color-success-ink); }
+
+/* The card a link from the dashboard pointed at. */
+[data-jump], [data-jump]:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 4px; }

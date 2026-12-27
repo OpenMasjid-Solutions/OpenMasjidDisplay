@@ -65,7 +65,7 @@ test('where Settings says to go to OpenMasjidOS, it is a link to it', async (t) 
   t.after(() => m.unmount());
   await m.click('Notifications');
   const links = [...document.querySelectorAll<HTMLAnchorElement>('a.text-link')];
-  assert.deepEqual([...new Set(links.map((a) => a.getAttribute('href')))], ['https://omos.example']);
+  assert.deepEqual([...new Set(links.map((a) => a.getAttribute('href')))].sort(), ['/alerts', '/settings/remote', '/settings/whatsapp'].map((p) => `https://omos.example${p}`));
   assert.ok(links.some((a) => a.textContent === 'OpenMasjidOS → Settings → Alerts'));
   assert.ok(links.filter((a) => a.textContent === 'OpenMasjidOS → Settings → WhatsApp').length >= 2, 'and in the reason it cannot send');
 });

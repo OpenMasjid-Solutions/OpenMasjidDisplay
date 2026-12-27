@@ -25,7 +25,7 @@ globalThis.fetch = (async (input: string | URL | Request) => {
 }) as typeof fetch;
 
 // After the global is set: base.ts reads it once, when it is first imported.
-const { BASE, baseFrom, withBase, wsUrl } = await import('./base');
+const { BASE, baseFrom, dashboardPage, withBase, wsUrl } = await import('./base');
 const { api, volApi } = await import('./api');
 
 test('the prefix the server injected is the one the panel uses', () => {
@@ -73,6 +73,11 @@ test('the live socket and the Pi terminal connect under the prefix', () => {
   // jsdom's page is http://screen.test/ (testing/jsdom.mjs).
   assert.equal(wsUrl('/ws'), 'ws://screen.test/display/ws');
   assert.equal(wsUrl('/api/pi/shell/abc'), 'ws://screen.test/display/api/pi/shell/abc');
+});
+
+test('a link to a page of the dashboard is on this hostname’s root, and there is none without OpenMasjidOS', () => {
+  assert.equal(dashboardPage('http://192.168.1.10/', '/alerts'), '/alerts');
+  assert.equal(dashboardPage('', '/alerts'), '');
 });
 
 test('anything but a plain path segment in the global means the root, never a URL part', () => {

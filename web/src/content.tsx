@@ -51,6 +51,7 @@ export function ContentPicker({
         return (
           <button
             key={`${o.ref.kind}:${o.ref.id ?? ''}`}
+            aria-pressed={sameContent(o.ref, value)}
             className={`chip${sameContent(o.ref, value) ? ' is-active' : ''}`}
             onClick={() => onChange(o.ref)}
           >

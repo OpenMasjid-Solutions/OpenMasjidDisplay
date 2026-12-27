@@ -7,7 +7,7 @@
  */
 import { useState } from 'react';
 import { api } from '../api';
-import { dashboardUrl } from '../base';
+import { dashboardPage } from '../base';
 import type { AppState, DonationAppeal, QrSlide, Timetable } from '../types';
 import { Modal, Spinner, IconPlus, IconTrash } from '../ui';
 
@@ -27,12 +27,13 @@ export function QrSlides({ tt, state, onAdded, onRemove }: {
   onRemove: (file: string) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const [found, setFound] = useState<{ appeals: DonationAppeal[]; why: string } | null>(null);
+  const [found, setFound] = useState<{ appeals: DonationAppeal[]; why: string; missing?: boolean } | null>(null);
   const [adding, setAdding] = useState('');
   const [error, setError] = useState('');
   const mine = (state.qrSlides ?? []).filter((s) => s.timetableId === tt.id);
   const hidden = mine.filter((s) => s.hidden);
-  const dashboard = dashboardUrl(state.omosBase);
+  // Not installed: the app store. Otherwise the list of appeals, through OpenMasjidOS, which knows where Donations is.
+  const fix = dashboardPage(state.omosBase, found?.missing ? '/store' : '/open/donations?to=/admin%3Fgo%3Dappeals');
 
   const load = async () => {
     setOpen(true);
@@ -89,7 +90,7 @@ export function QrSlides({ tt, state, onAdded, onRemove }: {
             <p style={{ marginBlockEnd: '0.8rem' }}>{found.why}</p>
             <div className="row" style={{ gap: '0.5rem', flexWrap: 'wrap' }}>
               <button type="button" className="btn btn--primary btn--sm" onClick={load}>Try again</button>
-              {dashboard && <a className="btn btn--sm" href={dashboard} target="_blank" rel="noreferrer">Open OpenMasjidOS</a>}
+              {fix && <a className="btn btn--sm" href={fix} target="_blank" rel="noreferrer">{found.missing ? 'Open the app store' : 'Open OpenMasjid Donations'}</a>}
             </div>
           </div>
         ) : (

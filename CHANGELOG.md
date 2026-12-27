@@ -16,6 +16,11 @@ CLAUDE.md § *The changelog has two audiences*.
 - **The dashboard can say what each screen shows next.** Along with what is on a screen now, OpenMasjidOS is
   told when it next changes within 7 days, and to what: a schedule starting or ending, or somebody's own
   choice running out. You see it once your OpenMasjidOS has the "On screens now" list.
+- **Links from your OpenMasjidOS dashboard open the right place.** One can take you to a screen, a camera, a
+  timetable or a part of Settings, or open "change what is showing" for a screen. A link never changes
+  anything by itself: you always press the button. If the screen or camera has since been removed, it says so.
+- **Links to OpenMasjidOS go to the page they talk about**: alerts, WhatsApp, remote access, your appeals in
+  OpenMasjid Donations or the app store, instead of the front page. This needs the matching OpenMasjidOS update.
 - **A plain background.** If your OpenMasjidOS dashboard has no wallpaper, this control panel matches it with
   one flat colour, and drops any picture it was still showing. You can also choose **Plain** yourself under
   Settings → Appearance. The screens in your masjid keep their own look.

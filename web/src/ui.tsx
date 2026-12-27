@@ -14,6 +14,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import markUrl from './assets/mark.png';
+import { dashboardPage } from './base';
 
 /** Copy text to the clipboard, with a fallback for non-secure contexts (plain HTTP
  *  over a LAN IP): navigator.clipboard only exists in a secure context, so fall back
@@ -311,6 +312,16 @@ export function Field({ label, hint, inlineHint, children }: { label: string; hi
       {hint && inlineHint && <span className="hint">{hint}</span>}
     </label>
   );
+}
+
+/** What a card a link pointed at carries: App scrolls to it, and app.css draws a line round it. */
+export const jumpTarget = (on: boolean) => (on ? { 'data-jump': '', tabIndex: -1 } : {});
+
+/** A link to one page of the OpenMasjidOS dashboard, or just the words without one. A new tab, to keep
+ *  what is typed here. */
+export function OmosLink({ page, omosBase, children }: { page: string; omosBase: string; children: ReactNode }) {
+  const href = dashboardPage(omosBase, page);
+  return href ? <a className="text-link" href={href} target="_blank" rel="noreferrer">{children}</a> : <b>{children}</b>;
 }
 
 /* ── Modal ───────────────────────────────────────────────────────────────── */

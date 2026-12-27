@@ -1584,6 +1584,7 @@ export function createApi(deps: Deps) {
         return sendJson(res, 200, {
           appeals: appeals.map(({ id, title, type, url, testMode }) => ({ id, title, type, url, testMode })),
           why: whyNothing(r),
+          ...(r.state === 'unavailable' ? { missing: true } : {}),
         });
       }
       // The body names an appeal and nothing else: the link is looked up, never taken from a browser.

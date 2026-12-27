@@ -4,12 +4,13 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { api } from '../api';
 import { BASE, withBase } from '../base';
 import type { AppState, Timetable, IqamahRule, IqamahConfig, IqamahYear, IqamahScheduleEntry, Hotspot, Announcements, Ticker, TickerMessage, SalahHadith, SalahBlackout, HadithItem, ProhibitedNotice, IqamahCountdown, IqamahChangeNotice, AdhanOffsets, AdhanPopup, TimetableWidget } from '../types';
-import { Modal, Field, Toggle, Spinner, IconPlus, IconEdit, IconTrash, IconCopy, IconClock, IconExpand, IconCalendar, IconCheck, IconDownload, copyText, useToast } from '../ui';
+import { Modal, OmosLink, jumpTarget, Field, Toggle, Spinner, IconPlus, IconEdit, IconTrash, IconCopy, IconClock, IconExpand, IconCalendar, IconCheck, IconDownload, copyText, useToast } from '../ui';
 import { browserZone, zoneProblem } from '../timezones';
 import { TimezonePicker } from '../TimezonePicker';
 import { readImageForUpload } from '../image';
 import { useCaps } from '../capabilities';
 import { QrSlides } from './QrSlides';
+import type { Jump } from '../jump';
 
 interface Props {
   state: AppState;
@@ -17,7 +18,7 @@ interface Props {
 }
 
 const METHODS = ['MWL', 'ISNA', 'Egypt', 'Makkah', 'Karachi', 'Custom'] as const;
-export function Timetables({ state, refetch }: Props) {
+export function Timetables({ state, refetch, jump }: Props & { jump?: Jump }) {
   const toast = useToast();
   const [confirm, setConfirm] = useState<Timetable | null>(null);
   const [tick, setTick] = useState(0);
@@ -93,7 +94,7 @@ export function Timetables({ state, refetch }: Props) {
 
       <div className="screens-grid">
         {state.timetables.map((tt) => (
-          <div key={tt.id} className="screen-card glass">
+          <div key={tt.id} className="screen-card glass" {...jumpTarget(tt.id === jump?.id)}>
             <PreviewImg
               src={withBase(`/api/preview/${tt.id}?v=${tick}`)}
               portrait={tt.orientation === 'portrait'}
@@ -1315,9 +1316,18 @@ export function TimetableEditor({ state, tt, onClose, onSaved }: { state: AppSta
           <span className="label" style={{ margin: 0 }}>Let your website embed this timetable's times (just the times, vertical list)</span>
           <Toggle checked={wg.enabled} onChange={(v) => setWg({ enabled: v })} label="Allow embedding the prayer-times widget" />
         </div>
-        {wg.enabled && (tt ? <WidgetEmbed id={tt.id} /> : (
+        {wg.enabled && (tt ? <WidgetEmbed id={tt.id} omosBase={state.omosBase} /> : (
           <p className="hint">Save this timetable, then reopen to get the embed code.</p>
         ))}
+      </div>
+      )}
+
+      {caps.companion && state.omosBase && (
+      <div className="card section">
+        <h3 className="section-title">Phone app</h3>
+        <p className="hint" style={{ margin: 0 }}>
+          OpenMasjid Companion shows these prayer times on people’s phones. See it in <OmosLink page="/apps/companion" omosBase={state.omosBase}>OpenMasjidOS → Apps → Companion</OmosLink>.
+        </p>
       </div>
       )}
 
@@ -1402,7 +1412,7 @@ export function TimetableEditor({ state, tt, onClose, onSaved }: { state: AppSta
 }
 
 /** The website-widget embed code + preview for a saved timetable. */
-function WidgetEmbed({ id }: { id: string }) {
+function WidgetEmbed({ id, omosBase }: { id: string; omosBase: string }) {
   const toast = useToast();
   const [info, setInfo] = useState<{ enabled: boolean; publicUrl: string; publicConfigured: boolean } | null>(null);
   const [err, setErr] = useState(false);
@@ -1440,7 +1450,7 @@ function WidgetEmbed({ id }: { id: string }) {
           ? 'Public link — works anywhere (via your OpenMasjidOS remote access).'
           : info.publicConfigured
             ? 'This is a local-network link. Remote access is on, but OpenMasjidOS isn’t routing this app’s public path to it yet (it lands on another app), so a public link isn’t available — ask your OpenMasjidOS admin to enable per-app path routing.'
-            : 'This is a local-network link. Turn on remote access (Cloudflare) in OpenMasjidOS to get a public link that works on the open internet.'}
+            : <>This is a local-network link. Turn on <OmosLink page="/settings/remote" omosBase={omosBase}>remote access in OpenMasjidOS</OmosLink> to get a public link that works on the open internet.</>}
       </p>
     </div>
   );

@@ -561,6 +561,32 @@ ordinary slideshow picture, so no screen needs an update to show it. What holds 
 - Asked hourly, and only while a slide exists; every five minutes while Donations is not answering or not
   online.
 
+### 11. Links into and out of the panel (implemented — keep it)
+
+The dashboard opens Display at one place through `/open/display?to=<encoded>`. The targets, all on the
+panel's root address so they work on the LAN and under the tunnel's path (`web/src/jump.ts`):
+
+| Target | Opens |
+|---|---|
+| `/?page=screens`, `timetables`, `media`, `schedule`, `settings` | that page |
+| `/?page=settings&section=appearance`, `volunteers`, `notifications`, `advanced` | that part of Settings |
+| `/?screen=<id>`, `/?source=<id>`, `/?timetable=<id>` | the page, with that card in view and outlined |
+| `/?screen=<id>&open=change` | the dialog that changes what the screen shows |
+| `/?source=<id>&open=show` | the dialog that shows the camera or encoder on a screen |
+| `/?page=media&open=add` | the empty "add" form |
+| `/?edit=<timetableId>` | the timetable editor |
+
+- **A link never changes anything.** The two dialogs send nothing until their button is pressed, and
+  `jump.test.ts` records every request to prove it. Never let a link carry the choice itself.
+- **`?source=` never opens the edit form**, which shows the camera's password.
+- An id that is gone opens its page with a notice. `open=` leaves the address once used.
+- Always the query, never a path or the `#`: an unknown first path segment is taken for the tunnel's path,
+  and `#omos=` is the look.
+
+Out: `dashboardPage()` in `web/src/base.ts` adds a page to the dashboard's address, for `/alerts`,
+`/settings/whatsapp`, `/settings/remote`, `/apps/companion`, `/store` and
+`/open/donations?to=/admin%3Fgo%3Dappeals`. Another app is only ever reached through `/open/<app>`.
+
 ## What Display does NOT need — but exists
 
 - **Stripe (`stripe: true`) — skip.** Display takes no payments. Do not set it.

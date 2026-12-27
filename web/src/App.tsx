@@ -32,8 +32,7 @@ import { Timetables, TimetableEditor } from './routes/Timetables';
 import { Sources } from './routes/Sources';
 import { Schedules } from './routes/Schedules';
 import { SettingsPage } from './routes/Settings';
-
-type Tab = 'screens' | 'timetables' | 'sources' | 'schedules' | 'settings';
+import { forgetOpen, jumpNotice, readJump, type Jump, type Tab } from './jump';
 
 const TABS: { id: Tab; label: string; Icon: (p: { size?: number }) => JSX.Element }[] = [
   { id: 'screens', label: 'Screens', Icon: IconScreen },
@@ -104,7 +103,8 @@ function Root() {
   const { state, authed, hasPassword, ssoEnabled, ssoReachable, omosBase, caps, setupCodeRequired, passwordSignIn, loading, refetch, onAuthed } = useAppState();
   // Here, not in Shell, so the sign-in page already looks like the dashboard it was opened from.
   useOmosAppearanceSync(loading || ssoEnabled);
-  const [tab, setTab] = useState<Tab>('screens');
+  // Read once, before sign-in, and used after it. Choosing a tab by hand replaces it.
+  const [jump, setJump] = useState<Jump>(() => readJump(window.location.search));
   const editId = new URLSearchParams(window.location.search).get('edit');
 
   // On-scene text (brand, clock, page heading) follows whatever is actually behind it.
@@ -151,7 +151,7 @@ function Root() {
     const inner = editId ? (
       <EditorPage id={editId} state={state} refetch={refetch} />
     ) : (
-      <Shell state={state} refetch={refetch} tab={tab} setTab={setTab} />
+      <Shell state={state} refetch={refetch} jump={jump} setTab={(tab) => setJump({ tab })} />
     );
     return <CapabilitiesProvider value={caps}>{inner}</CapabilitiesProvider>;
   }
@@ -366,12 +366,12 @@ function ManagedShell() {
 function Shell({
   state,
   refetch,
-  tab,
+  jump,
   setTab,
 }: {
   state: AppState;
   refetch: () => Promise<void>;
-  tab: Tab;
+  jump: Jump;
   setTab: (t: Tab) => void;
 }) {
   const prefs = usePrefs();
@@ -379,6 +379,15 @@ function Shell({
   // a `position: fixed` scrim rendered inside it would resolve against the menu instead of
   // the viewport — covering a corner of the page rather than the page.
   const [whatsNew, setWhatsNew] = useState(false);
+  const { tab } = jump;
+  // Only as the link is opened: a screen somebody removes afterwards is not news to them.
+  const [notice] = useState(() => jumpNotice(jump, state));
+  useEffect(() => {
+    forgetOpen();
+    const card = document.querySelector<HTMLElement>('[data-jump]');
+    card?.scrollIntoView?.({ block: 'center' });
+    if (!jump.open) card?.focus({ preventScroll: true }); // a dialog keeps the focus it has taken
+  }, []);
   const dark = resolveTheme(prefs.theme) === 'dark';
   // A manual toggle is an explicit choice → stop mirroring OpenMasjidOS.
   const toggleTheme = () => prefsStore.patch({ theme: dark ? 'light' : 'dark', followOmos: false });
@@ -417,11 +426,12 @@ function Shell({
             Changes are not being saved — the disk may be full. What you change shows for now, but it will be lost if the app restarts.
           </p>
         )}
-        {tab === 'screens' && <Screens state={state} refetch={refetch} />}
-        {tab === 'timetables' && <Timetables state={state} refetch={refetch} />}
-        {tab === 'sources' && <Sources state={state} refetch={refetch} />}
+        {notice && jump.id && <p className="panel glass" role="status">{notice}</p>}
+        {tab === 'screens' && <Screens state={state} refetch={refetch} jump={jump} />}
+        {tab === 'timetables' && <Timetables state={state} refetch={refetch} jump={jump} />}
+        {tab === 'sources' && <Sources state={state} refetch={refetch} jump={jump} />}
         {tab === 'schedules' && <Schedules state={state} refetch={refetch} />}
-        {tab === 'settings' && <SettingsPage state={state} refetch={refetch} />}
+        {tab === 'settings' && <SettingsPage state={state} refetch={refetch} startAt={jump.section} />}
       </main>
 
       <Dock tab={tab} setTab={setTab} />

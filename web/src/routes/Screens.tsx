@@ -6,11 +6,14 @@ import { BASE } from '../base';
 import type { AppState, Tv, TvKind, ContentRef, TvStatus, PiDeviceInfo, PiDeviceNet } from '../types';
 // The same helper the server tests, rather than a second copy of the rule living in the panel.
 import { installCommand } from '../../../server/src/pi/lanHost';
-import { contentOptions, ContentPicker, contentLabel } from '../content';
+import { contentOptions, ContentPicker, contentLabel, sameContent } from '../content';
+import type { Jump } from '../jump';
 import { useCaps } from '../capabilities';
 import { PiSettings } from './PiSettings';
 import {
   Modal,
+  OmosLink,
+  jumpTarget,
   Field,
   IconScreen,
   IconPlus,
@@ -33,9 +36,10 @@ import {
 interface Props {
   state: AppState;
   refetch: () => Promise<void>;
+  jump?: Jump;
 }
 
-export function Screens({ state, refetch }: Props) {
+export function Screens({ state, refetch, jump }: Props) {
   const toast = useToast();
   /**
    * A fleet, or this one screen.
@@ -48,6 +52,7 @@ export function Screens({ state, refetch }: Props) {
   const fleet = useCaps().screens === 'fleet';
   const [edit, setEdit] = useState<Tv | 'new' | null>(null);
   const [confirm, setConfirm] = useState<Tv | null>(null);
+  const [change, setChange] = useState(() => (jump?.open === 'change' && state.tvs.find((t) => t.id === jump.id)) || null);
   const [piById, setPiById] = useState<Map<string, PiDeviceInfo>>(new Map());
   const options = contentOptions(state);
   const statusById = new Map<string, TvStatus>(state.statuses.map((s) => [s.tvId, s]));
@@ -55,6 +60,7 @@ export function Screens({ state, refetch }: Props) {
   const setContent = async (tv: Tv, content: ContentRef) => {
     try {
       await api.setTv(tv.id, content, null);
+      setChange(null);
       await refetch();
     } catch (e) {
       toast(e instanceof Error ? e.message : 'Could not switch the screen.', 'error');
@@ -124,6 +130,7 @@ export function Screens({ state, refetch }: Props) {
             <ScreenCard
               key={tv.id}
               tv={tv}
+              jumped={tv.id === jump?.id}
               device={piById.get(tv.piDeviceId ?? '')}
               status={statusById.get(tv.id)}
               state={state}
@@ -141,6 +148,17 @@ export function Screens({ state, refetch }: Props) {
             />
           ))}
         </div>
+      )}
+
+      {change && (
+        <ChangeDialog
+          tv={change}
+          now={statusById.get(change.id)?.effective ?? change.defaultContent}
+          state={state}
+          options={options}
+          onClose={() => setChange(null)}
+          onConfirm={(c) => setContent(change, c)}
+        />
       )}
 
       {edit && (
@@ -175,8 +193,47 @@ export function Screens({ state, refetch }: Props) {
   );
 }
 
+/** "Change what is showing", opened by a link from the dashboard. Unlike the buttons on the card,
+ *  choosing here does nothing until it is confirmed. */
+function ChangeDialog({ tv, now, state, options, onClose, onConfirm }: {
+  tv: Tv;
+  now: ContentRef;
+  state: AppState;
+  options: ReturnType<typeof contentOptions>;
+  onClose: () => void;
+  onConfirm: (c: ContentRef) => Promise<void>;
+}) {
+  const [chosen, setChosen] = useState(now);
+  const [busy, setBusy] = useState(false);
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title={`Change what ${tv.name} shows`}
+      footer={
+        <>
+          <button className="btn" onClick={onClose}>Cancel</button>
+          <button
+            className="btn btn--primary"
+            disabled={busy || sameContent(chosen, now)}
+            onClick={() => { setBusy(true); void onConfirm(chosen).finally(() => setBusy(false)); }}
+          >
+            {busy ? <Spinner /> : 'Change this screen'}
+          </button>
+        </>
+      }
+    >
+      <p className="muted" style={{ marginBlockEnd: '0.8rem' }}>
+        It is showing <b>{contentLabel(now, state)}</b> now. Your choice stays until you press <b>Back to schedule</b> on this screen’s card.
+      </p>
+      <ContentPicker options={options} value={chosen} onChange={setChosen} />
+    </Modal>
+  );
+}
+
 function ScreenCard({
   tv,
+  jumped,
   device,
   status,
   state,
@@ -188,6 +245,8 @@ function ScreenCard({
   onCopy,
 }: {
   tv: Tv;
+  /** a link pointed at this screen */
+  jumped: boolean;
   /** the Raspberry Pi driving this screen, when it is one. Absent for every other kind. */
   device?: PiDeviceInfo;
   status?: TvStatus;
@@ -261,7 +320,7 @@ function ScreenCard({
     status?.source === 'override' ? 'Manual' : status?.source === 'schedule' ? 'Scheduled' : 'Default';
 
   return (
-    <div className="screen-card glass">
+    <div className="screen-card glass" {...jumpTarget(jumped)}>
       <div className="screen-card__head">
         <span className={`status-dot${ready && !stale ? '' : ' status-dot--idle'}`} title={stale ? 'This screen is showing out-of-date times' : ready ? 'A screen is connected' : 'No screen connected yet'} />
         <div style={{ flex: 1, minWidth: 0 }}>
@@ -428,7 +487,7 @@ function ScreenCard({
           Use the <b>first link</b> for screens in the masjid. It works even when the internet is down.
           {publicScreenUrl
             ? ' Use the second for a screen in another building.'
-            : ' Turn on remote access in OpenMasjidOS to also get a link that works in another building.'}
+            : <> Turn on <OmosLink page="/settings/remote" omosBase={state.omosBase}>remote access in OpenMasjidOS</OmosLink> to also get a link that works in another building.</>}
         </div>
       ) : (
         localHost && !isPi && (

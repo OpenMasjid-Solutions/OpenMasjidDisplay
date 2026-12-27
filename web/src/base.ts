@@ -33,6 +33,12 @@ export const withBase = (p: string): string => (p.startsWith('/') && !p.startsWi
 export const dashboardUrl = (omosBase: string | undefined): string =>
   !omosBase ? '' : BASE ? '/' : /^https?:\/\//i.test(omosBase) ? omosBase : '';
 
+/** One page of the dashboard, such as "/alerts", or '' when this is not an OpenMasjidOS app. */
+export const dashboardPage = (omosBase: string | undefined, path: string): string => {
+  const home = dashboardUrl(omosBase);
+  return home && home.replace(/\/+$/, '') + path;
+};
+
 /** A WebSocket on this page's own host for an in-app path, under the base path. */
 export const wsUrl = (p: string): string =>
   `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}${withBase(p)}`;

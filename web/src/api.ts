@@ -111,7 +111,7 @@ export const api = {
   removeAnnouncement: (id: string, file: string) =>
     req<Timetable>('DELETE', `/api/timetables/${id}/announcements/${encodeURIComponent(file)}`),
   /** What OpenMasjid Donations is collecting for, or why there is nothing to choose from. */
-  donationAppeals: () => req<{ appeals: DonationAppeal[]; why: string }>('GET', '/api/donations/appeals'),
+  donationAppeals: () => req<{ appeals: DonationAppeal[]; why: string; missing?: boolean }>('GET', '/api/donations/appeals'),
   addQrSlide: (id: string, appealId: string) => req<Timetable>('POST', `/api/timetables/${id}/qr-slides`, { appealId }),
   announcementImageUrl: (id: string, file: string) =>
     withBase(`/api/timetables/${id}/announcements/${encodeURIComponent(file)}`),

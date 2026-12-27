@@ -3,16 +3,20 @@
 import { useState } from 'react';
 import { api } from '../api';
 import type { AppState, Source } from '../types';
-import { Modal, Field, Toggle, Spinner, IconPlus, IconEdit, IconTrash, IconCamera, useToast } from '../ui';
+import type { Jump } from '../jump';
+import { contentLabel } from '../content';
+import { Modal, jumpTarget, Field, Toggle, Spinner, IconPlus, IconEdit, IconTrash, IconCamera, useToast } from '../ui';
 
 interface Props {
   state: AppState;
   refetch: () => Promise<void>;
+  jump?: Jump;
 }
 
-export function Sources({ state, refetch }: Props) {
+export function Sources({ state, refetch, jump }: Props) {
   const toast = useToast();
-  const [edit, setEdit] = useState<Source | 'new' | null>(null);
+  const [edit, setEdit] = useState<Source | 'new' | null>(jump?.open === 'add' ? 'new' : null);
+  const [show, setShow] = useState(() => (jump?.open === 'show' && state.sources.find((s) => s.id === jump.id)) || null);
   const [confirm, setConfirm] = useState<Source | null>(null);
 
   const toggleEnabled = async (s: Source) => {
@@ -55,7 +59,7 @@ export function Sources({ state, refetch }: Props) {
         <div className="panel glass">
           <div className="list">
             {state.sources.map((s) => (
-              <div key={s.id} className="list-row">
+              <div key={s.id} className="list-row" {...jumpTarget(s.id === jump?.id)}>
                 <span className={`tag ${s.type === 'hdmi' ? 'tag--hdmi' : 'tag--cam'}`}>{s.type === 'hdmi' ? 'HDMI' : 'Camera'}</span>
                 <div className="list-row__main">
                   <div className="list-row__title">{s.name}</div>
@@ -69,6 +73,8 @@ export function Sources({ state, refetch }: Props) {
           </div>
         </div>
       )}
+
+      {show && <ShowDialog source={show} state={state} refetch={refetch} onClose={() => setShow(null)} />}
 
       {edit && (
         <SourceModal
@@ -95,6 +101,56 @@ export function Sources({ state, refetch }: Props) {
         <p className="muted">Any screen showing it will go blank until you pick something else.</p>
       </Modal>
     </div>
+  );
+}
+
+/** "Show on a screen", opened by a link from the dashboard. Nothing changes until it is confirmed. */
+function ShowDialog({ source, state, refetch, onClose }: { source: Source; state: AppState; refetch: () => Promise<void>; onClose: () => void }) {
+  const toast = useToast();
+  const [tvId, setTvId] = useState('');
+  const [busy, setBusy] = useState(false);
+  const tv = state.tvs.find((t) => t.id === tvId);
+  const confirm = async () => {
+    if (!tv) return;
+    setBusy(true);
+    try {
+      await api.setTv(tv.id, { kind: 'source', id: source.id }, null);
+      onClose();
+      toast(`${tv.name} will show ${source.name} in a few seconds.`);
+      await refetch();
+    } catch (e) {
+      setBusy(false);
+      toast(e instanceof Error ? e.message : 'Could not switch the screen.', 'error');
+    }
+  };
+  const why = !source.enabled ? 'It is switched off. Turn it on in the list first.' : !state.tvs.length ? 'You have no screens yet. Add one on the Screens page first.' : '';
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title={`Show ${source.name} on a screen`}
+      footer={
+        <>
+          <button className="btn" onClick={onClose}>Cancel</button>
+          <button className="btn btn--primary" disabled={!tv || !!why || busy} onClick={() => void confirm()}>{busy ? <Spinner /> : 'Show it on this screen'}</button>
+        </>
+      }
+    >
+      {why ? <p className="muted">{why}</p> : (
+        <>
+          <p className="muted" style={{ marginBlockEnd: '0.8rem' }}>
+            {tv
+              ? <><b>{tv.name}</b> is showing <b>{contentLabel(state.statuses.find((s) => s.tvId === tv.id)?.effective ?? tv.defaultContent, state)}</b> now. Your choice stays until you change it on the Screens page.</>
+              : 'Choose a screen.'}
+          </p>
+          <div className="chips">
+            {state.tvs.map((t) => (
+              <button key={t.id} type="button" aria-pressed={t.id === tvId} className={`chip${t.id === tvId ? ' is-active' : ''}`} onClick={() => setTvId(t.id)}>{t.name}</button>
+            ))}
+          </div>
+        </>
+      )}
+    </Modal>
   );
 }
 

@@ -2,9 +2,9 @@
 // Copyright (C) 2026 OpenMasjid-Solutions
 import { useEffect, useState, type ReactNode } from 'react';
 import { api } from '../api';
-import { BASE, dashboardUrl } from '../base';
+import { BASE } from '../base';
 import type { AppState, Settings, WhatsAppStatus, WhatsAppReason, WhatsAppLogEntry } from '../types';
-import { Field, Toggle, Spinner, IconAlert, IconBell, IconCheck, IconSliders, IconSun, IconUser, useToast } from '../ui';
+import { Field, OmosLink, Toggle, Spinner, IconAlert, IconBell, IconCheck, IconSliders, IconSun, IconUser, useToast } from '../ui';
 import { usePrefs, prefsStore, WALLPAPERS, fetchOmosAppearance } from '../prefs';
 import { zoneProblem } from '../timezones';
 import { TimezonePicker } from '../TimezonePicker';
@@ -20,14 +20,6 @@ interface Props {
 }
 
 type SectionId = 'appearance' | 'volunteers' | 'notifications' | 'advanced';
-
-/** "OpenMasjidOS → Settings → Alerts", as a link to the dashboard: it has no address for one of its
- *  settings pages, so the words still say where to go once there. A new tab, to keep what is typed here. */
-function OmosLink({ to, omosBase }: { to: string; omosBase: string }) {
-  const href = dashboardUrl(omosBase);
-  const words = `OpenMasjidOS → ${to}`;
-  return href ? <a className="text-link" href={href} target="_blank" rel="noreferrer">{words}</a> : <b>{words}</b>;
-}
 
 /** One setting: what it is, one line about it, and its switch or button at the end. */
 function SettingRow({ title, hint, children }: { title: string; hint: ReactNode; children?: ReactNode }) {
@@ -70,9 +62,8 @@ function Warning({ title, children }: { title: string; children: ReactNode }) {
  * Every section stays mounted and the others are only hidden: a half-typed PIN or an unsaved
  * WhatsApp choice must still be there when somebody comes back from another section.
  */
-export function SettingsPage({ state, refetch }: Props) {
+export function SettingsPage({ state, refetch, startAt }: Props & { startAt?: string }) {
   const caps = useCaps();
-  const [section, setSection] = useState<SectionId>('appearance');
   // Made under Notifications, and its technical half read under Advanced.
   const [alertTest, setAlertTest] = useState<NotifyTest | null>(null);
   const sections = [
@@ -92,6 +83,8 @@ export function SettingsPage({ state, refetch }: Props) {
       : []),
     { id: 'advanced' as const, label: 'Advanced', Icon: IconSliders, pane: <AdvancedPane state={state} refetch={refetch} alertTest={alertTest} /> },
   ];
+  // A link may name a section this host does not have.
+  const [section, setSection] = useState<SectionId>(() => sections.find((s) => s.id === startAt)?.id ?? 'appearance');
 
   return (
     <div>
@@ -315,7 +308,7 @@ function notifyAdvice(r: NotifyTest, omosBase: string): { ok: boolean; msg: Reac
   if (r.baseUrlLoopback)
     return { ok: false, msg: 'OpenMasjidOS gave this app an address it cannot reach. Ask whoever looks after your server to check the address shown under Advanced → Alert connection.' };
   if (r.reason === 'disabled')
-    return { ok: false, msg: <>OpenMasjidOS has nowhere to send alerts yet. Add a place in <OmosLink to="Settings → Alerts" omosBase={omosBase} />, then try again.</> };
+    return { ok: false, msg: <>OpenMasjidOS has nowhere to send alerts yet. Add a place in <OmosLink page="/alerts" omosBase={omosBase}>OpenMasjidOS → Settings → Alerts</OmosLink>, then try again.</> };
   if (r.reason === 'http_403')
     return { ok: false, msg: 'OpenMasjidOS has not given this app permission to send alerts. Update OpenMasjid Display from the OpenMasjidOS dashboard, then try again.' };
   if (r.reason === 'rate_limited') return { ok: false, msg: 'Too many messages just now — wait a minute and try again.' };
@@ -347,7 +340,7 @@ function NotificationsPanel({ omosBase, result, onResult }: { omosBase: string; 
     <Card title="Screen alerts" sub="Hear about a screen that has stopped before the congregation does.">
       <SettingRow
         title="When a screen stops working"
-        hint={<>You get a message when a screen goes off, and another when it is back. OpenMasjidOS sends it: choose where in <OmosLink to="Settings → Alerts" omosBase={omosBase} />.</>}
+        hint={<>You get a message when a screen goes off, and another when it is back. OpenMasjidOS sends it: choose where in <OmosLink page="/alerts" omosBase={omosBase}>OpenMasjidOS → Settings → Alerts</OmosLink>.</>}
       >
         <span className="pill pill--ok">Always on</span>
       </SettingRow>
@@ -454,16 +447,16 @@ function WhatsAppPanel({ state, refetch }: Props) {
   return (
     <Card
       title="WhatsApp"
-      sub={<>Tell a WhatsApp group when an Iqāmah time is about to change. It is sent from your masjid’s own number, which you link in <OmosLink to="Settings → WhatsApp" omosBase={state.omosBase} />.</>}
+      sub={<>Tell a WhatsApp group when an Iqāmah time is about to change. It is sent from your masjid’s own number, which you link in <OmosLink page="/settings/whatsapp" omosBase={state.omosBase}>OpenMasjidOS → Settings → WhatsApp</OmosLink>.</>}
     >
 
       {loading ? (
         <div className="hint"><Spinner /> Checking WhatsApp…</div>
       ) : !status?.available ? (
-        <Warning title="WhatsApp messages can’t be sent just now">{waReasonText(<OmosLink to="Settings → WhatsApp" omosBase={state.omosBase} />)[status?.reason ?? 'unreachable']}</Warning>
+        <Warning title="WhatsApp messages can’t be sent just now">{waReasonText(<OmosLink page="/settings/whatsapp" omosBase={state.omosBase}>OpenMasjidOS → Settings → WhatsApp</OmosLink>)[status?.reason ?? 'unreachable']}</Warning>
       ) : groups.length === 0 && !chosenMissing ? (
         <Warning title="Choose a group in OpenMasjidOS first">
-          In <OmosLink to="Settings → WhatsApp → Groups" omosBase={state.omosBase} />, press <b>Find my groups</b> and approve the one you want
+          In <OmosLink page="/settings/whatsapp" omosBase={state.omosBase}>OpenMasjidOS → Settings → WhatsApp → Groups</OmosLink>, press <b>Find my groups</b> and approve the one you want
           announcements posted to.
         </Warning>
       ) : (
@@ -751,7 +744,7 @@ function VolunteerPanel({ state, refetch }: Props) {
           by design, so a switch offering to publish it is offering something that does not
           exist. */}
       {caps.remoteAccess && (
-      <SettingRow title="Open it from anywhere" hint="Works away from the masjid too, if remote access is set up in OpenMasjidOS. Turn it off to allow the page only on the masjid’s own network.">
+      <SettingRow title="Open it from anywhere" hint={<>Works away from the masjid too, if <OmosLink page="/settings/remote" omosBase={state.omosBase}>remote access</OmosLink> is set up in OpenMasjidOS. Turn it off to allow the page only on the masjid’s own network.</>}>
         <Toggle checked={remote} onChange={(v) => saveRemote(v)} label="Open it from anywhere" />
       </SettingRow>
       )}

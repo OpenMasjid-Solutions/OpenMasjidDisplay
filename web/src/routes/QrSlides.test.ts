@@ -51,14 +51,18 @@ test('an appeal is added by its id alone', async (t) => {
   assert.equal(seen.added, 't1');
 });
 
-test('with nothing to choose it says why, and offers OpenMasjidOS', async (t) => {
+test('with nothing to choose it says why, and offers the place to put it right', async (t) => {
   list = { appeals: [], why: 'OpenMasjid Donations isn’t shared online yet.' };
   const m = await open();
   t.after(() => m.unmount());
   await m.click('Add a donation QR slide');
   for (let i = 0; i < 5; i++) await m.settle();
   assert.match(page(), /isn’t shared online yet/);
-  assert.ok(document.querySelector('a[href="http://192.168.1.10"]'));
+  assert.ok(document.querySelector('a[href="http://192.168.1.10/open/donations?to=/admin%3Fgo%3Dappeals"]'));
+  list = { appeals: [], why: 'OpenMasjid Donations isn’t available here.', missing: true };
+  await m.click('Add a donation QR slide');
+  for (let i = 0; i < 5; i++) await m.settle();
+  assert.ok(document.querySelector('a[href="http://192.168.1.10/store"]'), 'not installed: the app store');
 });
 
 test('a slide taken off says why and can be removed; one from another timetable is not mentioned', async (t) => {
