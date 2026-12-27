@@ -21,6 +21,9 @@ CLAUDE.md § *The changelog has two audiences*.
   anything by itself: you always press the button. If the screen or camera has since been removed, it says so.
 - **Links to OpenMasjidOS go to the page they talk about**: alerts, WhatsApp, remote access, your appeals in
   OpenMasjid Donations or the app store, instead of the front page. This needs the matching OpenMasjidOS update.
+- **Your masjid's details can come from OpenMasjidOS.** If its Masjid profile has your name, address, time zone
+  or coordinates, a new timetable is filled in from there, and each field says so. On a timetable you already
+  have nothing changes by itself: where the two differ you are offered **Use this**, and it counts once you save.
 - **A plain background.** If your OpenMasjidOS dashboard has no wallpaper, this control panel matches it with
   one flat colour, and drops any picture it was still showing. You can also choose **Plain** yourself under
   Settings → Appearance. The screens in your masjid keep their own look.

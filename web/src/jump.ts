@@ -48,10 +48,10 @@ export function jumpNotice({ tab, id }: Jump, state: AppState): string {
   return list.some((x) => x.id === id) ? '' : `That ${word} isn’t here any more.`;
 }
 
-/** Take `open=` out of the address once it has been acted on, so a refresh does not open it again. */
-export function forgetOpen(): void {
+/** Take a one-time word out of the address once it has been acted on, so a refresh does not repeat it. */
+export function forgetParam(key: 'open' | 'new'): void {
   const url = new URL(location.href);
-  if (!url.searchParams.has('open')) return;
-  url.searchParams.delete('open');
+  if (!url.searchParams.has(key)) return;
+  url.searchParams.delete(key);
   history.replaceState(null, '', url.pathname + url.search + url.hash);
 }

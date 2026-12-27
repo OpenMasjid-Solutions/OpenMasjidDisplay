@@ -32,7 +32,7 @@ import { Timetables, TimetableEditor } from './routes/Timetables';
 import { Sources } from './routes/Sources';
 import { Schedules } from './routes/Schedules';
 import { SettingsPage } from './routes/Settings';
-import { forgetOpen, jumpNotice, readJump, type Jump, type Tab } from './jump';
+import { forgetParam, jumpNotice, readJump, type Jump, type Tab } from './jump';
 
 const TABS: { id: Tab; label: string; Icon: (p: { size?: number }) => JSX.Element }[] = [
   { id: 'screens', label: 'Screens', Icon: IconScreen },
@@ -383,7 +383,7 @@ function Shell({
   // Only as the link is opened: a screen somebody removes afterwards is not news to them.
   const [notice] = useState(() => jumpNotice(jump, state));
   useEffect(() => {
-    forgetOpen();
+    forgetParam('open');
     const card = document.querySelector<HTMLElement>('[data-jump]');
     card?.scrollIntoView?.({ block: 'center' });
     if (!jump.open) card?.focus({ preventScroll: true }); // a dialog keeps the focus it has taken

@@ -587,6 +587,19 @@ Out: `dashboardPage()` in `web/src/base.ts` adds a page to the dashboard's addre
 `/settings/whatsapp`, `/settings/remote`, `/apps/companion`, `/store` and
 `/open/donations?to=/admin%3Fgo%3Dappeals`. Another app is only ever reached through `/open/<app>`.
 
+### 12. The masjid's details (implemented — keep it)
+
+`GET ${OPENMASJID_BASE_URL}/api/fabric/masjid` with our secret (`masjidProfile()` in `server/src/fabric.ts`)
+gives the masjid's name, address, time zone and coordinates. The other fields in that answer are not used. A 404
+is an older OpenMasjidOS; that, any other error, and a `v` other than 1 all mean "no details". The panel reads it
+through our own `GET /api/masjid-profile`, behind the sign-in.
+
+- **It is offered, never applied.** The server saves nothing from it. A new timetable's empty fields are filled
+  in on the editor's form, marked, and kept when the admin presses Save. The order is the first timetable, then
+  this, then the built-in placeholders.
+- **A timetable already in use is never filled in**, not even an empty field: its coordinates and time zone
+  decide the prayer times on the screens. It gets a "Use this" beside each field that differs.
+
 ## What Display does NOT need — but exists
 
 - **Stripe (`stripe: true`) — skip.** Display takes no payments. Do not set it.

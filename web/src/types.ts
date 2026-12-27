@@ -443,6 +443,15 @@ export interface AppState {
   serverNow: number;
 }
 
+/** The masjid's details as OpenMasjidOS holds them; '' or null = not set there. */
+export interface MasjidProfile {
+  name: string;
+  address: string;
+  timezone: string;
+  latitude: number | null;
+  longitude: number | null;
+}
+
 /** An appeal OpenMasjid Donations says can take money now. */
 export interface DonationAppeal {
   id: string;

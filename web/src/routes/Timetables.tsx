@@ -3,14 +3,14 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { api } from '../api';
 import { BASE, withBase } from '../base';
-import type { AppState, Timetable, IqamahRule, IqamahConfig, IqamahYear, IqamahScheduleEntry, Hotspot, Announcements, Ticker, TickerMessage, SalahHadith, SalahBlackout, HadithItem, ProhibitedNotice, IqamahCountdown, IqamahChangeNotice, AdhanOffsets, AdhanPopup, TimetableWidget } from '../types';
+import type { AppState, Timetable, IqamahRule, IqamahConfig, IqamahYear, IqamahScheduleEntry, Hotspot, Announcements, Ticker, TickerMessage, SalahHadith, SalahBlackout, HadithItem, ProhibitedNotice, IqamahCountdown, IqamahChangeNotice, AdhanOffsets, AdhanPopup, TimetableWidget, MasjidProfile } from '../types';
 import { Modal, OmosLink, jumpTarget, Field, Toggle, Spinner, IconPlus, IconEdit, IconTrash, IconCopy, IconClock, IconExpand, IconCalendar, IconCheck, IconDownload, copyText, useToast } from '../ui';
 import { browserZone, zoneProblem } from '../timezones';
 import { TimezonePicker } from '../TimezonePicker';
 import { readImageForUpload } from '../image';
 import { useCaps } from '../capabilities';
 import { QrSlides } from './QrSlides';
-import type { Jump } from '../jump';
+import { forgetParam, type Jump } from '../jump';
 
 interface Props {
   state: AppState;
@@ -23,16 +23,21 @@ export function Timetables({ state, refetch, jump }: Props & { jump?: Jump }) {
   const [confirm, setConfirm] = useState<Timetable | null>(null);
   const [tick, setTick] = useState(0);
   const [creating, setCreating] = useState(false);
+  const os = useMasjidProfile(state.omosBase);
 
   // Editing opens the full-screen editor in a new browser tab (?edit=<id>).
-  const openEditor = (id: string) => window.open(`${window.location.pathname}?edit=${id}`, '_blank');
+  const openEditor = (id: string, isNew = false) => window.open(`${window.location.pathname}?edit=${id}${isNew ? '&new=1' : ''}`, '_blank');
   const createNew = async () => {
     setCreating(true);
     try {
-      const created = await api.createTimetable(formBody(toForm(null, state)));
+      const body = formBody(toForm(null, state));
+      // Only this browser's guess at the time zone, and OpenMasjidOS knows better: left empty here, for
+      // the editor to fill in where the admin sees it and saves it.
+      if (os?.timezone && !state.timetables[0]?.timezone && !state.settings.scheduleTimezone) body.timezone = '';
+      const created = await api.createTimetable(body);
       await refetch();
       setTick((n) => n + 1);
-      openEditor(created.id);
+      openEditor(created.id, true);
     } catch (e) {
       toast(e instanceof Error ? e.message : 'Could not create the timetable.', 'error');
     } finally {
@@ -209,6 +214,46 @@ export function formBody(f: Form): Partial<Timetable> {
   return { ...f, latitude: f.latitude.trim() || null, longitude: f.longitude.trim() || null } as unknown as Partial<Timetable>;
 }
 
+/** What OpenMasjidOS knows about this masjid, or null: standalone, too old to say, or not answering. */
+function useMasjidProfile(omosBase: string): MasjidProfile | null {
+  const [os, setOs] = useState<MasjidProfile | null>(null);
+  useEffect(() => {
+    if (omosBase) void api.masjidProfile().then((r) => setOs(r.masjid), () => {});
+  }, [omosBase]);
+  return os;
+}
+
+/** A NEW timetable's empty fields, filled from OpenMasjidOS. In the form only: the admin sees them
+ *  marked, and saves them. "Our Masjid" is the name a timetable has before anybody gives it one. */
+function fillFrom(f: Form, os: MasjidProfile): Form {
+  const out = { ...f };
+  if (os.name && (!f.masjidName.trim() || f.masjidName === 'Our Masjid')) out.masjidName = os.name;
+  if (os.address && !f.location.trim()) out.location = os.address;
+  if (os.timezone && !f.timezone) out.timezone = os.timezone;
+  if (os.latitude != null && !f.latitude.trim() && !f.longitude.trim()) {
+    out.latitude = String(os.latitude);
+    out.longitude = String(os.longitude);
+  }
+  return out;
+}
+
+/** The two coordinates as one value to compare and show, '' unless both are there. */
+const place = (lat: string | number | null | undefined, lng: string | number | null | undefined): string =>
+  String(lat ?? '').trim() && String(lng ?? '').trim() ? `${Number(lat)}, ${Number(lng)}` : '';
+
+/** Under a field OpenMasjidOS also knows: says the value came from there, or offers it. */
+function FromOs({ what, os, now, saved, onUse }: { what: string; os: string; now: string; saved: string; onUse: () => void }) {
+  if (!os || (os === now && os === saved)) return null;
+  return (
+    <p className="hint" style={{ marginBlockEnd: '0.6rem' }}>
+      <b>{what}:</b>{' '}
+      {os === now ? 'Filled in from OpenMasjidOS. It is kept when you save.' : (
+        <>OpenMasjidOS has “{os}”. <button type="button" className="btn btn--ghost btn--sm" aria-label={`Use this ${what.toLowerCase()}`} onClick={onUse}>Use this</button></>
+      )}
+    </p>
+  );
+}
+
 type EditorTab = 'general' | 'salah' | 'appearance' | 'during' | 'announce' | 'sharing';
 
 // `fullPage` is accepted (App passes it) but the editor is now always a full-page layout.
@@ -226,6 +271,15 @@ export function TimetableEditor({ state, tt, onClose, onSaved }: { state: AppSta
   // so per-day Iqamah changes (set in the calendar below) are verifiable before the day arrives.
   const [previewDate, setPreviewDate] = useState('');
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setF((p) => ({ ...p, [k]: v }));
+
+  // Only a timetable made a moment ago is filled in. One that is in use shows an offer beside each
+  // field instead, because its times and time zone are already on the screens.
+  const os = useMasjidProfile(state.omosBase);
+  const [isNew] = useState(() => new URLSearchParams(window.location.search).get('new') === '1');
+  useEffect(() => forgetParam('new'), []);
+  useEffect(() => {
+    if (os && isNew) setF((p) => fillFrom(p, os));
+  }, [os, isNew]);
 
   // The preview shows the design that is SET, and nothing else.
   //
@@ -571,7 +625,9 @@ export function TimetableEditor({ state, tt, onClose, onSaved }: { state: AppSta
           <Field label="Name (for you)" hint="A private label for this list — e.g. “Main hall” or “Women's section”. Never shown on screen."><input className="input" value={f.name} onChange={(e) => set('name', e.target.value)} /></Field>
           <Field label="Masjid name (on screen)" hint="Shown in the header. Tip: you can also click it in the preview above to edit it in place."><input className="input" value={f.masjidName} onChange={(e) => set('masjidName', e.target.value)} /></Field>
         </div>
+        <FromOs what="Masjid name" os={os?.name ?? ''} now={f.masjidName} saved={tt?.masjidName ?? ''} onUse={() => set('masjidName', os!.name)} />
         <Field label="Location (under the name)" hint="A subtitle under the masjid name, e.g. Lansdale, Pennsylvania. Leave blank to hide it."><input className="input" value={f.location} onChange={(e) => set('location', e.target.value)} /></Field>
+        <FromOs what="Location" os={os?.address ?? ''} now={f.location} saved={tt?.location ?? ''} onUse={() => set('location', os!.address)} />
       </div>
 
       <div className="card section">
@@ -599,6 +655,15 @@ export function TimetableEditor({ state, tt, onClose, onSaved }: { state: AppSta
           <Field label="Latitude" hint="Your masjid's latitude, e.g. 40.748222. Use the lookup link below if you're not sure."><input className="input" inputMode="decimal" value={f.latitude} onChange={(e) => set('latitude', e.target.value)} /></Field>
           <Field label="Longitude" hint="Your masjid's longitude, e.g. -73.891075."><input className="input" inputMode="decimal" value={f.longitude} onChange={(e) => set('longitude', e.target.value)} /></Field>
         </div>
+        {!f.linkedTo && (
+          <FromOs
+            what="Latitude and longitude"
+            os={place(os?.latitude, os?.longitude)}
+            now={place(f.latitude, f.longitude)}
+            saved={place(tt?.latitude, tt?.longitude)}
+            onUse={() => setF((p) => ({ ...p, latitude: String(os!.latitude), longitude: String(os!.longitude) }))}
+          />
+        )}
         <p className="hint" style={{ marginBlockStart: '-0.2rem', marginBlockEnd: '0.6rem' }}>
           Don't know yours?{' '}
           <a href="https://www.latlong.net/convert-address-to-lat-long.html" target="_blank" rel="noopener noreferrer">Look up your address →</a>
@@ -622,6 +687,9 @@ export function TimetableEditor({ state, tt, onClose, onSaved }: { state: AppSta
             </select>
           </Field>
         </div>
+        {!f.linkedTo && (
+          <FromOs what="Time zone" os={os?.timezone ?? ''} now={f.timezone} saved={tt?.timezone ?? ''} onUse={() => set('timezone', os!.timezone)} />
+        )}
       </div>
 
       <div className="card section">

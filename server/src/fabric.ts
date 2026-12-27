@@ -192,6 +192,62 @@ export async function siteInfo(): Promise<SiteInfo | null> {
   }
 }
 
+/** The masjid's own details, as OpenMasjidOS holds them. '' or null = not set there. */
+export interface MasjidProfile {
+  name: string;
+  address: string;
+  timezone: string;
+  latitude: number | null;
+  longitude: number | null;
+}
+
+/**
+ * Ask OpenMasjidOS for the masjid's name, address, time zone and coordinates, to OFFER in the
+ * timetable editor. Nothing here saves them: prayer times hang off the last three, so only a person
+ * pressing Save may. FAILS SOFT, as siteInfo does: an older platform (404) or any error → null.
+ */
+export async function masjidProfile(): Promise<MasjidProfile | null> {
+  if (!config.omosBaseUrl || !config.omosAppSecret) return null;
+  warnIfCleartextSecret();
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), 4000);
+  try {
+    const res = await fetch(`${config.omosBaseUrl}/api/fabric/masjid`, {
+      headers: { 'x-openmasjid-app-secret': config.omosAppSecret },
+      signal: ctrl.signal,
+      redirect: 'error',
+    });
+    if (!res.ok) return null;
+    const j = (await res.json()) as Record<string, unknown> | null;
+    if (j?.v !== 1) return null;
+    // One line, and no longer than the field it would go into (validate.ts).
+    const text = (v: unknown): string => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, 80) : '');
+    const { latitude: lat, longitude: lng } = j;
+    const placed = typeof lat === 'number' && typeof lng === 'number' && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
+    return {
+      name: text(j.name),
+      address: text(j.address),
+      timezone: knownZone(text(j.timezone)),
+      latitude: placed ? lat : null,
+      longitude: placed ? lng : null,
+    };
+  } catch (err) {
+    log.debug(`fabric masjid lookup failed: ${err instanceof Error ? err.message : err}`);
+    return null;
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+function knownZone(zone: string): string {
+  try {
+    if (zone) new Intl.DateTimeFormat('en-US', { timeZone: zone });
+    return zone;
+  } catch {
+    return '';
+  }
+}
+
 /** What OpenMasjidOS shows the public about how it looks. Presentation only, never an identity. */
 export type PlatformAppearance = Partial<Record<'theme' | 'wallpaper' | 'wallpaperImage' | 'accent' | 'lang', string>>;
 const APPEARANCE_KEYS = ['theme', 'wallpaper', 'wallpaperImage', 'accent', 'lang'] as const;
