@@ -56,7 +56,8 @@ without a session because the sign-in page uses it; it passes on five presentati
 
 `wallpaper: "none"` with `wallpaperImage: ""` is a plain background: one flat colour, and any saved picture is
 cleared. An answer that has a `theme` but no `wallpaper` means the same. `{}` means the platform could not be
-reached, and changes nothing. Without OpenMasjidOS the default is still Aurora.
+reached, and changes nothing. Without OpenMasjidOS plain is the default too.
+This is the control panel only: no screen reads it.
 
 ### 3. Notifications (implemented — keep it)
 

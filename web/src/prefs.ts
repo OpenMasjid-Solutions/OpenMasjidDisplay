@@ -31,7 +31,7 @@ export interface Prefs {
 const KEY = 'omd-prefs';
 const DEFAULTS: Prefs = {
   theme: 'system',
-  wallpaper: 'aurora',
+  wallpaper: 'none',
   wallpaperImage: '',
   // NOT `DEFAULT_ACCENT`. An empty accent means "nobody has told us one", and the difference
   // matters: `applyAccent` writes INLINE custom properties on <html>, which beat every
@@ -44,6 +44,8 @@ const DEFAULTS: Prefs = {
 };
 
 export const WALLPAPERS: Record<string, { label: string; preview: string }> = {
+  // One flat colour per theme, OpenMasjidOS's own, and what a panel starts with.
+  none: { label: 'Plain', preview: 'linear-gradient(135deg, #131416 50%, #ffffff 50%)' },
   aurora: { label: 'Aurora', preview: 'radial-gradient(circle at 30% 25%, #22D3EE, #0A1828 70%)' },
   ocean: { label: 'Ocean', preview: 'linear-gradient(150deg, #38BDF8, #2563EB 55%, #0a1838 100%)' },
   twilight: { label: 'Twilight', preview: 'linear-gradient(150deg, #C084FC, #7C3AED 55%, #0a0618 100%)' },
@@ -53,8 +55,6 @@ export const WALLPAPERS: Record<string, { label: string; preview: string }> = {
   forest: { label: 'Forest', preview: 'linear-gradient(150deg, #4ADE80, #15803D 55%, #04140e 100%)' },
   night: { label: 'Night', preview: 'linear-gradient(150deg, #60A5FA, #1E3A8A 55%, #02060f 100%)' },
   graphite: { label: 'Graphite', preview: 'linear-gradient(150deg, #64748B, #334155 55%, #0b0f17 100%)' },
-  // One flat colour per theme, the dashboard's own. What OpenMasjidOS sends once it has no wallpapers.
-  none: { label: 'Plain', preview: 'linear-gradient(135deg, #131416 50%, #ffffff 50%)' },
 };
 
 export function resolveTheme(theme: Prefs['theme']): 'dark' | 'light' {
@@ -83,7 +83,7 @@ function accentOf(): string {
 }
 
 export function applyWallpaper(id: string): void {
-  document.documentElement.setAttribute('data-wallpaper', WALLPAPERS[id] ? id : 'aurora');
+  document.documentElement.setAttribute('data-wallpaper', WALLPAPERS[id] ? id : DEFAULTS.wallpaper);
 }
 
 /** `#rrggbb` as an `rgba(...)` at `alpha`, for the accent's own tint. */

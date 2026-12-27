@@ -4,6 +4,7 @@
  *  background, an answer with no wallpaper is too, and no answer changes nothing. */
 import test, { beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 
 window.matchMedia = (() => ({ matches: false, addEventListener() {} })) as unknown as typeof window.matchMedia;
 const { prefsStore, fetchOmosAppearance } = await import('./prefs');
@@ -23,9 +24,12 @@ const answer = async (look: object) => {
 
 beforeEach(() => prefsStore.patch({ theme: 'dark', wallpaper: 'ocean', wallpaperImage: PHOTO, followOmos: true }));
 
-test('a panel nobody has handed a look to keeps the aurora', async () => {
+test('a panel on its own starts plain, and keeps a background somebody chose', async () => {
+  const startsWith = async (n: number) => ((await import(`./prefs?${n}`)) as typeof import('./prefs')).prefsStore.get().wallpaper;
+  prefsStore.patch({ wallpaper: 'aurora', followOmos: false });
+  assert.equal(await startsWith(1), 'aurora');
   localStorage.clear();
-  assert.equal(((await import(`./prefs?${'fresh'}`)) as typeof import('./prefs')).prefsStore.get().wallpaper, 'aurora');
+  assert.equal(await startsWith(2), 'none');
 });
 
 test('"none" is plain, in the address and through our server, and takes a saved picture off', async () => {
@@ -50,6 +54,12 @@ test('OpenMasjidOS not answering keeps the look there is', async () => {
 test('an older OpenMasjidOS still gets its wallpaper', async () => {
   await answer({ theme: 'dark', wallpaper: 'forest', wallpaperImage: '' });
   assert.equal(wallpaper(), 'forest');
+});
+
+test('a television’s page takes nothing from the control panel’s look', () => {
+  for (const f of ['./screen.tsx', '../screen.html']) {
+    assert.doesNotMatch(fs.readFileSync(new URL(f, import.meta.url), 'utf8'), /prefs|styles\/|data-wallpaper/, f);
+  }
 });
 
 test('taking the look out of the address leaves the link it came with', () => {

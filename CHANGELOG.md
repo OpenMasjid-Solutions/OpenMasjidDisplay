@@ -24,9 +24,10 @@ CLAUDE.md § *The changelog has two audiences*.
 - **Your masjid's details can come from OpenMasjidOS.** If its Masjid profile has your name, address, time zone
   or coordinates, a new timetable is filled in from there, and each field says so. On a timetable you already
   have nothing changes by itself: where the two differ you are offered **Use this**, and it counts once you save.
-- **A plain background.** If your OpenMasjidOS dashboard has no wallpaper, this control panel matches it with
-  one flat colour, and drops any picture it was still showing. You can also choose **Plain** yourself under
-  Settings → Appearance. The screens in your masjid keep their own look.
+- **A plain background.** This control panel now has one flat colour behind it instead of a picture, with or
+  without OpenMasjidOS. If your OpenMasjidOS dashboard has no wallpaper, the panel matches it and drops any
+  picture it was still showing. If you had already changed how the panel looks on your device, it stays that
+  way: choose **Plain** under Settings → Appearance. The screens in your masjid keep their own look.
 - **Manage slideshow pictures by message.** From `!display` you can now see a timetable's slideshow
   pictures as a numbered list, and remove some or all of them. Adding a picture by message works too, once
   OpenMasjidOS can pass the picture on. A donation QR slide you remove this way does not come back.
