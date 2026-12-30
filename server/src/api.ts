@@ -20,7 +20,7 @@ import {
   clearCookieHeader,
   isSecureRequest,
 } from './auth';
-import { probePlatform, omosInstall, notify, siteInfo, masjidProfile, platformAppearance, whatsappAvailability, whatsappGroups } from './fabric';
+import { probePlatform, omosInstall, notify, siteInfo, masjidProfile, platformAppearance, platformShell, whatsappAvailability, whatsappGroups } from './fabric';
 import { addQrSlide, fetchAppeals, forgetQrSlides, offerable, whyNothing } from './donationSlides';
 import { decideAnnounce, announceMessage, announceCaptionFor, type WhatsAppAnnouncer } from './whatsappAnnounce';
 import type { FabricCommands } from './fabricCommands';
@@ -1580,6 +1580,11 @@ export function createApi(deps: Deps) {
       // The masjid's details from OpenMasjidOS, for the timetable editor to offer. Read-only.
       if (pathname === '/api/masjid-profile' && method === 'GET') {
         return sendJson(res, 200, { masjid: await masjidProfile() });
+      }
+
+      // The dashboard's top bar, for ours. Not part of /api/state, which never waits for the platform.
+      if (pathname === '/api/shell' && method === 'GET') {
+        return sendJson(res, 200, { shell: await platformShell(), self: config.omosAppId || 'display' });
       }
 
       // ---- Donation QR slides (OpenMasjid Donations, over the Fabric) ------

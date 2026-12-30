@@ -248,6 +248,58 @@ function knownZone(zone: string): string {
   }
 }
 
+/** What the top bar shows of OpenMasjidOS: the masjid's name and the installed apps. */
+export interface PlatformShell {
+  masjidName: string;
+  apps: { id: string; name: string; running: boolean }[];
+}
+const SHELL_CACHE_MS = 15_000;
+let shellCache: { at: number; value: PlatformShell | null } = { at: 0, value: null };
+let shellInFlight: Promise<PlatformShell | null> | null = null;
+
+/** Ask OpenMasjidOS for its top bar. Every open panel asks, so they share one cached answer.
+ *  FAILS SOFT: the last answer we had, and null from a platform too old to know. */
+export async function platformShell(): Promise<PlatformShell | null> {
+  if (!config.omosBaseUrl || !config.omosAppSecret) return null;
+  if (shellCache.at && nowMs() - shellCache.at < SHELL_CACHE_MS) return shellCache.value;
+  shellInFlight ??= (async () => {
+    warnIfCleartextSecret();
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 4000);
+    let value = shellCache.value;
+    try {
+      const res = await fetch(`${config.omosBaseUrl}/api/fabric/shell`, {
+        headers: { 'x-openmasjid-app-secret': config.omosAppSecret },
+        signal: ctrl.signal,
+        redirect: 'error',
+      });
+      if (res.status === 404) value = null;
+      else if (res.ok) value = readShell(await res.json()) ?? value;
+    } catch (err) {
+      log.debug(`fabric shell lookup failed: ${err instanceof Error ? err.message : err}`);
+    } finally {
+      clearTimeout(t);
+      // Stamped on failure too, or an outage makes every open panel wait out its own timeout.
+      shellCache = { at: nowMs(), value };
+      shellInFlight = null;
+    }
+    return value;
+  })();
+  return shellInFlight;
+}
+
+/** The ids go into links, so anything that is not one is left out. */
+export function readShell(body: unknown): PlatformShell | null {
+  const j = body as Record<string, unknown> | null;
+  if (j?.v !== 1 || !Array.isArray(j.apps)) return null;
+  const text = (v: unknown, max: number): string => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '');
+  const apps = j.apps.slice(0, 60).flatMap((a: Record<string, unknown> | null) => {
+    if (typeof a?.id !== 'string' || !/^[a-z0-9][a-z0-9._-]{0,79}$/i.test(a.id)) return [];
+    return [{ id: a.id, name: text(a.name, 60) || a.id, running: a.running === true }];
+  });
+  return { masjidName: text(j.masjidName, 80), apps };
+}
+
 /** What OpenMasjidOS shows the public about how it looks. Presentation only, never an identity. */
 export type PlatformAppearance = Partial<Record<'theme' | 'wallpaper' | 'wallpaperImage' | 'accent' | 'lang', string>>;
 const APPEARANCE_KEYS = ['theme', 'wallpaper', 'wallpaperImage', 'accent', 'lang'] as const;
