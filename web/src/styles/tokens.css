@@ -5,7 +5,8 @@
  * first, then copy them here.
  *
  * Theme = data-theme="dark|light" on <html>. Accent = data-accent="cyan|teal|sky|violet|gold"
- * on <html> (prefs.ts). Everything else uses these variables only.
+ * on <html> (prefs.ts). Style = data-style="colorful|plain": plain is what the first rules here say,
+ * and colorful, near the end, changes it. Everything else uses these variables only.
  * server/src/panelContrast.test.ts measures the pairs that carry words.
  */
 
@@ -120,6 +121,49 @@
   --accent-dim: color-mix(in srgb, var(--accent) 38%, var(--bg));                     /* the unlit part of a ring */
 }
 
+/*
+ * Colorful: this app's own blue, and cards that are lighter than the page and lifted off it. Both
+ * attributes are named and these come last, so they win over the theme's and the accent's own rules.
+ */
+[data-theme="dark"][data-style="colorful"] {
+  --bg: #111316;
+  --surface-1: #1a1e24;
+  --surface-2: #232830;
+  --surface-3: #2e3540;
+  --row-hover: #21262e;
+  --line: #343b45;
+  --line-strong: #4d5663;
+  --control-line: #7b8694;
+  --accent: #5aa5f7; --accent-fill: #5aa5f7; --on-accent: #041326;
+  --accent-soft: color-mix(in srgb, var(--accent) 14%, var(--surface-1));
+  --card-shadow: 0 1px 2px rgb(0 0 0 / .28), 0 4px 12px rgb(0 0 0 / .16);
+}
+[data-theme="light"][data-style="colorful"] {
+  --bg: #f1f4f8;
+  --surface-1: #ffffff;
+  --surface-2: #e6ebf1;
+  --surface-3: #ffffff;
+  --row-hover: #f5f8fb;
+  --line: #cdd4dd;
+  --line-strong: #a7b1be;
+  --control-line: #737f8e;
+  --accent: #1f66c0; --accent-fill: #1f66c0; --on-accent: #ffffff;
+  --accent-soft: color-mix(in srgb, var(--accent) 11%, var(--surface-1));
+  --card-shadow: 0 1px 3px rgb(15 23 42 / .06), 0 2px 6px rgb(15 23 42 / .04);
+}
+[data-theme][data-style="colorful"] {
+  --row-selected: var(--accent-soft);
+  --accent-border: color-mix(in srgb, var(--accent) 36%, var(--line));
+  --accent-tint: color-mix(in srgb, var(--accent) 14%, var(--surface-1));
+  --accent-header-bg: linear-gradient(135deg, var(--accent-tint), var(--surface-1) 65%);
+  --card-bg: var(--surface-1);
+  --field-bg: var(--bg);
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-card: 12px;
+}
+[dir="rtl"][data-theme][data-style="colorful"] { --accent-header-bg: linear-gradient(225deg, var(--accent-tint), var(--surface-1) 65%); }
+
 :root {
   /* Blocks with white text on them, same in both themes */
   --ok-solid: #1f7f3e; --warn-solid: #a5650a; --bad-solid: #b8383e; --on-solid: #ffffff;
@@ -152,6 +196,12 @@
   --r-xs: 3px;  /* checkbox, status blocks */
   --r-sm: 4px;  /* inputs, buttons, tags, bordered cards */
   --r-md: 8px;  /* panel cards, tiles, popovers */
+  --r-card: 4px; /* bordered cards */
+
+  /* A card is the page's own colour with a line round it, and a field on it is a shade off. Colorful turns that round. */
+  --card-bg: var(--bg);
+  --field-bg: var(--surface-1);
+  --card-shadow: none;
 
   /* Motion */
   --t-fast: 120ms;

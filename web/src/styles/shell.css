@@ -29,7 +29,7 @@
 /* ── Top bar ───────────────────────────────────────────── */
 .c-topbar {
   grid-area: top; position: relative; z-index: 30;
-  /* The name is in the middle, and gives way to the tabs and then to the tray. */
+  /* The name is in the middle, and gives way to the tabs and to the tray. */
   display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(0, max-content) minmax(max-content, 1fr);
   border-block-end: 1px solid var(--line); background: var(--surface-2);
 }
@@ -47,9 +47,11 @@
   min-inline-size: 44px; padding-inline: 12px; color: var(--text-2); white-space: nowrap;
 }
 .c-apptab:hover { background: color-mix(in srgb, var(--bg) 40%, transparent); }
-.c-apptab--on, .c-apptab--on:hover { background: var(--bg); color: var(--accent); font-size: var(--fs-app); }
+.c-apptab--on, .c-apptab--on:hover { background: var(--bg); color: var(--accent); }
+.c-apptab--home { font-size: var(--fs-app); }
 .c-apptab > .c-dot { position: absolute; inset-block-end: 9px; inset-inline-end: 9px; }
 .c-dot { flex: none; inline-size: 6px; block-size: 6px; border-radius: 50%; background: var(--off); }
+.c-dot--off { background: var(--off); }
 .c-dot--ok { background: var(--ok); }
 .c-masjid { grid-column: 2; align-self: center; padding-inline: 16px; overflow: hidden; color: var(--text-1); font-size: var(--fs-title); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .c-tray { grid-column: 3; justify-self: end; display: flex; align-items: center; gap: var(--pad); padding-inline: 16px; }
@@ -59,12 +61,44 @@
 .c-clock__time { color: var(--text-1); font-weight: 600; }
 .c-clock__date { color: var(--text-3); font-size: var(--fs-mini); }
 
+/* The search: a round button, and a box where there is room for one. */
+.c-find__open > :is(span, kbd) { display: none; }
+.c-find__open kbd { margin-inline-start: auto; padding-inline: 6px; border: 1px solid var(--line-strong); border-radius: var(--r-xs); font: var(--fs-mini)/1.5 var(--font); }
+@media (min-width: 1200px) { .c-apptabs { max-inline-size: calc(100vw - 800px); } }
+@media (min-width: 1200px) and (pointer: fine) {
+  .c-roundbtn.c-find__open {
+    display: flex; align-items: center; gap: var(--gap); inline-size: 200px; block-size: var(--control-h); padding-inline: var(--gap);
+    border: 1px solid var(--control-line); border-radius: 999px; background: var(--bg); color: var(--text-3);
+  }
+  .c-roundbtn.c-find__open:hover { color: var(--text-1); }
+  .c-find__open > :is(span, kbd) { display: block; }
+}
+.c-find__bar { display: flex; align-items: center; gap: var(--gap); padding-inline: var(--pad) var(--gap); }
+.c-find__bar input {
+  flex: 1; min-inline-size: 0; block-size: calc(var(--control-h) + var(--pad)); padding: 0; border: 0; background: none;
+  color: var(--text-1); font: inherit; font-size: 16px; /* a phone zooms in on a box with smaller letters */
+}
+.c-find__bar input::placeholder { color: var(--text-4); opacity: 1; }
+/* A line under the bar instead of a ring: the ring is for the result that Enter opens. */
+.c-find__bar input:focus-visible { outline: none; }
+.c-find__bar:has(input:focus-visible) { box-shadow: inset 0 -2px var(--accent); }
+/* Half the window: on a phone the rest is its keyboard. */
+.c-find__list { max-block-size: 50vh; max-block-size: 50dvh; padding: var(--gap); border-block-start: 1px solid var(--line); overflow-y: auto; scrollbar-width: thin; }
+.c-find__title { padding: var(--gap); color: var(--text-4); font-size: var(--fs-small); font-weight: 600; }
+.c-find__option { display: flex; align-items: center; gap: var(--pad); min-block-size: 44px; padding: 4px var(--gap); border-radius: var(--r-sm); color: var(--text-1); scroll-margin-block: 40px; cursor: pointer; }
+.c-find__option:hover { background: var(--row-hover); }
+.c-find__option[aria-selected='true'] { outline: 2px solid var(--accent); outline-offset: -2px; background: var(--row-selected); }
+.c-find__option > svg { flex: none; }
+.c-find__option > span { min-inline-size: 0; overflow-wrap: anywhere; }
+.c-find__option small { display: block; color: var(--text-3); font-size: var(--fs-small); }
+.c-find__note { padding: var(--pad); border-block-start: 1px solid var(--line); }
+
 .c-account { position: relative; }
 .c-roundbtn { display: grid; place-items: center; inline-size: 28px; block-size: 28px; border-radius: 50%; background: var(--bg); color: var(--text-2); }
 .c-roundbtn:hover { color: var(--text-1); }
 .c-menu {
   position: absolute; inset-inline-end: 0; inset-block-start: calc(100% + 8px); z-index: 50; min-inline-size: 220px; padding: 6px; white-space: nowrap;
-  border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--bg); box-shadow: var(--shadow-pop);
+  border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--card-bg); box-shadow: var(--shadow-pop);
 }
 .c-menu__item { display: flex; align-items: center; gap: 10px; inline-size: 100%; min-block-size: 32px; padding-inline: 10px; border-radius: var(--r-sm); color: var(--text-2); text-align: start; }
 .c-menu__item:hover { background: var(--surface-2); }
@@ -97,7 +131,7 @@
 /* Filters. Closed, the column slides out past the edge and only its handle is left. */
 .c-filters { position: relative; flex: none; inline-size: var(--filter-w); border-inline-end: 1px solid var(--line); transition: margin-inline-start var(--t-panel) var(--ease); }
 .c-filters[data-open='false'] { margin-inline-start: calc(var(--filter-w) * -1); }
-.c-filters__body { block-size: 100%; overflow-y: auto; padding: 14px var(--pad); background: var(--bg); }
+.c-filters__body { block-size: 100%; overflow-y: auto; padding: 14px var(--pad); background: var(--card-bg); }
 /* Out of reach of Tab, once it has slid away. */
 .c-filters[data-open='false'] .c-filters__body { visibility: hidden; transition: visibility 0s var(--t-panel); }
 .c-filters__handle {
@@ -117,7 +151,7 @@
 .c-table { inline-size: 100%; border-collapse: collapse; white-space: nowrap; }
 .c-table thead { position: sticky; inset-block-start: 0; z-index: 2; }
 .c-table th {
-  block-size: 32px; padding: 0; padding-inline-end: var(--pad); background: var(--bg);
+  block-size: 32px; padding: 0; padding-inline-end: var(--pad); background: var(--card-bg);
   box-shadow: inset 0 -1px var(--line-strong); /* a border would scroll away under the header */
   color: var(--text-1); font-weight: 600; text-align: start;
 }
@@ -177,17 +211,38 @@
 .settings-pane { min-inline-size: 0; overflow-y: auto; padding: 0 16px 24px; }
 .settings-pane > * { max-inline-size: 760px; }
 /* Stays in view while the card it belongs to is. */
-.c-savebar { position: sticky; inset-block-end: -24px; z-index: 4; display: flex; justify-content: flex-end; gap: var(--gap); margin: 14px -16px -14px; padding: 12px 16px; border-block-start: 1px solid var(--line); background: var(--bg); }
+.c-savebar { position: sticky; inset-block-end: -24px; z-index: 4; display: flex; justify-content: flex-end; gap: var(--gap); margin: 14px -16px -14px; padding: 12px 16px; border-block-start: 1px solid var(--line); border-end-start-radius: var(--r-card); border-end-end-radius: var(--r-card); background: var(--card-bg); }
+
+/* ── Colorful ──────────────────────────────────────────── */
+/* Where this app's own colour goes, and what is lifted off the page. The colours are in tokens.css. */
+[data-style='colorful'] .c-apptab--on { background: var(--accent-soft); box-shadow: inset 0 -2px var(--accent); }
+[data-style='colorful'] .c-rail__item[aria-current='page']::before {
+  content: ''; position: absolute; inset: 3px 5px; z-index: -1; border-radius: var(--r-sm); background: var(--accent-soft);
+}
+[data-style='colorful'] .c-rail__item[aria-current='page']::after {
+  content: ''; position: absolute; inset-block: 11px; inset-inline-start: 0; inline-size: 3px; border-radius: 3px; background: var(--accent);
+}
+[data-style='colorful'] .c-page__head { margin-block: 16px 12px; padding: 14px 16px; }
+[data-style='colorful'] :is(.c-page__head, .editor-bar) { border: 1px solid var(--accent-border); background: var(--accent-header-bg); }
+[data-style='colorful'] .c-page__head { border-inline-start: 3px solid var(--accent); border-radius: var(--r-card); box-shadow: var(--card-shadow); }
+[data-style='colorful'] .editor-bar { border-width: 0 0 1px; }
+[data-style='colorful'] .c-list { border: 1px solid var(--line); border-radius: var(--r-card); background: var(--card-bg); box-shadow: var(--card-shadow); overflow: clip; }
+[data-style='colorful'] .c-table :is(th, td):first-child { padding-inline-start: 14px; }
+[data-style='colorful'] .c-table tbody tr:last-child td { border-block-end: 0; }
+[data-style='colorful'] .c-card { border: 1px solid var(--line); box-shadow: var(--card-shadow); }
+[data-style='colorful'] :is(.c-seg button[aria-pressed='true'], .settings-nav__item.is-active, .tt-tab.is-active) { background: var(--accent-soft); }
 
 /* ── Phones ────────────────────────────────────────────── */
 @media (max-width: 1199.98px) {
-  .c-topbar { grid-template-columns: minmax(0, 1fr) 0 max-content; }
-  .c-masjid { display: none; }
+  /* The name has what is free between the tabs and the tray, and goes where that is too little to say anything. */
+  .c-topbar { grid-template-columns: minmax(0, max-content) minmax(0, 1fr) max-content; }
+  .c-masjid { container-type: inline-size; text-align: center; }
+  @container (max-width: 79.98px) { .c-masjid > bdi { display: none; } }
 }
 @media (max-width: 899.98px) {
   .c-shell { grid-template: 'top' var(--topbar-h) 'say' auto 'main' minmax(0, 1fr) 'rail' 56px / minmax(0, 1fr); }
   .c-shell--one { grid-template: 'top' var(--topbar-h) 'main' minmax(0, 1fr) / minmax(0, 1fr); }
-  .c-apptab--home, .c-apptabs { display: none; }
+  .c-apptab--home, .c-apptabs, .c-masjid, .c-clock { display: none; }
   .c-brand { padding-inline: 12px 8px; }
   .c-tray { gap: 6px; padding-inline: 4px 6px; }
   .c-rail { flex-direction: row; padding: 0; border-inline-end: 0; border-block-start: 1px solid var(--line); }

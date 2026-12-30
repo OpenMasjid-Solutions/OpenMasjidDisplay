@@ -443,8 +443,18 @@ export interface AppState {
   serverNow: number;
 }
 
+/** The dashboard's clock. An empty timezone is the browser's own. */
+export interface ClockLook {
+  show: boolean;
+  hour24: boolean;
+  timezone: string;
+}
+
 /** What the dashboard's own top bar shows, so ours can match it. */
 export interface PlatformShell {
+  /** both left out by an OpenMasjidOS too old to say */
+  style?: 'colorful' | 'plain';
+  clock?: ClockLook;
   masjidName: string;
   apps: { id: string; name: string; running: boolean }[];
 }

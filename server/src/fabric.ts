@@ -248,8 +248,25 @@ function knownZone(zone: string): string {
   }
 }
 
+/** The dashboard's look beyond its theme. Left out by an OpenMasjidOS too old to say. */
+interface PlatformLook {
+  style?: 'colorful' | 'plain';
+  /** timezone '' = the browser's own */
+  clock?: { show: boolean; hour24: boolean; timezone: string };
+}
+
+function readLook(j: Record<string, unknown> | null): PlatformLook {
+  const out: PlatformLook = {};
+  if (j?.style === 'colorful' || j?.style === 'plain') out.style = j.style;
+  const c = j?.clock as Record<string, unknown> | null | undefined;
+  if (c && typeof c === 'object') {
+    out.clock = { show: c.show !== false, hour24: c.hour24 === true, timezone: typeof c.timezone === 'string' ? knownZone(c.timezone) : '' };
+  }
+  return out;
+}
+
 /** What the top bar shows of OpenMasjidOS: the masjid's name and the installed apps. */
-export interface PlatformShell {
+export interface PlatformShell extends PlatformLook {
   masjidName: string;
   apps: { id: string; name: string; running: boolean }[];
 }
@@ -297,11 +314,11 @@ export function readShell(body: unknown): PlatformShell | null {
     if (typeof a?.id !== 'string' || !/^[a-z0-9][a-z0-9._-]{0,79}$/i.test(a.id)) return [];
     return [{ id: a.id, name: text(a.name, 60) || a.id, running: a.running === true }];
   });
-  return { masjidName: text(j.masjidName, 80), apps };
+  return { masjidName: text(j.masjidName, 80), apps, ...readLook(j) };
 }
 
 /** What OpenMasjidOS shows the public about how it looks. Presentation only, never an identity. */
-export type PlatformAppearance = Partial<Record<'theme' | 'wallpaper' | 'wallpaperImage' | 'accent' | 'lang', string>>;
+export type PlatformAppearance = Partial<Record<'theme' | 'wallpaper' | 'wallpaperImage' | 'accent' | 'lang', string>> & PlatformLook;
 const APPEARANCE_KEYS = ['theme', 'wallpaper', 'wallpaperImage', 'accent', 'lang'] as const;
 const APPEARANCE_CACHE_MS = 20_000;
 let appearanceCache: { at: number; value: PlatformAppearance } = { at: 0, value: {} };
@@ -327,7 +344,7 @@ export async function platformAppearance(): Promise<PlatformAppearance> {
       const res = await fetch(`${config.omosBaseUrl}/api/public/appearance`, { signal: ctrl.signal, redirect: 'error' });
       if (res.ok) {
         const j = (await res.json()) as Record<string, unknown> | null;
-        value = {};
+        value = readLook(j);
         for (const k of APPEARANCE_KEYS) if (typeof j?.[k] === 'string') value[k] = (j[k] as string).slice(0, 2048);
       }
     } catch (err) {

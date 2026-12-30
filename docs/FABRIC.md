@@ -163,7 +163,7 @@ only**; the `v` field is a version for forward-compat.
 > **Security:** the fragment is **not a trust channel** — anyone can hand a user a
 > link with a crafted `#omos=…`. Never put a token, identity, or any security-relevant
 > value in it (presentation only). Apps must sanitize what they read (OpenMasjid Display
-> takes only a known theme, a known accent and a language from it).
+> takes only a known theme, style and accent, a clock and a language from it).
 
 ### A2. Live read endpoint (optional — for live theme changes without reopening)
 

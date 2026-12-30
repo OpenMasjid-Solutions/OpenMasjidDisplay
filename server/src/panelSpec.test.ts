@@ -131,6 +131,7 @@ test('the panel asks the internet for nothing', () => {
     'web/src/prefs.ts',
     'web/src/shell.tsx',
     'web/src/console.tsx',
+    'web/src/find.tsx',
   ].filter((p) => fs.existsSync(path.join(ROOT, p)));
   const hits: string[] = [];
   for (const file of SOURCES) {

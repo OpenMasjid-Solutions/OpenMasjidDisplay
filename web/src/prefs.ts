@@ -1,15 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 OpenMasjid-Solutions
 /**
- * How this panel looks, per browser (theme, accent and text direction), kept in localStorage and
+ * How this panel looks, per browser (theme, style, accent, clock and text direction), kept in localStorage and
  * applied live. This is NOT masjid config: under OpenMasjidOS it follows the dashboard's own look,
  * handed over by the OpenMasjidOS Fabric. See docs/FABRIC.md.
  */
 import { useEffect, useSyncExternalStore } from 'react';
 import { withBase } from './base';
+import type { ClockLook, PlatformShell } from './types';
 
 export interface Prefs {
   theme: 'system' | 'dark' | 'light';
+  /** 'colorful' is this app's own blue and raised cards; 'plain' is neutral, in the dashboard's accent. */
+  style: 'colorful' | 'plain';
+  /** The top bar's clock, as the dashboard shows its own. */
+  clock: ClockLook;
   /** The dashboard's accent colour: one of tokens.css's five, or '' for its default. */
   accent: string;
   /** BCP-47 language the dashboard is in — we use it only to decide text direction. */
@@ -21,6 +26,8 @@ export interface Prefs {
 const KEY = 'omd-prefs';
 const DEFAULTS: Prefs = {
   theme: 'system',
+  style: 'colorful',
+  clock: { show: true, hour24: false, timezone: '' },
   accent: '',
   lang: 'en',
   followOmos: true,
@@ -35,6 +42,10 @@ export function resolveTheme(theme: Prefs['theme']): 'dark' | 'light' {
 
 export function applyTheme(theme: Prefs['theme']): void {
   document.documentElement.setAttribute('data-theme', resolveTheme(theme));
+}
+
+export function applyStyle(style: Prefs['style']): void {
+  document.documentElement.setAttribute('data-style', style);
 }
 
 /** The accents tokens.css has rules for. A Set: the word comes from a link, and an object would answer to "toString". */
@@ -78,13 +89,23 @@ function normTheme(v: unknown): Prefs['theme'] {
  *  left alone, and `logo` too: the panel shows the masjid's own from its own settings. */
 interface OmosAppearance {
   theme?: string;
+  style?: string;
+  /** `style`, as the short form in the address */
+  s?: string;
+  clock?: Partial<ClockLook> | null;
   accent?: string;
   lang?: string;
 }
 
+const isStyle = (v: unknown): v is Prefs['style'] => v === 'colorful' || v === 'plain';
+const normClock = (c: Partial<ClockLook>): ClockLook => ({ show: c.show !== false, hour24: c.hour24 === true, timezone: String(c.timezone ?? '') });
+
 function appearancePatch(p: OmosAppearance): Partial<Prefs> {
   const out: Partial<Prefs> = {};
   if (p.theme != null) out.theme = normTheme(p.theme);
+  const style = p.style ?? p.s;
+  if (isStyle(style)) out.style = style;
+  if (p.clock && typeof p.clock === 'object') out.clock = normClock(p.clock);
   if (typeof p.accent === 'string' && p.accent) out.accent = p.accent;
   if (typeof p.lang === 'string' && p.lang) out.lang = p.lang;
   return out;
@@ -95,15 +116,17 @@ function appearancePatch(p: OmosAppearance): Partial<Prefs> {
 function readOmosFragment(): OmosAppearance | null {
   const m = location.hash.match(/omos=([^&]+)/);
   if (!m) return null;
-  const rest = location.hash.slice(1).split('&').filter((part) => !part.startsWith('omos=')).join('&');
+  // The style may also stand beside it, as `&s=plain`.
+  const beside = /[#&]s=(colorful|plain)(?=&|$)/.exec(location.hash)?.[1];
+  const rest = location.hash.slice(1).split('&').filter((part) => !part.startsWith('omos=') && part !== `s=${beside}`).join('&');
   history.replaceState(null, '', location.pathname + location.search + (rest && `#${rest}`));
   try {
     let b64 = m[1].replace(/-/g, '+').replace(/_/g, '/');
     b64 += '='.repeat((4 - (b64.length % 4)) % 4);
     const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
-    return JSON.parse(new TextDecoder().decode(bytes)) as OmosAppearance;
+    return { s: beside, ...(JSON.parse(new TextDecoder().decode(bytes)) as OmosAppearance) };
   } catch {
-    return null;
+    return beside ? { s: beside } : null;
   }
 }
 
@@ -114,6 +137,8 @@ function load(): Prefs {
     // Only what is still used: an older version kept a background picture here, which can be megabytes.
     return {
       theme: normTheme(saved.theme),
+      style: isStyle(saved.style) ? saved.style : DEFAULTS.style,
+      clock: normClock(saved.clock ?? DEFAULTS.clock),
       accent: String(saved.accent ?? DEFAULTS.accent),
       lang: String(saved.lang ?? DEFAULTS.lang),
       followOmos: saved.followOmos !== false,
@@ -144,6 +169,7 @@ export const prefsStore = {
     state = { ...state, ...part };
     persist();
     if (part.theme !== undefined) applyTheme(state.theme);
+    if (part.style !== undefined) applyStyle(state.style);
     if (part.accent !== undefined) applyAccent(state.accent);
     if (part.lang !== undefined) applyLang(state.lang);
     for (const l of listeners) l();
@@ -158,6 +184,7 @@ export const prefsStore = {
       persist();
     }
     applyTheme(state.theme);
+    applyStyle(state.style);
     applyAccent(state.accent);
     applyLang(state.lang);
     window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => {
@@ -170,6 +197,17 @@ export function usePrefs(): Prefs {
   return useSyncExternalStore(prefsStore.subscribe, prefsStore.get, prefsStore.get);
 }
 
+/** Once the dashboard's top bar has said its style and clock, only it is believed: the two answers are
+ *  kept for different times on the way here, and an older one would flip a change back. */
+let shellLook: Partial<Prefs> = {};
+
+/** The style and clock that came with the dashboard's top bar. The clock is always the dashboard's; the
+ *  style is only while this panel matches it. */
+export function adoptShell({ style, clock }: PlatformShell): void {
+  shellLook = { ...(clock && { clock: normClock(clock) }), ...(isStyle(style) && { style }) };
+  prefsStore.patch(state.followOmos ? shellLook : clock ? { clock: normClock(clock) } : {});
+}
+
 /** One-shot pull of OpenMasjidOS's current appearance (the A2 endpoint), through our own server:
  *  this page is https and the platform's own address is not, so a browser blocks asking it. */
 export async function fetchOmosAppearance(): Promise<void> {
@@ -177,7 +215,7 @@ export async function fetchOmosAppearance(): Promise<void> {
     const res = await fetch(withBase('/api/appearance'), { credentials: 'omit' });
     if (!res.ok) return;
     if (!prefsStore.get().followOmos) return;
-    prefsStore.patch(appearancePatch((await res.json()) as OmosAppearance));
+    prefsStore.patch({ ...appearancePatch((await res.json()) as OmosAppearance), ...shellLook });
   } catch {
     /* server unreachable — keep the current look */
   }

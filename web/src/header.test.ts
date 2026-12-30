@@ -66,7 +66,8 @@ test('at every width the clock is one line, the top bar and the rail fit, and no
   const frames = Object.entries(hosts).flatMap(([host, html]) =>
     [320, 390, 480, 820, 1024, 1440].flatMap((w) => (['ltr', 'rtl'] as const).map((dir) => {
       const theme = dir === 'rtl' ? 'light' : 'dark';
-      const doc = `<!doctype html><html dir="${dir}" data-theme="${theme}"><style>${css} * { font-family: Verdana, "DejaVu Sans", sans-serif !important; }</style><body><div id="root">${html}</div></body></html>`;
+      const style = w % 20 ? 'plain' : 'colorful';
+      const doc = `<!doctype html><html dir="${dir}" data-theme="${theme}" data-style="${style}"><style>${css} * { font-family: Verdana, "DejaVu Sans", sans-serif !important; }</style><body><div id="root">${html}</div></body></html>`;
       return `<iframe id="${host} ${w} ${dir}" style="width:${w}px;height:800px;border:0" srcdoc="${doc.replace(/&/g, '&amp;').replace(/"/g, '&quot;')}"></iframe>`;
     })));
   // Runs in the page, on load, once every frame has been laid out.
@@ -78,7 +79,10 @@ test('at every width the clock is one line, the top bar and the rail fit, and no
       const page = d.querySelector('.c-page__content') || d.querySelector('.c-main');
       const start = box('.c-topbar__start'), tray = box('.c-tray');
       return {
-        id: f.id, time: box('.c-clock__time').height, date: box('.c-clock__date').height, bar: bar.height,
+        id: f.id, wide: f.clientWidth >= 900, name: d.querySelector('.c-masjid') ? box('.c-masjid').width : null, tab: d.querySelector('.c-apptabs') ? box('.c-apptab--on').width : null,
+        off: d.querySelector('.c-masjid') ? Math.abs(box('.c-masjid').left + box('.c-masjid').width / 2 - f.clientWidth / 2) : 0,
+        beside: d.querySelector('.c-masjid') ? Math.min(Math.abs(box('.c-masjid').left - start.right), Math.abs(box('.c-masjid').right - start.left)) : 0,
+        time: box('.c-clock__time').height, date: box('.c-clock__date').height, bar: bar.height,
         over: Math.max(d.documentElement.scrollWidth - f.clientWidth, page.scrollWidth - page.clientWidth),
         fits: [...d.querySelectorAll('.c-brand, .c-tray > *, .c-topbar .pill')].filter(seen).every((e) => inside(e.getBoundingClientRect(), bar)),
         apart: d.dir === 'rtl' ? start.left >= tray.right - 1 : start.right <= tray.left + 1,
@@ -97,12 +101,17 @@ test('at every width the clock is one line, the top bar and the rail fit, and no
       '--dump-dom', `file:///${page.replace(/\\/g, '/').replace(/^\//, '')}`,
     ], { timeout: 25_000, maxBuffer: 64 * 1024 * 1024 });
     const got = JSON.parse(/<title>(\[.*?\])<\/title>/.exec(stdout)?.[1] ?? '[]') as
-      { id: string; time: number; date: number; bar: number; over: number; fits: boolean; apart: boolean; rail: boolean }[];
+      { id: string; wide: boolean; name: number | null; tab: number | null; off: number; beside: number; time: number; date: number; bar: number; over: number; fits: boolean; apart: boolean; rail: boolean }[];
     assert.equal(got.length, frames.length, 'every width was measured');
     for (const g of got) {
       const why = JSON.stringify(g);
-      assert.ok(g.time > 0 && g.time <= 24, `the time wrapped: ${why}`);
-      assert.ok(g.date > 0 && g.date <= 18, `the date wrapped or is missing: ${why}`);
+      // A phone has its own clock, and the dashboard's bar leaves both of these out there too.
+      assert.ok(g.wide ? g.time > 0 && g.time <= 24 : !g.time, `the time wrapped, or is on a phone: ${why}`);
+      assert.ok(g.wide ? g.date > 0 && g.date <= 18 : !g.date, `the date wrapped, or is on a phone: ${why}`);
+      if (g.name !== null) assert.ok(g.wide ? g.name >= 80 : !g.name, `the masjid's name: ${why}`);
+      // In the middle of a wide bar, or as near to it as the tabs let a long name be.
+      if (g.id.startsWith('omos 1440')) assert.ok(g.off <= 1 || g.beside <= 1, `the name is not in the middle: ${why}`);
+      if (g.tab !== null) assert.equal(g.tab, g.wide ? 44 : 0, `this app's tab: ${why}`);
       assert.ok(g.bar <= 51, `the header grew: ${why}`);
       assert.ok(g.over <= 0, `something is wider than the page: ${why}`);
       assert.ok(g.fits && g.apart, `the top bar does not fit: ${why}`);

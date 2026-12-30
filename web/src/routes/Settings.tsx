@@ -155,6 +155,15 @@ function AppearancePanel({ state }: { state: AppState }) {
               ))}
             </div>
           </Field>
+          <Field label="Style" hint="Colorful gives this panel its own blue and raised cards. Plain is neutral." inlineHint>
+            <div className="chips">
+              {(['colorful', 'plain'] as const).map((s) => (
+                <button key={s} type="button" aria-pressed={prefs.style === s} className={`chip${prefs.style === s ? ' is-active' : ''}`} onClick={() => prefsStore.patch({ style: s, followOmos: false })}>
+                  {s === 'plain' ? 'Plain' : 'Colorful'}
+                </button>
+              ))}
+            </div>
+          </Field>
         </div>
       )}
     </Card>

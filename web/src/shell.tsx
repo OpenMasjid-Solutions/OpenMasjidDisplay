@@ -5,8 +5,9 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { api } from './api';
 import { dashboardPage, dashboardUrl, withBase } from './base';
 import { useCaps } from './capabilities';
-import type { Tab } from './jump';
-import { prefsStore, resolveTheme, usePrefs } from './prefs';
+import { Search } from './find';
+import type { Jump, Tab } from './jump';
+import { adoptShell, prefsStore, resolveTheme, usePrefs } from './prefs';
 import type { AppState, PlatformShell } from './types';
 import {
   IconCalendar, IconCamera, IconClock, IconCog, IconHome, IconMoon, IconPower, IconScreen, IconSparkle, IconSun, IconUser,
@@ -15,7 +16,7 @@ import {
 
 declare const __APP_VERSION__: string;
 
-const PAGES: { id: Tab; label: string; Icon: (p: { size?: number }) => JSX.Element }[] = [
+export const PAGES: { id: Tab; label: string; Icon: (p: { size?: number }) => JSX.Element }[] = [
   { id: 'screens', label: 'Screens', Icon: IconScreen },
   { id: 'timetables', label: 'Timetables', Icon: IconClock },
   { id: 'sources', label: 'Media', Icon: IconCamera },
@@ -79,7 +80,7 @@ const SYMBOLS = new Map<string, ReactNode>([
 const box = <path d="M10 1.75l7.25 4.1v8.3L10 18.25l-7.25-4.1v-8.3zM2.75 5.85L10 10l7.25-4.15M10 10v8.25" />;
 
 /** A copy the masjid added itself counts too: `custom-openmasjid-kiosk-2` is a kiosk. Anything else is a box. */
-function AppIcon({ id, size = 20 }: { id: string; size?: number }) {
+export function AppIcon({ id, size = 20 }: { id: string; size?: number }) {
   const known = id.replace(/^(?:(?:custom|community)-)?openmasjid-/, '').replace(/-\d+$/, '');
   return (
     <svg
@@ -108,14 +109,29 @@ function HostPill() {
   );
 }
 
+/** As the dashboard's own clock writes it (components/Clock.tsx). */
+export function clockText(now: Date, hour24: boolean, timezone: string): { time: string; date: string } {
+  const write = (timeZone?: string) => ({
+    time: now.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', hour12: !hour24, timeZone }),
+    date: now.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', timeZone }),
+  });
+  try {
+    return write(timezone || undefined);
+  } catch {
+    return write(); // a zone this browser does not know
+  }
+}
+
 function Clock() {
+  const { show, hour24, timezone } = usePrefs().clock;
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
-    const iv = setInterval(() => setNow(new Date()), 30_000);
+    if (!show) return;
+    const iv = setInterval(() => setNow(new Date()), 1000);
     return () => clearInterval(iv);
-  }, []);
-  const time = now.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
-  const date = now.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+  }, [show]);
+  if (!show) return null;
+  const { time, date } = clockText(now, hour24, timezone);
   return (
     <div className="c-clock">
       <span className="c-clock__time">{time}</span>
@@ -130,7 +146,10 @@ function usePlatformShell(omosBase: string) {
   useEffect(() => {
     if (!omosBase) return;
     // A failed ask keeps the tabs there are.
-    const ask = () => void api.shell().then((r) => setGot({ shell: r.shell ?? null, self: r.self || 'display' }), () => {});
+    const ask = () => void api.shell().then((r) => {
+      if (r.shell) adoptShell(r.shell);
+      setGot({ shell: r.shell ?? null, self: r.self || 'display' });
+    }, () => {});
     ask();
     const iv = setInterval(ask, 30_000);
     window.addEventListener('focus', ask);
@@ -143,15 +162,16 @@ function usePlatformShell(omosBase: string) {
 }
 
 /** Every link here stays in this tab, as the dashboard's own do. A stopped app's /open/<id> page offers to start it. */
-export function TopBar({ state, onSettings, onWhatsNew }: { state: AppState | null; onSettings?: () => void; onWhatsNew?: () => void }) {
+export function TopBar({ state, onGo, onWhatsNew }: { state: AppState | null; onGo?: (to: Jump) => void; onWhatsNew?: () => void }) {
   const omosBase = state?.omosBase ?? '';
   const home = dashboardUrl(omosBase);
   const { shell, self } = usePlatformShell(omosBase);
   const apps = shell?.apps ?? [];
   const tabs = apps.some((a) => a.id === self) ? apps : [...apps, { id: self, name: 'Display', running: true }];
+  // Under OpenMasjidOS it is the dashboard's name for the masjid or nothing, so every app says the same.
   // "Our Masjid" is the name a timetable has before anybody gives it one.
   const named = state?.timetables[0]?.masjidName?.trim();
-  const masjid = shell?.masjidName || (named === 'Our Masjid' ? '' : named);
+  const masjid = home ? shell?.masjidName : named === 'Our Masjid' ? '' : named;
 
   return (
     <header className="c-topbar">
@@ -161,15 +181,19 @@ export function TopBar({ state, onSettings, onWhatsNew }: { state: AppState | nu
             <a className="c-brand" href={home}><MasjidMark size={22} />OpenMasjidOS</a>
             <a className="c-apptab c-apptab--home" href={home}><IconHome size={20} />Home</a>
             <nav className="c-apptabs" aria-label="Apps">
-              {tabs.map((a) => a.id === self ? (
-                <a key={a.id} className="c-apptab c-apptab--on" href={withBase('/')} aria-current="page"><AppIcon id="display" />Display</a>
-              ) : (
-                <a key={a.id} className="c-apptab" href={dashboardPage(omosBase, `/open/${encodeURIComponent(a.id)}`)}
-                  aria-label={a.running ? a.name : `${a.name} (off)`} title={a.running ? a.name : `${a.name} (off)`}>
-                  <AppIcon id={a.id} />
-                  <i className={`c-dot${a.running ? ' c-dot--ok' : ''}`} aria-hidden="true" />
-                </a>
-              ))}
+              {tabs.map((a) => {
+                const mine = a.id === self;
+                // This page came from it, so this app is running whatever the last answer said.
+                const on = mine || a.running;
+                const name = mine ? 'Display' : on ? a.name : `${a.name} (off)`;
+                return (
+                  <a key={a.id} className={`c-apptab${mine ? ' c-apptab--on' : ''}`} aria-current={mine ? 'page' : undefined} aria-label={name} title={name}
+                    href={mine ? withBase('/') : dashboardPage(omosBase, `/open/${encodeURIComponent(a.id)}`)}>
+                    <AppIcon id={mine ? 'display' : a.id} />
+                    <i className={`c-dot c-dot--${on ? 'ok' : 'off'}`} aria-hidden="true" />
+                  </a>
+                );
+              })}
             </nav>
           </>
         ) : (
@@ -179,9 +203,10 @@ export function TopBar({ state, onSettings, onWhatsNew }: { state: AppState | nu
       </div>
       {masjid && <div className="c-masjid"><bdi>{masjid}</bdi></div>}
       <div className="c-tray">
+        {state && onGo && <Search state={state} shell={shell} self={self} onGo={onGo} />}
         <Clock />
-        {state && onSettings && onWhatsNew && (
-          <AccountMenu dashboard={home} signOut={state.authRequired} onSettings={onSettings} onWhatsNew={onWhatsNew} />
+        {state && onGo && onWhatsNew && (
+          <AccountMenu dashboard={home} signOut={state.authRequired} onSettings={() => onGo({ tab: 'settings' })} onWhatsNew={onWhatsNew} />
         )}
       </div>
     </header>

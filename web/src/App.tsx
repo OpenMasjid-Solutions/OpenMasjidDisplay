@@ -16,7 +16,7 @@ import { Timetables, TimetableEditor } from './routes/Timetables';
 import { Sources } from './routes/Sources';
 import { Schedules } from './routes/Schedules';
 import { SettingsPage } from './routes/Settings';
-import { forgetParam, jumpNotice, readJump, type Jump, type Tab } from './jump';
+import { forgetParam, jumpNotice, readJump, type Jump } from './jump';
 
 export function App() {
   return (
@@ -77,7 +77,7 @@ function Root() {
     const inner = editId ? (
       <EditorPage id={editId} state={state} refetch={refetch} />
     ) : (
-      <Shell state={state} refetch={refetch} jump={jump} setTab={(tab) => setJump({ tab })} />
+      <Shell state={state} refetch={refetch} jump={jump} go={setJump} />
     );
     return <CapabilitiesProvider value={caps}>{inner}</CapabilitiesProvider>;
   }
@@ -124,15 +124,21 @@ function Shell({
   state,
   refetch,
   jump,
-  setTab,
+  go,
 }: {
   state: AppState;
   refetch: () => Promise<void>;
   jump: Jump;
-  setTab: (t: Tab) => void;
+  go: (to: Jump) => void;
 }) {
   const [whatsNew, setWhatsNew] = useState(false);
   const { tab } = jump;
+  // The search can point at another place on the page that is already open, so each time starts it afresh.
+  const [visit, setVisit] = useState(0);
+  const find = (to: Jump) => {
+    setVisit(visit + 1);
+    go(to);
+  };
   // Only as the link is opened: a screen somebody removes afterwards is not news to them.
   const [notice] = useState(() => jumpNotice(jump, state));
   useEffect(() => {
@@ -140,21 +146,21 @@ function Shell({
     const card = document.querySelector<HTMLElement>('[data-jump]');
     (document.querySelector('.c-table [aria-current]') ?? card)?.scrollIntoView?.({ block: 'center' });
     if (!jump.open) card?.focus({ preventScroll: true }); // a dialog keeps the focus it has taken
-  }, []);
+  }, [visit]);
 
   return (
     <div className="c-shell">
-      <TopBar state={state} onSettings={() => setTab('settings')} onWhatsNew={() => setWhatsNew(true)} />
-      <Rail tab={tab} setTab={setTab} />
+      <TopBar state={state} onGo={find} onWhatsNew={() => setWhatsNew(true)} />
+      <Rail tab={tab} setTab={(tab) => go({ tab })} />
       <div className="c-say">
         {state.saveFailed && (
           <p className="form-error" role="alert">
             Changes are not being saved — the disk may be full. What you change shows for now, but it will be lost if the app restarts.
           </p>
         )}
-        {notice && jump.id && <p role="status">{notice}</p>}
+        {notice && jump.id && !visit && <p role="status">{notice}</p>}
       </div>
-      <main className="c-main">
+      <main className="c-main" key={visit}>
         {tab === 'screens' && <Screens state={state} refetch={refetch} jump={jump} />}
         {tab === 'timetables' && <Timetables state={state} refetch={refetch} jump={jump} />}
         {tab === 'sources' && <Sources state={state} refetch={refetch} jump={jump} />}

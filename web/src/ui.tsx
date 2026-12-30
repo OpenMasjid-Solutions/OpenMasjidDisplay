@@ -310,10 +310,12 @@ export function useUnsaved(dirty: boolean): void {
 /* ── Modal ───────────────────────────────────────────────────────────────── */
 // `windowed` dialogs (settings / editors) can be made full screen; plain ones (confirmations like
 // "Remove screen?") only closed.
-export function Modal({ open, onClose, title, children, footer, wide, windowed, floating, term }: {
+export function Modal({ open, onClose, title, bar, children, footer, wide, windowed, floating, term }: {
   open: boolean;
   onClose: () => void;
   title: string;
+  /** Instead of the title bar, for the search: it hangs from the top, and a press beside it closes it. */
+  bar?: ReactNode;
   children: ReactNode;
   footer?: ReactNode;
   wide?: boolean;
@@ -481,7 +483,7 @@ export function Modal({ open, onClose, title, children, footer, wide, windowed, 
         aria-modal={floating ? undefined : true}
         aria-label={title}
       >
-        <div
+        {bar ?? <div
           className={`modal-head${floating ? ' modal-head--drag' : ''}`}
           onPointerDown={startDrag}
           onDoubleClick={floating ? () => setMaximized((v) => !v) : undefined}
@@ -513,7 +515,7 @@ export function Modal({ open, onClose, title, children, footer, wide, windowed, 
             </button>
           )}
           <button className="icon-btn" onClick={onClose} aria-label="Close" title="Close"><IconX size={16} /></button>
-        </div>
+        </div>}
         <div className="modal-body">{children}</div>
         {footer && <div className="modal-foot">{footer}</div>}
       </div>
@@ -525,7 +527,12 @@ export function Modal({ open, onClose, title, children, footer, wide, windowed, 
         {frame}
       </div>
     ) : (
-      <div className={`modal-backdrop${maximized ? ' modal-backdrop--full' : ''}`}>{frame}</div>
+      <div
+        className={`modal-backdrop${maximized ? ' modal-backdrop--full' : ''}${bar ? ' modal-backdrop--find' : ''}`}
+        onMouseDown={bar ? (e) => { if (e.target === e.currentTarget) onClose(); } : undefined}
+      >
+        {frame}
+      </div>
     ),
     document.body,
   );

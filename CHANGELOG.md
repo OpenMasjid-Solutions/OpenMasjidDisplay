@@ -16,6 +16,14 @@ CLAUDE.md § *The changelog has two audiences*.
 - **The control panel has the new OpenMasjidOS look.** The pages are in a slim column at the side (along the
   bottom on a phone) with the masjid's name and the time at the top. Screens, Timetables, Media and Schedule
   are now lists: press a row and its details open beside it. What your televisions show has not changed.
+- **Colour.** The control panel now has Display's own blue, with cards that stand out from the page, in light and
+  dark. If you prefer it neutral, choose **Plain** in OpenMasjidOS under Settings → Appearance and every app
+  follows. On its own, or not matching OpenMasjidOS, the choice is here under Settings → Appearance.
+- **Search from the top bar.** Press the Search button, `/` or Ctrl+K to find a screen, timetable, camera or
+  setting from any page. Under OpenMasjidOS it finds your other apps and OpenMasjidOS's own pages too.
+- **The top bar matches your dashboard's.** The masjid's name from OpenMasjidOS is in the middle, the clock follows
+  the dashboard's 12 or 24 hours and time zone, and Display's tab is the same size as the others, so nothing moves
+  when you change app. On a phone the clock makes room for Search.
 - **Move between your OpenMasjid apps from the top bar.** Under OpenMasjidOS it shows Home and every app you
   have, with a dot for the ones that are running. Until your OpenMasjidOS is updated it shows Home and Display.
 - **A Change button beside every screen**, to change what it shows without opening its details first. It asks

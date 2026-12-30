@@ -91,3 +91,16 @@ test('only what could be an app is one', () => {
   assert.equal(fabric.readShell({ v: 2, apps: [] }), null);
   assert.equal(fabric.readShell({ v: 1 }), null);
 });
+
+test('the dashboard’s style and clock come with the bar and with its look, and nothing odd does', async () => {
+  const look = (style: unknown, clock: unknown) => {
+    const { style: s, clock: c } = fabric.readShell({ v: 1, apps: [], style, clock }) ?? {};
+    return [s, c];
+  };
+  assert.deepEqual(look('plain', { show: false, hour24: true, timezone: 'Asia/Karachi' }), ['plain', { show: false, hour24: true, timezone: 'Asia/Karachi' }]);
+  assert.deepEqual(look('"><b>', { show: 1, hour24: 'yes', timezone: 'Not/AZone' }), [undefined, { show: true, hour24: false, timezone: '' }]);
+  for (const none of [undefined, null, 7]) assert.deepEqual(look(none, none), [undefined, undefined], 'an older OpenMasjidOS says nothing');
+
+  answer = { status: 200, body: JSON.stringify({ v: 1, theme: 'dark', style: 'plain', clock: { show: true, hour24: true, timezone: '' }, secret: 'x' }) };
+  assert.deepEqual(await fabric.platformAppearance(), { theme: 'dark', style: 'plain', clock: { show: true, hour24: true, timezone: '' } });
+});

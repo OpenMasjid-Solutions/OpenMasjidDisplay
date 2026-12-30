@@ -48,11 +48,17 @@ Two things there are load-bearing and must not be simplified away:
 
 ### 2. Appearance (implemented — keep it)
 
-Match the dashboard's theme, accent and text direction via the `#omos=` hash (`web/src/prefs.ts`) and our own
+Match the dashboard's theme, style, accent, clock and text direction via the `#omos=` hash (`web/src/prefs.ts`) and our own
 `GET /api/appearance`, which is `GET ${OPENMASJID_BASE_URL}/api/public/appearance` fetched by the SERVER
 (`platformAppearance()` in `server/src/fabric.ts`, cached 20 s). The browser must not ask the platform
 itself: the panel is https and that address is http, so it is blocked as mixed content. The route answers
-without a session because the sign-in page uses it; it passes on five presentation fields and nothing else.
+without a session because the sign-in page uses it; it passes on presentation fields and nothing else.
+
+`style` is `colorful` (the default, and Display's own blue whatever the accent) or `plain`; it is also read from the
+hash as `style` or `s`. `clock` is `{ show, hour24, timezone }`, where an empty timezone is the browser's own. Both
+come with `/api/fabric/shell` as well (§13), and once that has given them only that is believed, so two answers
+cached for different times cannot flip a change back and forth. An admin who switches "Match OpenMasjidOS" off keeps
+their own theme and style; the clock stays the dashboard's.
 
 The panel has no background picture, so `wallpaper` and `wallpaperImage` are not used. `{}` means the platform
 could not be reached, and changes nothing.
@@ -603,11 +609,14 @@ through our own `GET /api/masjid-profile`, behind the sign-in.
 ### 13. The dashboard's top bar (implemented — keep it)
 
 `GET ${OPENMASJID_BASE_URL}/api/fabric/shell` with our secret (`platformShell()` in `server/src/fabric.ts`) gives
-`{ v: 1, masjidName, timezone, apps: [{ id, name, running }] }`, which the panel's own top bar repeats
+`{ v: 1, masjidName, timezone, style, clock, apps: [{ id, name, running }] }`, which the panel's own top bar repeats
 (`web/src/shell.tsx`). The panel reads it through our `GET /api/shell`, behind the sign-in, about every 30
 seconds; the server keeps an answer for 15. It is separate from `/api/state`, which must never wait for the platform.
 
 - **A 404 is an older OpenMasjidOS**, and the bar then has Home and our own tab. An outage keeps the last answer.
+- **The masjid's name in the bar is `masjidName` or nothing**, never a timetable's, so every app says the same.
+- **The search** (`web/src/find.tsx`) links to the dashboard's own pages and to `/?search=1&q=<words>`, which opens
+  the dashboard's search. It never shows or matches a source's address, because a camera's password is in it.
 - **An app is only ever reached through `/open/<id>`**, running or not: the dashboard decides where that goes, and
   offers to start one that is stopped. Ids that are not plain app ids are dropped, because they go into links.
 - **Every link to the dashboard or another app stays in the same tab.** `panelSpec.test.ts` checks it. Anything a

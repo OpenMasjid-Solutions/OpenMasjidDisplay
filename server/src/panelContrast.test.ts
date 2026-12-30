@@ -2,7 +2,7 @@
 // Copyright (C) 2026 OpenMasjid-Solutions
 /**
  * The control panel's ink, measured against what it actually sits on: WCAG AA, in both themes and
- * under each of the five accents the dashboard can hand over. A pairing that passes in cyan says
+ * under each of the five accents the dashboard can hand over, and in the colorful style's own blue. A pairing that passes in cyan says
  * nothing about gold, and no line of CSS looks wrong when it fails, so this does the arithmetic.
  *
  * It reads the panel's real stylesheets off disk, the way changelog.test.ts reads the real
@@ -24,14 +24,15 @@ const SHEETS = { 'app.css': read('app.css'), 'shell.css': read('shell.css') };
 const AA = 4.5;
 const THEMES = ['dark', 'light'] as const;
 const ACCENTS = ['', 'cyan', 'teal', 'sky', 'violet', 'gold'];
+const STYLES = ['plain', 'colorful'] as const;
 
-/** What each variable comes to on <html data-theme data-accent>, as the browser's cascade has it. */
-function look(theme: string, accent: string): (name: string) => string {
+/** What each variable comes to on <html data-theme data-accent data-style>, as the browser's cascade has it. */
+function look(theme: string, accent: string, style: string = 'plain'): (name: string) => string {
   const rules = [...TOKENS.matchAll(/([^{}]+)\{([^{}]*)\}/g)].flatMap((m, order) =>
     m[1].split(',').map((sel) => sel.trim()).flatMap((sel) => {
-      const parts = sel.match(/:root|\[data-(?:theme|accent)="\w+"\]/g) ?? [];
+      const parts = sel.match(/:root|\[data-theme\]|\[data-(?:theme|accent|style)="\w+"\]/g) ?? [];
       const applies = parts.join('') === sel && parts.length > 0 &&
-        parts.every((p) => p === ':root' || p === `[data-theme="${theme}"]` || p === `[data-accent="${accent}"]`);
+        parts.every((p) => p === ':root' || p === '[data-theme]' || p === `[data-style="${style}"]` || p === `[data-theme="${theme}"]` || p === `[data-accent="${accent}"]`);
       return applies ? [{ order, weight: parts.length, body: m[2] }] : [];
     }));
   rules.sort((a, b) => a.weight - b.weight || a.order - b.order);
@@ -52,11 +53,11 @@ function look(theme: string, accent: string): (name: string) => string {
 
 function below(floor: number, pairs: [string, string[]][]): string[] {
   const bad: string[] = [];
-  for (const theme of THEMES) for (const accent of ACCENTS) {
-    const colour = look(theme, accent);
+  for (const style of STYLES) for (const theme of THEMES) for (const accent of ACCENTS) {
+    const colour = look(theme, accent, style);
     for (const [ink, backs] of pairs) for (const back of backs) {
       const r = contrastRatio(colour(ink), colour(back));
-      if (!(r >= floor)) bad.push(`${theme}/${accent || 'none'}: ${ink} on ${back} is ${r.toFixed(2)}:1`);
+      if (!(r >= floor)) bad.push(`${style}/${theme}/${accent || 'none'}: ${ink} on ${back} is ${r.toFixed(2)}:1`);
     }
   }
   return [...new Set(bad)];
@@ -68,6 +69,22 @@ test('the look is worked out as a browser would', () => {
   assert.equal(look('light', '')('--bg'), '#ffffff');
   assert.equal(look('dark', '')('--accent'), look('dark', 'cyan')('--accent'));
   for (const theme of THEMES) assert.equal(new Set(ACCENTS.slice(1).map((a) => look(theme, a)('--accent'))).size, 5, `${theme}: five accents`);
+});
+
+test('colorful is Display’s own blue whatever the accent, and its cards stand out from the page', () => {
+  for (const accent of ACCENTS) {
+    const at = (theme: string) => ['--accent', '--accent-fill', '--on-accent', '--bg', '--card-bg'].map(look(theme, accent, 'colorful'));
+    assert.deepEqual(at('dark'), ['#5aa5f7', '#5aa5f7', '#041326', '#111316', '#1a1e24'], accent);
+    assert.deepEqual(at('light'), ['#1f66c0', '#1f66c0', '#ffffff', '#f1f4f8', '#ffffff'], accent);
+  }
+});
+
+test('a page’s heading can be read on the tint behind it', () => {
+  const bad = THEMES.flatMap((theme) => ['--text-1', '--text-2', '--text-4'].filter((ink) => {
+    const colour = look(theme, '', 'colorful');
+    return contrastRatio(colour(ink), colour('--accent-tint')) < AA;
+  }).map((ink) => `${theme} ${ink}`));
+  assert.deepEqual(bad, []);
 });
 
 test('everything written on the page, a card, a bar or a row clears AA', () => {
