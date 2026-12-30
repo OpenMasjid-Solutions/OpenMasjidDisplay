@@ -16,7 +16,7 @@ export function Schedules({ state, refetch }: Props) {
   const toast = useToast();
   const [edit, setEdit] = useState<ScheduleRule | 'new' | null>(null);
   const [confirm, setConfirm] = useState<ScheduleRule | null>(null);
-  const openRow = useOpenRow();
+  const openRow = useOpenRow('schedules');
   const shown = state.schedules.find((r) => r.id === openRow.id);
 
   const toggle = async (r: ScheduleRule) => {

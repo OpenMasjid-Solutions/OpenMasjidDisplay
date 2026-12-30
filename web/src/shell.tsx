@@ -213,6 +213,21 @@ export function TopBar({ state, onGo, onWhatsNew }: { state: AppState | null; on
   );
 }
 
+/** AGPL-3.0 §13: offer the running version's source to every operator. A dev build's version
+ *  (X.Y.Z-dev.N) is not a git tag, so those point at the branch it was made on. */
+export function SourceCode() {
+  return (
+    <a
+      className="text-link"
+      href={`https://github.com/OpenMasjid-Solutions/OpenMasjidDisplay/tree/${__APP_VERSION__.includes('-dev.') ? 'dev' : `v${__APP_VERSION__}`}`}
+      target="_blank"
+      rel="noreferrer"
+    >
+      Source code (AGPL-3.0)
+    </a>
+  );
+}
+
 function AccountMenu({ dashboard, signOut, onSettings, onWhatsNew }: { dashboard: string; signOut?: boolean; onSettings: () => void; onWhatsNew: () => void }) {
   const dark = resolveTheme(usePrefs().theme) === 'dark';
   const [open, setOpen] = useState(false);
@@ -264,16 +279,7 @@ function AccountMenu({ dashboard, signOut, onSettings, onWhatsNew }: { dashboard
           <div className="c-menu__foot">
             OpenMasjid Display v{__APP_VERSION__}
             <br />
-            {/* AGPL-3.0 §13: offer the running version's source to every operator. A dev build's
-                version (X.Y.Z-dev.N) is not a git tag, so those point at the branch it was made on. */}
-            <a
-              className="text-link"
-              href={`https://github.com/OpenMasjid-Solutions/OpenMasjidDisplay/tree/${__APP_VERSION__.includes('-dev.') ? 'dev' : `v${__APP_VERSION__}`}`}
-              target="_blank"
-              rel="noreferrer"
-            >
-              Source code (AGPL-3.0)
-            </a>
+            <SourceCode />
           </div>
         </div>
       )}

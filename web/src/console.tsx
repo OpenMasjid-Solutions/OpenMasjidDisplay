@@ -3,6 +3,8 @@
 /** What a list page is made of: filters, a table, and the panel a row opens. OpenMasjidOS's own
  *  (packages/ui/src/console), with only the parts this panel uses. */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { report } from './embed';
+import { addressOf, type Tab } from './jump';
 import { IconFilter, IconX, Spinner, jumpTarget, useTopOverlay } from './ui';
 
 /** A page's heading and one main button, its filters before it and its open panel after. */
@@ -93,10 +95,34 @@ export function DataTable<T extends { id: string }>({ label, rows, columns, open
   );
 }
 
+/** Large cards in place of a table, for things that are best told apart by how they look. A mouse may press
+ *  anywhere on one; `children` hold the button that does the same. */
+export function Cards<T extends { id: string }>({ label, rows, open, jumped, onOpen, children }: {
+  label: string; rows: T[]; open?: string;
+  /** a link pointed at the open one, and nothing else on the page carries that */
+  jumped?: boolean;
+  onOpen: (row: T) => void; children: (row: T) => ReactNode;
+}) {
+  return (
+    <ul className="c-cards" aria-label={label}>
+      {rows.map((row) => (
+        <li key={row.id} className="c-tile" aria-current={row.id === open ? 'true' : undefined} {...jumpTarget(!!jumped && row.id === open)}
+          onClick={(e) => { if (!(e.target as Element).closest('button, a')) onOpen(row); }}>
+          {children(row)}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** Which row's panel is open. A link's own row starts open, and counts as pointed at until another is chosen. */
-export function useOpenRow(jumpId?: string) {
+export function useOpenRow(tab: Tab, jumpId?: string) {
   const [open, setOpen] = useState({ id: jumpId, jumped: !!jumpId });
-  return { ...open, show: (row: { id: string }) => setOpen({ id: row.id, jumped: false }), close: () => setOpen({ id: undefined, jumped: false }) };
+  const go = (id?: string) => {
+    setOpen({ id, jumped: false });
+    report(addressOf({ tab, id }));
+  };
+  return { ...open, show: (row: { id: string }) => go(row.id), close: () => go() };
 }
 
 /** One row's details, over the end of the page. Not a dialog: the list beside it stays usable.
@@ -114,7 +140,7 @@ export function DetailPanel({ id, title, jumped, tabs, onClose }: {
   const isTop = useTopOverlay(true);
   const close = () => {
     onClose();
-    // Back to the row it came from.
+    // Back to the row or card it came from.
     [...document.querySelectorAll<HTMLElement>('[data-opens]')].find((b) => b.dataset.opens === id)?.focus();
   };
   const closeRef = useRef(close);

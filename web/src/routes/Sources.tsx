@@ -22,7 +22,7 @@ export function Sources({ state, refetch, jump }: Props) {
   const [edit, setEdit] = useState<Source | 'new' | null>(jump?.open === 'add' ? 'new' : null);
   const [show, setShow] = useState(() => (jump?.open === 'show' && state.sources.find((s) => s.id === jump.id)) || null);
   const [confirm, setConfirm] = useState<Source | null>(null);
-  const openRow = useOpenRow(jump?.id);
+  const openRow = useOpenRow('sources', jump?.id);
   const shown = state.sources.find((s) => s.id === openRow.id);
 
   const toggleEnabled = async (s: Source) => {

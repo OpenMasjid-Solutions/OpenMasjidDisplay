@@ -120,9 +120,6 @@ label:has(> .file-pick:focus-visible) { outline: 2px solid var(--accent); outlin
 .rtsp-box { display: flex; align-items: center; gap: var(--gap); }
 .rtsp-url { flex: 1; min-width: 0; padding: 7px 10px; border-radius: var(--r-sm); background: var(--surface-2); color: var(--text-2); font: var(--fs-small)/1.4 var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.preview { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--r-card); background: var(--surface-2); }
-.preview--portrait { max-width: 220px; margin-inline: auto; aspect-ratio: 9 / 16; }
-
 .daygrid { display: flex; flex-wrap: wrap; gap: 6px; }
 .daygrid button { min-width: 40px; height: 32px; border: 1px solid var(--control-line); border-radius: var(--r-sm); background: var(--field-bg); color: var(--text-2); font-size: var(--fs-small); }
 .daygrid button.is-on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
@@ -263,7 +260,6 @@ label:has(> .file-pick:focus-visible) { outline: 2px solid var(--accent); outlin
   background: var(--surface-2);
   display: grid; place-items: center;
 }
-.studio-canvas--portrait { aspect-ratio: 9 / 16; max-width: 300px; margin-inline: auto; }
 .studio-canvas__img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .studio-canvas__overlay { position: absolute; inset: 0; display: grid; place-items: center; }
 /* "Open editor in a new tab" control on the preview. */
@@ -286,30 +282,31 @@ label:has(> .file-pick:focus-visible) { outline: 2px solid var(--accent); outlin
   border-block-end: 1px solid var(--line); background: var(--surface-2);
 }
 
-/* Redesigned editor: category tabs on the left, settings in the middle (the only part
-   that scrolls), and the live preview tucked into a column on the right — out of the way
-   of editing, and collapsible via "Hide preview". */
+/* The preview has most of the window and always all of its height, because it is what somebody watches while
+   they work. The settings scroll beside it. */
 .tt-editor {
-  flex: 1; min-height: 0; width: 100%; max-width: 1500px; margin-inline: auto;
-  display: grid; grid-template-columns: minmax(150px, 190px) minmax(0, 1fr) minmax(300px, 400px);
-  gap: 1.2rem; padding: 0.8rem 1.1rem 1rem;
+  flex: 1; min-block-size: 0; inline-size: 100%;
+  display: grid; grid-template: 'tabs preview' auto 'panel preview' minmax(0, 1fr) / clamp(380px, 32vw, 540px) minmax(0, 1fr);
+  gap: var(--pad) 16px; padding: var(--pad) 16px 16px;
 }
-.tt-editor--nopreview { grid-template-columns: minmax(150px, 190px) minmax(0, 1fr); max-width: 1120px; }
+.tt-editor--nopreview { grid-template: 'tabs' auto 'panel' minmax(0, 1fr) / minmax(0, 1fr); max-inline-size: 900px; margin-inline: auto; }
 .tt-editor__preview {
-  align-self: start; position: sticky; top: 0;
-  display: flex; flex-direction: column; gap: 0.25rem; padding: 0.75rem; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--card-bg); box-shadow: var(--card-shadow);
+  grid-area: preview; min-inline-size: 0; min-block-size: 0; display: flex; flex-direction: column; gap: var(--gap); padding: var(--pad);
+  border: 1px solid var(--line); border-radius: var(--r-card); background: var(--card-bg); box-shadow: var(--card-shadow);
 }
-.tt-editor__preview .studio-canvas { width: 100%; height: auto; }
-.tt-editor__preview .studio-canvas--portrait { max-width: 220px; margin-inline: auto; }
-.tt-editor__tabs { display: flex; flex-direction: column; gap: 0.2rem; align-self: start; }
+/* As large as fits both ways, whichever way up the timetable is. */
+.tt-editor__stage { flex: 1; min-block-size: 0; container-type: size; display: grid; place-items: center; }
+.tt-editor__stage .studio-canvas { inline-size: min(100cqi, 100cqb * 16 / 9); }
+.tt-editor__stage .studio-canvas--portrait { inline-size: min(100cqi, 100cqb * 9 / 16); aspect-ratio: 9 / 16; }
+.tt-editor__tabs { grid-area: tabs; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
 .tt-tab {
-  text-align: start; min-block-size: var(--control-h); padding: 5px 12px; border-radius: var(--r-sm); border: 0;
+  text-align: center; min-block-size: var(--control-h); padding: 5px 12px; border-radius: var(--r-sm); border: 0;
   background: transparent; color: var(--text-2); cursor: pointer; font: inherit;
   transition: background-color var(--t-fast) ease, color var(--t-fast) ease;
 }
 .tt-tab:hover { background: var(--row-hover); color: var(--text-1); }
 .tt-tab.is-active { background: var(--surface-2); color: var(--accent); }
-.tt-editor__panel { min-width: 0; overflow-y: auto; padding-inline-end: 0.35rem; }
+.tt-editor__panel { grid-area: panel; min-width: 0; overflow-y: auto; padding-inline-end: 0.35rem; }
 .tt-editor__panel .card.section {
   border: 1px solid var(--line); border-radius: var(--r-card); padding: 14px 16px; margin-block-end: var(--pad);
   background: var(--card-bg); box-shadow: var(--card-shadow);
@@ -338,15 +335,24 @@ label:has(> .file-pick:focus-visible) { outline: 2px solid var(--accent); outlin
 @keyframes help-tip-in { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .help-tip { animation: none; } }
 
-/* Narrow screens: the 3-column layout won't fit — stack it, let the page scroll, and
-   move the (optional) preview below so it never blocks the settings. */
+/* Too narrow for two columns: the preview is on top and stays there, and the settings scroll under it. */
 @media (max-width: 1080px) {
-  .editor-page { height: auto; min-height: 100dvh; overflow: visible; }
-  .tt-editor, .tt-editor--nopreview { display: block; }
-  .tt-editor__tabs { position: sticky; top: 0; z-index: 10; flex-direction: row; overflow-x: auto; padding-block: 0.5rem; margin-block-end: 0.6rem; background: var(--bg); }
-  .tt-tab { white-space: nowrap; }
+  .tt-editor { grid-template: 'preview' auto 'tabs' auto 'panel' minmax(0, 1fr) / minmax(0, 1fr); gap: var(--gap); padding: var(--gap) var(--pad) 0; }
+  .tt-editor--nopreview { grid-template: 'tabs' auto 'panel' minmax(0, 1fr) / minmax(0, 1fr); }
+  .tt-editor__preview { padding: var(--gap); }
+  .tt-editor__preview > .hint { display: none; }
+  .tt-editor__stage { flex: none; block-size: min((100vw - 42px) * 9 / 16, 44dvh); }
+  .tt-editor__stage:has(.studio-canvas--portrait) { block-size: 44dvh; }
+  .tt-editor__tabs { display: flex; overflow-x: auto; scrollbar-width: thin; }
+  .tt-tab { flex: none; }
+  .tt-editor__panel { padding-block-end: 16px; }
+}
+/* A phone on its side has no height to share, so there the whole page scrolls. */
+@media (max-width: 1080px) and (max-height: 500px) {
+  .editor-page { block-size: auto; min-block-size: 100dvh; overflow: visible; }
+  .tt-editor { grid-template-rows: auto; }
+  .tt-editor__stage, .tt-editor__stage:has(.studio-canvas--portrait) { block-size: 70dvh; }
   .tt-editor__panel { overflow: visible; }
-  .tt-editor__preview { position: static; max-width: 460px; margin: 0.8rem auto 0; }
 }
 .editor-title { color: var(--text-1); font-size: var(--fs-title); font-weight: 600; }
 /* Click-to-edit hotspots over the live preview image. */

@@ -22,6 +22,8 @@
 .c-main { grid-area: main; position: relative; isolation: isolate; min-inline-size: 0; min-block-size: 0; overflow: auto; }
 .c-say { grid-area: say; display: grid; gap: var(--gap); }
 .c-say > * { margin: var(--gap) 16px 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface-1); }
+/* Inside the dashboard's own page, under its top bar. */
+.c-shell--framed { grid-template: 'rail say' auto 'rail main' minmax(0, 1fr) / var(--rail-w) minmax(0, 1fr); }
 /* A screen its server manages has one page and nowhere to go. */
 .c-shell--one { grid-template: 'top' var(--topbar-h) 'main' minmax(0, 1fr) / minmax(0, 1fr); }
 .c-icon { inline-size: 16px; block-size: 16px; flex: none; }
@@ -170,8 +172,45 @@
 .c-open:focus-visible { outline-offset: -2px; }
 .c-open > bdi { overflow: hidden; text-overflow: ellipsis; }
 .c-cell { display: inline-flex; align-items: center; gap: var(--gap); }
-.c-thumb { flex: none; inline-size: 48px; block-size: 27px; border-radius: var(--r-xs); background: var(--surface-2); object-fit: contain; }
 @container (max-width: 899.98px) { .c-table__spare { display: none; } }
+
+/* Cards: a large live picture each, for what is best told apart by how it looks. */
+.c-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr)); align-items: start; gap: 16px; margin: 0; padding: 4px 0 0; list-style: none; }
+.c-tile {
+  display: flex; flex-direction: column; min-inline-size: 0; border: 1px solid var(--line); border-radius: var(--r-card);
+  background: var(--card-bg); box-shadow: var(--card-shadow); overflow: clip; cursor: pointer; scroll-margin: 16px;
+}
+.c-tile:hover { border-color: var(--line-strong); }
+.c-tile[aria-current] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.c-tile__body { flex: 1; display: grid; align-content: start; gap: 4px; padding: 14px 16px 0; color: var(--text-3); }
+.c-tile__body p { margin: 0; overflow-wrap: anywhere; }
+.c-tile__body b { color: var(--text-1); font-weight: 600; }
+.c-tile__top { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--pad); }
+.c-tile__name { min-inline-size: 0; color: var(--text-1); font-size: 16px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+.c-tile__name button { color: inherit; font: inherit; text-align: start; }
+.c-tile__name button:hover { text-decoration: underline; }
+.c-tile__state { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border: 1px solid currentColor; border-radius: 999px; font-weight: 600; }
+.c-tile__state--working { color: var(--ok); }
+.c-tile__state--look { color: var(--bad); }
+.c-tile__state--off { color: var(--text-2); }
+.c-tile__acts { display: flex; flex-wrap: wrap; gap: var(--gap); padding: 14px 16px 16px; }
+.c-tile__acts .btn { flex: 1 1 auto; }
+
+/* The picture. A television is dark round its edges, so this is too, in both themes. */
+.c-live { position: relative; flex: none; aspect-ratio: 16 / 9; background: #0b0d10; color: #e8ebef; overflow: hidden; }
+.c-live--portrait { aspect-ratio: 1; }
+.c-live img { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; object-fit: contain; }
+/* Not over the sides of a portrait picture. */
+.c-live__behind[hidden] { display: none; }
+.c-live__behind:not([hidden]) { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--pad); padding: 16px; font-size: 18px; font-weight: 600; text-align: center; }
+.c-live__behind small { display: block; font-size: var(--fs-small); font-weight: 400; }
+.c-live__alert {
+  position: absolute; inset-inline: 0; inset-block-end: 0; display: flex; align-items: center; gap: 10px; padding: 10px 16px;
+  background: #a11d23; color: #fff;
+}
+.c-live__alert svg { flex: none; }
+.c-live__alert b { display: block; font-size: 16px; }
+.c-page__narrow > .c-live { border-radius: var(--r-card); }
 
 /* Detail panel. Not a modal: the list beside it stays usable. */
 .c-panel {
@@ -242,6 +281,7 @@
 @media (max-width: 899.98px) {
   .c-shell { grid-template: 'top' var(--topbar-h) 'say' auto 'main' minmax(0, 1fr) 'rail' 56px / minmax(0, 1fr); }
   .c-shell--one { grid-template: 'top' var(--topbar-h) 'main' minmax(0, 1fr) / minmax(0, 1fr); }
+  .c-shell--framed { grid-template: 'say' auto 'main' minmax(0, 1fr) 'rail' 56px / minmax(0, 1fr); }
   .c-apptab--home, .c-apptabs, .c-masjid, .c-clock { display: none; }
   .c-brand { padding-inline: 12px 8px; }
   .c-tray { gap: 6px; padding-inline: 4px 6px; }

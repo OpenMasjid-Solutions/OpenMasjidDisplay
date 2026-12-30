@@ -2,7 +2,7 @@
 // Copyright (C) 2026 OpenMasjid-Solutions
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { api } from '../api';
-import { BASE, withBase } from '../base';
+import { BASE } from '../base';
 import type { AppState, Timetable, IqamahRule, IqamahConfig, IqamahYear, IqamahScheduleEntry, Hotspot, Announcements, Ticker, TickerMessage, SalahHadith, SalahBlackout, HadithItem, ProhibitedNotice, IqamahCountdown, IqamahChangeNotice, AdhanOffsets, AdhanPopup, TimetableWidget, MasjidProfile } from '../types';
 import { Modal, OmosLink, useUnsaved, Field, Toggle, Spinner, IconPlus, IconEdit, IconTrash, IconCopy, IconClock, IconExpand, IconCalendar, IconCheck, IconDownload, copyText, useToast } from '../ui';
 import { browserZone, zoneProblem } from '../timezones';
@@ -11,7 +11,9 @@ import { readImageForUpload } from '../image';
 import { useCaps } from '../capabilities';
 import { QrSlides } from './QrSlides';
 import { forgetParam, type Jump } from '../jump';
-import { DataTable, DetailPanel, KeyValue, Page, useOpenRow } from '../console';
+import { Cards, Page } from '../console';
+import { visit } from '../embed';
+import { LivePicture, useRefresh } from '../preview';
 
 interface Props {
   state: AppState;
@@ -22,15 +24,12 @@ const METHODS = ['MWL', 'ISNA', 'Egypt', 'Makkah', 'Karachi', 'Custom'] as const
 export function Timetables({ state, refetch, jump }: Props & { jump?: Jump }) {
   const toast = useToast();
   const [confirm, setConfirm] = useState<Timetable | null>(null);
-  const [tick, setTick] = useState(0);
+  const tick = useRefresh();
   const [creating, setCreating] = useState(false);
   const os = useMasjidProfile(state.omosBase);
 
-  const openRow = useOpenRow(jump?.id);
-  const shown = state.timetables.find((t) => t.id === openRow.id);
-
   // The full-screen editor (?edit=<id>), in this tab.
-  const openEditor = (id: string, isNew = false) => window.open(`${window.location.pathname}?edit=${id}${isNew ? '&new=1' : ''}`, '_self');
+  const openEditor = (id: string, isNew = false) => visit(`?edit=${encodeURIComponent(id)}${isNew ? '&new=1' : ''}`);
   const createNew = async () => {
     setCreating(true);
     try {
@@ -40,7 +39,6 @@ export function Timetables({ state, refetch, jump }: Props & { jump?: Jump }) {
       if (os?.timezone && !state.timetables[0]?.timezone && !state.settings.scheduleTimezone) body.timezone = '';
       const created = await api.createTimetable(body);
       await refetch();
-      setTick((n) => n + 1);
       openEditor(created.id, true);
     } catch (e) {
       toast(e instanceof Error ? e.message : 'Could not create the timetable.', 'error');
@@ -48,12 +46,6 @@ export function Timetables({ state, refetch, jump }: Props & { jump?: Jump }) {
       setCreating(false);
     }
   };
-
-  // Refresh the previews periodically.
-  useEffect(() => {
-    const t = setInterval(() => setTick((n) => n + 1), 20000);
-    return () => clearInterval(t);
-  }, []);
 
   const remove = async (tt: Timetable) => {
     try {
@@ -72,7 +64,6 @@ export function Timetables({ state, refetch, jump }: Props & { jump?: Jump }) {
     try {
       const copy = await api.duplicateTimetable(tt.id);
       await refetch();
-      setTick((n) => n + 1);
       toast('Duplicated — opening the copy to edit.');
       openEditor(copy.id); // jump straight into the copy so the small tweak is one step
     } catch (e) {
@@ -82,40 +73,14 @@ export function Timetables({ state, refetch, jump }: Props & { jump?: Jump }) {
     }
   };
 
-  const preview = (tt: Timetable) => withBase(`/api/preview/${tt.id}?v=${tick}`);
   const needs = (tt: Timetable) => (tt.latitude == null || tt.longitude == null ? 'Location needed' : !tt.timezone ? 'Time zone needed' : '');
-  const times = (tt: Timetable) => (needs(tt) ? <span className="c-warn">{needs(tt)}</span> : `${tt.method} · Asr ${tt.asrMadhab}`);
 
   return (
     <>
       <Page
         title="Timetables"
-        sub="The prayer times your screens show. Make one for each look you need, then open it to change it."
+        sub="The prayer times your screens show. Make one for each look you need."
         action={<button className="btn btn--primary" disabled={creating} onClick={createNew}>{creating ? <Spinner /> : <IconPlus size={16} />} New timetable</button>}
-        panel={shown && (
-          <DetailPanel
-            key={shown.id}
-            id={shown.id}
-            title={shown.name}
-            jumped={openRow.jumped}
-            onClose={openRow.close}
-            tabs={[{ label: 'Overview', body: (
-              <>
-                <PreviewImg src={preview(shown)} portrait={shown.orientation === 'portrait'} alt={`Preview of ${shown.name}`} />
-                <div className="c-card">
-                  <KeyValue label="Prayer times">{times(shown)}</KeyValue>
-                  <KeyValue label="Time zone">{shown.timezone || 'Not set'}</KeyValue>
-                  <KeyValue label="Shape">{shown.orientation === 'portrait' ? 'Portrait' : 'Landscape'}</KeyValue>
-                </div>
-                <div className="c-card__acts">
-                  <button className="btn btn--primary" onClick={() => openEditor(shown.id)}><IconEdit size={16} /> Edit</button>
-                  <button className="btn" disabled={dupId === shown.id} onClick={() => duplicate(shown)}>{dupId === shown.id ? <Spinner /> : <IconCopy size={16} />} Duplicate</button>
-                  <button className="btn" onClick={() => setConfirm(shown)}><IconTrash size={16} /> Delete</button>
-                </div>
-              </>
-            ) }]}
-          />
-        )}
       >
         {state.timetables.length === 0 ? (
           <div className="empty-state">
@@ -125,18 +90,23 @@ export function Timetables({ state, refetch, jump }: Props & { jump?: Jump }) {
             <button className="btn btn--primary" disabled={creating} onClick={createNew}><IconPlus size={16} /> Create your first timetable</button>
           </div>
         ) : (
-          <DataTable
-            label="Timetables"
-            rows={state.timetables}
-            open={shown?.id}
-            onOpen={openRow.show}
-            columns={[
-              { head: 'Name', cell: (tt) => <><img className="c-thumb" src={preview(tt)} alt="" /><bdi>{tt.name}</bdi></> },
-              { head: 'Prayer times', cell: (tt) => <span>{times(tt)}</span> },
-              { head: 'Time zone', kind: 'wide', cell: (tt) => <span>{tt.timezone || 'Not set'}</span> },
-              { head: 'Actions', kind: 'acts', cell: (tt) => <button className="btn btn--sm" aria-label={`Edit ${tt.name}`} onClick={() => openEditor(tt.id)}>Edit</button> },
-            ]}
-          />
+          <Cards label="Timetables" rows={state.timetables} open={jump?.id} jumped onOpen={(tt) => openEditor(tt.id)}>
+            {(tt) => (
+              <>
+                <LivePicture content={{ kind: 'timetable', id: tt.id }} state={state} tick={tick} />
+                <div className="c-tile__body">
+                  <h2 className="c-tile__name"><bdi>{tt.name}</bdi></h2>
+                  <p>{needs(tt) ? <span className="c-warn">{needs(tt)}</span> : `${tt.method} · Asr ${tt.asrMadhab}`}</p>
+                  <p>{tt.timezone && `${tt.timezone} · `}{tt.orientation === 'portrait' ? 'Portrait' : 'Landscape'}</p>
+                </div>
+                <div className="c-tile__acts">
+                  <button className="btn btn--primary" aria-label={`Edit ${tt.name}`} onClick={() => openEditor(tt.id)}><IconEdit size={16} /> Edit</button>
+                  <button className="btn" aria-label={`Duplicate ${tt.name}`} disabled={dupId === tt.id} onClick={() => duplicate(tt)}>{dupId === tt.id ? <Spinner /> : <IconCopy size={16} />} Duplicate</button>
+                  <button className="btn" aria-label={`Delete ${tt.name}`} onClick={() => setConfirm(tt)}><IconTrash size={16} /> Delete</button>
+                </div>
+              </>
+            )}
+          </Cards>
         )}
       </Page>
 
@@ -1480,14 +1450,14 @@ export function TimetableEditor({ state, tt, onClose, onSaved }: { state: AppSta
         <div className="tt-editor__panel">{panels[tab]}</div>
 
         {previewOpen && (
-          <aside className="tt-editor__preview">
-            <LivePreview body={previewBody} portrait={f.orientation === 'portrait'} onEditCommit={editLabel} previewDate={previewDate} />
-            <div className="row" style={{ gap: '0.4rem', justifyContent: 'center', alignItems: 'center', marginBlockStart: '0.5rem', flexWrap: 'wrap' }}>
+          <aside className="tt-editor__preview" aria-label="Live preview">
+            <div className="tt-editor__stage"><LivePreview body={previewBody} portrait={f.orientation === 'portrait'} onEditCommit={editLabel} previewDate={previewDate} /></div>
+            <div className="row" style={{ gap: '0.4rem', justifyContent: 'center', alignItems: 'center', flexWrap: 'wrap' }}>
               <label className="label" style={{ margin: 0 }} htmlFor="preview-date">Preview date</label>
               <input id="preview-date" type="date" className="input" style={{ width: 'auto' }} value={previewDate} onChange={(e) => setPreviewDate(e.target.value)} />
               {previewDate && <button type="button" className="btn btn--ghost btn--sm" onClick={() => setPreviewDate('')}>Back to today</button>}
             </div>
-            <p className="hint" style={{ textAlign: 'center', marginBlock: '0.35rem 0' }}>
+            <p className="hint" style={{ textAlign: 'center' }}>
               <IconClock size={12} />{' '}
               {previewDate
                 ? 'This is how the screen will look that day — including any Iqamah change you set for it in the calendar below.'
@@ -1942,18 +1912,4 @@ function IqamahScheduleEditor({ schedule, onSave, timezone, baseJumuah }: { sche
       </div>
     </div>
   );
-}
-
-function PreviewImg({ src, portrait, alt }: { src: string; portrait: boolean; alt: string }) {
-  const [failed, setFailed] = useState(false);
-  useEffect(() => setFailed(false), [src]);
-  const cls = `preview${portrait ? ' preview--portrait' : ''}`;
-  if (failed) {
-    return (
-      <div className={cls} style={{ aspectRatio: portrait ? '9 / 16' : '16 / 9', display: 'grid', placeItems: 'center' }}>
-        <span className="muted" style={{ fontSize: '0.85rem' }}>Preview will appear shortly…</span>
-      </div>
-    );
-  }
-  return <img className={cls} src={src} alt={alt} loading="lazy" onError={() => setFailed(true)} />;
 }

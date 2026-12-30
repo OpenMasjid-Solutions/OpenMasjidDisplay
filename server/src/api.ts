@@ -108,6 +108,7 @@ import {
 } from './render/background';
 import { renderPreviewPng, renderPreviewMeta, renderAnnouncePng } from './render/renderPool';
 import { probeSource } from './render/renderer';
+import { sourceSnapshot } from './sourceSnapshot';
 import { backgroundTone as renderBackgroundTone } from './render/renderPool';
 import { parseIqamahCsv, toCsv, templateCsv, normalizeIqamahYear } from './iqamahCsv';
 import { normalizeIqamahSchedule } from './iqamahSchedule';
@@ -1623,6 +1624,15 @@ export function createApi(deps: Deps) {
         store.update((db) => void db.sources.push(src));
         return sendJson(res, 200, src);
       }
+      const srcShot = /^\/api\/sources\/([\w-]+)\/snapshot$/.exec(pathname);
+      if (srcShot && method === 'GET') {
+        const source = store.db.sources.find((s) => s.id === srcShot[1]);
+        const jpeg = source ? await sourceSnapshot(source.id) : null;
+        if (!jpeg) return sendJson(res, 404, { error: 'No picture yet.' });
+        res.writeHead(200, { ...SECURITY_HEADERS, 'content-type': 'image/jpeg', 'cache-control': 'no-store' });
+        res.end(jpeg);
+        return;
+      }
       const srcMatch = /^\/api\/sources\/([\w-]+)$/.exec(pathname);
       if (srcMatch) {
         const id = srcMatch[1];
@@ -1731,7 +1741,8 @@ export function createApi(deps: Deps) {
         // body — an unsaved upload should still appear in the live preview.
         const bgFile = typeof body.backgroundImage === 'string' ? body.backgroundImage : '';
         const logoFile = typeof body.logoImage === 'string' ? body.logoImage : '';
-        const width = tt.orientation === 'portrait' ? 540 : 960;
+        // Larger than a card's: the editor gives it most of the window.
+        const width = tt.orientation === 'portrait' ? 720 : 1280;
         // Optional `previewDate` (YYYY-MM-DD) lets the admin see the screen AS IT WILL LOOK on
         // a chosen day — so a per-day Iqamah change set for a future date is verifiable now,
         // instead of only appearing on the masjid screen when that day arrives. Anchored at

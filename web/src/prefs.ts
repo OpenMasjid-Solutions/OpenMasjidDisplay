@@ -7,6 +7,7 @@
  */
 import { useEffect, useSyncExternalStore } from 'react';
 import { withBase } from './base';
+import { keepClaim } from './embed';
 import type { ClockLook, PlatformShell } from './types';
 
 export interface Prefs {
@@ -113,7 +114,7 @@ function appearancePatch(p: OmosAppearance): Partial<Prefs> {
 
 /** Read the `#omos=…` appearance fragment OpenMasjidOS adds when it opens us
  *  (base64url JSON). Applied once, then taken out of the address; anything else there stays. */
-function readOmosFragment(): OmosAppearance | null {
+function readOmosFragment(): (OmosAppearance & { embed?: unknown; parentOrigin?: unknown }) | null {
   const m = location.hash.match(/omos=([^&]+)/);
   if (!m) return null;
   // The style may also stand beside it, as `&s=plain`.
@@ -179,6 +180,7 @@ export const prefsStore = {
   hydrate() {
     const omos = readOmosFragment();
     if (omos) {
+      keepClaim(omos);
       // Opened from OpenMasjidOS → adopt its look and (re)enable following.
       state = { ...state, ...appearancePatch(omos), followOmos: true };
       persist();
@@ -206,6 +208,13 @@ let shellLook: Partial<Prefs> = {};
 export function adoptShell({ style, clock }: PlatformShell): void {
   shellLook = { ...(clock && { clock: normClock(clock) }), ...(isStyle(style) && { style }) };
   prefsStore.patch(state.followOmos ? shellLook : clock ? { clock: normClock(clock) } : {});
+}
+
+/** The dashboard changed its look with this panel inside its page. From then on that is believed over an
+ *  older answer still kept on the way here, as with its top bar. */
+export function adoptLive(p: OmosAppearance): void {
+  shellLook = { ...shellLook, ...appearancePatch(p) };
+  prefsStore.patch({ ...shellLook, followOmos: true });
 }
 
 /** One-shot pull of OpenMasjidOS's current appearance (the A2 endpoint), through our own server:

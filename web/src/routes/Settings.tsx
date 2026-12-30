@@ -3,6 +3,8 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { api } from '../api';
 import { BASE } from '../base';
+import { report } from '../embed';
+import { addressOf } from '../jump';
 import type { AppState, Settings, WhatsAppStatus, WhatsAppReason, WhatsAppLogEntry } from '../types';
 import { Field, OmosLink, Toggle, Spinner, IconAlert, IconBell, IconSliders, IconSun, IconUser, useToast, useUnsaved } from '../ui';
 import { usePrefs, prefsStore, fetchOmosAppearance } from '../prefs';
@@ -63,7 +65,7 @@ function Warning({ title, children }: { title: string; children: ReactNode }) {
  * Every section stays mounted and the others are only hidden: a half-typed PIN or an unsaved
  * WhatsApp choice must still be there when somebody comes back from another section.
  */
-export function SettingsPage({ state, refetch, startAt }: Props & { startAt?: string }) {
+export function SettingsPage({ state, refetch, startAt, about }: Props & { startAt?: string; about?: ReactNode }) {
   const caps = useCaps();
   // Made under Notifications, and its technical half read under Advanced.
   const [alertTest, setAlertTest] = useState<NotifyTest | null>(null);
@@ -98,6 +100,7 @@ export function SettingsPage({ state, refetch, startAt }: Props & { startAt?: st
             aria-current={section === id ? 'page' : undefined}
             onClick={(e) => {
               setSection(id);
+              report(addressOf({ tab: 'settings', section: id }));
               // On a phone the list is a strip that slides sideways: bring the chosen one fully in.
               e.currentTarget.scrollIntoView?.({ inline: 'center', block: 'nearest' });
             }}
@@ -114,6 +117,7 @@ export function SettingsPage({ state, refetch, startAt }: Props & { startAt?: st
           </div>
         </div>
         {sections.map(({ id, pane }) => <div key={id} hidden={section !== id}>{pane}</div>)}
+        {about}
       </div>
     </div>
   );

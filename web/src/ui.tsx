@@ -15,6 +15,7 @@ import {
 import { createPortal } from 'react-dom';
 import markUrl from './assets/mark.png';
 import { dashboardPage } from './base';
+import { holdUnsaved } from './embed';
 
 /** Copy text to the clipboard, with a fallback for non-secure contexts (plain HTTP
  *  over a LAN IP): navigator.clipboard only exists in a secure context, so fall back
@@ -303,7 +304,11 @@ export function useUnsaved(dirty: boolean): void {
     if (!dirty) return;
     const ask = (e: BeforeUnloadEvent) => e.preventDefault();
     window.addEventListener('beforeunload', ask);
-    return () => window.removeEventListener('beforeunload', ask);
+    const release = holdUnsaved();
+    return () => {
+      window.removeEventListener('beforeunload', ask);
+      release();
+    };
   }, [dirty]);
 }
 

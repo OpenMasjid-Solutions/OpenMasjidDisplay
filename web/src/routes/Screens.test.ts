@@ -84,9 +84,9 @@ const three = () => {
   s.statuses = [{ tvId: 'a', effective: { kind: 'timetable', id: 'tt' }, source: 'default', streamReady: true }];
   return createElement(ToastProvider, null, createElement(Screens, { state: s as unknown as AppState, refetch: async () => {} }));
 };
-const names = () => [...document.querySelectorAll('tbody [data-opens] bdi')].map((b) => b.textContent);
+const names = () => [...document.querySelectorAll('.c-tile [data-opens] bdi')].map((b) => b.textContent);
 
-test('Change on a row opens the picker that asks first, and leaves the details closed', async (t) => {
+test('Change on a card opens the picker that asks first, and leaves the details closed', async (t) => {
   const m = await mount(three());
   t.after(() => m.unmount());
   await press('Change what Lobby shows');
@@ -96,7 +96,7 @@ test('Change on a row opens the picker that asks first, and leaves the details c
   assert.equal(document.querySelector('[role="dialog"]'), null);
 });
 
-test('a row opens its details, and Escape closes them and goes back to that row', async (t) => {
+test('a card opens its details, and Escape closes them and goes back to that card', async (t) => {
   const m = await mount(three());
   t.after(() => m.unmount());
   await press('Lobby');

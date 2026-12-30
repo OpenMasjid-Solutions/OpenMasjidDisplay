@@ -14,8 +14,17 @@ CLAUDE.md § *The changelog has two audiences*.
 
 ### Added
 - **The control panel has the new OpenMasjidOS look.** The pages are in a slim column at the side (along the
-  bottom on a phone) with the masjid's name and the time at the top. Screens, Timetables, Media and Schedule
-  are now lists: press a row and its details open beside it. What your televisions show has not changed.
+  bottom on a phone) with the masjid's name and the time at the top. Media and Schedule are now lists: press a
+  row and its details open beside it. What your televisions show has not changed.
+- **Large live pictures of every screen.** Each screen is a card with a big picture of what it is set to show: its
+  timetable as it looks now, or the latest picture from its camera or HDMI device. A screen that is off or offline
+  says so in large letters on the picture. **Change** and **Details** are on the card.
+- **Large live pictures of every timetable**, with Edit, Duplicate and Delete on each one.
+- **A much bigger preview while you edit a timetable.** It has most of the window and stays in view while the
+  settings scroll beside it, landscape or portrait. On a phone or tablet it stays at the top.
+- **Ready to open inside your OpenMasjidOS dashboard (a trial, off unless OpenMasjidOS turns it on).** On the masjid's
+  own network, Display can appear under the dashboard's top bar without a second bar of its own. Opened any other
+  way, it is as it was.
 - **Colour.** The control panel now has Display's own blue, with cards that stand out from the page, in light and
   dark. If you prefer it neutral, choose **Plain** in OpenMasjidOS under Settings → Appearance and every app
   follows. On its own, or not matching OpenMasjidOS, the choice is here under Settings → Appearance.
@@ -26,7 +35,7 @@ CLAUDE.md § *The changelog has two audiences*.
   when you change app. On a phone the clock makes room for Search.
 - **Move between your OpenMasjid apps from the top bar.** Under OpenMasjidOS it shows Home and every app you
   have, with a dot for the ones that are running. Until your OpenMasjidOS is updated it shows Home and Display.
-- **A Change button beside every screen**, to change what it shows without opening its details first. It asks
+- **A Change button on every screen**, to change what it shows without opening its details first. It asks
   you to confirm.
 - **Find a screen quickly.** On Screens you can search by name or room, and show only the ones that are
   working, need a look, are off, or are one kind of screen.

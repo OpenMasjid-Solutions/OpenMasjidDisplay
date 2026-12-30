@@ -10,7 +10,8 @@ import { contentOptions, ContentPicker, contentLabel, sameContent } from '../con
 import type { Jump } from '../jump';
 import { useCaps } from '../capabilities';
 import { PiSettings } from './PiSettings';
-import { DataTable, DetailPanel, FilterChecks, FilterPanel, KeyValue, Page, useOpenRow } from '../console';
+import { Cards, DetailPanel, FilterChecks, FilterPanel, KeyValue, Page, useOpenRow } from '../console';
+import { LivePicture, useRefresh } from '../preview';
 import {
   Modal,
   OmosLink,
@@ -53,13 +54,14 @@ export function Screens({ state, refetch, jump }: Props) {
   const [edit, setEdit] = useState<Tv | 'new' | null>(null);
   const [confirm, setConfirm] = useState<Tv | null>(null);
   const [change, setChange] = useState(() => (jump?.open === 'change' && state.tvs.find((t) => t.id === jump.id)) || null);
-  const openRow = useOpenRow(jump?.id);
+  const openRow = useOpenRow('screens', jump?.id);
   /** the screen whose Raspberry Pi settings window is open */
   const [piFor, setPiFor] = useState<Tv | null>(null);
   const [search, setSearch] = useState('');
   const [health, setHealth] = useState<Health[]>([]);
   const [kinds, setKinds] = useState<TvKind[]>([]);
   const [piById, setPiById] = useState<Map<string, PiDeviceInfo>>(new Map());
+  const tick = useRefresh();
   const options = contentOptions(state);
   const statusById = new Map<string, TvStatus>(state.statuses.map((s) => [s.tvId, s]));
 
@@ -117,6 +119,16 @@ export function Screens({ state, refetch, jump }: Props) {
     ];
   };
 
+  const picture = (tv: Tv) => {
+    const status = statusById.get(tv.id);
+    const h = healthOf(tv, status);
+    return (
+      <LivePicture content={status?.effective ?? tv.defaultContent} state={state} tick={tick}>
+        {h.is === 'look' && <div className="c-live__alert"><IconAlert size={20} /><span><b>{h.word}</b>{h.short}</span></div>}
+      </LivePicture>
+    );
+  };
+
   const usedKinds = [...new Set(state.tvs.map(kindOf))];
   const words = search.trim().toLowerCase();
   const rows = state.tvs.filter((t) =>
@@ -162,6 +174,7 @@ export function Screens({ state, refetch, jump }: Props) {
           state.tvs.map((tv) => (
             <section key={tv.id} className="c-page__narrow c-card__acts" aria-label={tv.name} {...jumpTarget(tv.id === jump?.id)}>
               <h2 className="section-title-inline">{tv.name}</h2>
+              {picture(tv)}
               {/* It is the Raspberry Pi: there is nothing to connect it to. */}
               {sections(tv).filter((x) => x.label !== 'Connection').map((x) => <Fragment key={x.label}>{x.body}</Fragment>)}
             </section>
@@ -172,20 +185,29 @@ export function Screens({ state, refetch, jump }: Props) {
             <button className="btn" onClick={() => { setSearch(''); setHealth([]); setKinds([]); }}>Clear filters</button>
           </div>
         ) : (
-          <DataTable
-            label="Screens"
-            rows={rows}
-            open={shown?.id}
-            onOpen={openRow.show}
-            columns={[
-              { head: 'Name', cell: (tv) => <><Dot health={healthOf(tv, statusById.get(tv.id)).is} /><bdi>{tv.name}</bdi></> },
-              { head: 'Room', kind: 'wide', cell: (tv) => <bdi>{tv.room}</bdi> },
-              { head: 'Showing', cell: (tv) => <bdi>{contentLabel(statusById.get(tv.id)?.effective ?? tv.defaultContent, state)}</bdi> },
-              { head: 'Chosen by', kind: 'spare', cell: (tv) => <span><span className="tag">{chosenBy(statusById.get(tv.id))}</span></span> },
-              { head: 'Status', kind: 'wide', cell: (tv) => <HealthWord health={healthOf(tv, statusById.get(tv.id))} /> },
-              { head: 'Actions', kind: 'acts', cell: (tv) => <button className="btn btn--sm" aria-label={`Change what ${tv.name} shows`} onClick={() => setChange(tv)}>Change</button> },
-            ]}
-          />
+          <Cards label="Screens" rows={rows} open={shown?.id} onOpen={openRow.show}>
+            {(tv) => {
+              const status = statusById.get(tv.id);
+              const h = healthOf(tv, status);
+              return (
+                <>
+                  {picture(tv)}
+                  <div className="c-tile__body">
+                    <div className="c-tile__top">
+                      <h2 className="c-tile__name"><button type="button" data-opens={tv.id} onClick={() => openRow.show(tv)}><bdi>{tv.name}</bdi></button></h2>
+                      <span className={`c-tile__state c-tile__state--${h.is}`}><Dot health={h.is} />{h.word}</span>
+                    </div>
+                    <p>{tv.room && <><bdi>{tv.room}</bdi> · </>}{KIND[kindOf(tv)]}</p>
+                    <p>Showing <b><bdi>{contentLabel(status?.effective ?? tv.defaultContent, state)}</bdi></b> <span className="tag">{chosenBy(status)}</span></p>
+                  </div>
+                  <div className="c-tile__acts">
+                    <button className="btn btn--primary" aria-label={`Change what ${tv.name} shows`} onClick={() => setChange(tv)}>Change</button>
+                    <button className="btn" aria-label={`Details of ${tv.name}`} onClick={() => openRow.show(tv)}>Details</button>
+                  </div>
+                </>
+              );
+            }}
+          </Cards>
         )}
       </Page>
 
@@ -236,7 +258,7 @@ export function Screens({ state, refetch, jump }: Props) {
   );
 }
 
-/** "Change what is showing", from a screen's row or a link from the dashboard. Unlike the buttons in the
+/** "Change what is showing", from a screen's card or a link from the dashboard. Unlike the buttons in the
  *  screen's details, choosing here does nothing until it is confirmed. */
 function ChangeDialog({ tv, now, state, options, onClose, onConfirm }: {
   tv: Tv;
@@ -285,22 +307,23 @@ const KIND: Record<TvKind, string> = { rtsp: 'TV player', web: 'Web browser', pi
 const kindOf = (tv: Tv): TvKind => tv.kind ?? 'rtsp';
 const chosenBy = (status?: TvStatus) => (status?.source === 'override' ? 'Manual' : status?.source === 'schedule' ? 'Scheduled' : 'Default');
 
-/** How a screen is doing, in one word, and why when it needs somebody to look. */
-function healthOf(tv: Tv, status?: TvStatus): { is: Health; word: string; why?: string } {
+/** How a screen is doing, in one word, and why when it needs somebody to look: a few words for its card, and
+ *  all of it for its details. */
+function healthOf(tv: Tv, status?: TvStatus): { is: Health; word: string; short?: string; why?: string } {
   // Lit and pulling, but its timetable stopped updating: the times on it are wrong. That is worse
   // than a dark screen, so it comes first.
   if (status?.contentStale) {
     if (status.staleReason === 'clock') {
-      return { is: 'look', word: 'Clock is wrong', why: 'This machine’s clock is clearly wrong, so every prayer time on this screen is wrong. Set the clock (or fix its time sync) and the screen corrects itself. It is marked on the screen too.' };
+      return { is: 'look', word: 'Clock is wrong', short: 'Every prayer time on it is wrong.', why: 'This machine’s clock is clearly wrong, so every prayer time on this screen is wrong. Set the clock (or fix its time sync) and the screen corrects itself. It is marked on the screen too.' };
     }
     // Only a FROZEN screen has an age worth saying. Under a wrong clock the renderer is fine and it would read "0 min ago".
     const since = status.frameAgeMs && status.frameAgeMs >= 60000 ? ` about ${Math.round(status.frameAgeMs / 60000)} min ago` : '';
-    return { is: 'look', word: 'Times out of date', why: `This screen’s timetable stopped updating${since}, so the prayer times on it are NOT current. It is marked on the screen itself too. Check the app log.` };
+    return { is: 'look', word: 'Times out of date', short: 'The prayer times on it are not current.', why: `This screen’s timetable stopped updating${since}, so the prayer times on it are NOT current. It is marked on the screen itself too. Check the app log.` };
   }
   if ((status?.effective ?? tv.defaultContent).kind === 'off') return { is: 'off', word: 'Off' };
   if (status?.streamReady) return { is: 'working', word: 'Working' };
   return {
-    is: 'look', word: 'Offline',
+    is: 'look', word: 'Offline', short: 'It may be off or disconnected. This is what it is set to show.',
     why: kindOf(tv) === 'rtsp'
       ? 'This screen isn’t playing its link. The TV or its player may be off or disconnected.'
       : `This screen’s ${tv.kind === 'web' ? 'browser' : 'Raspberry Pi'} hasn’t checked in. The screen may be off${tv.kind === 'web' ? ', or the page was closed' : ' or disconnected'}.`,

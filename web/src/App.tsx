@@ -1,14 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 OpenMasjid-Solutions
 import { useEffect, useState, type FormEvent } from 'react';
-import { useAppState } from './state';
+import { useAppState, type UseApp } from './state';
 import { api } from './api';
 import { dashboardUrl } from './base';
-import { useOmosAppearanceSync } from './prefs';
-import { ToastProvider, MasjidMark, Spinner } from './ui';
+import { report, useFrame, visit } from './embed';
+import { adoptLive, useOmosAppearanceSync } from './prefs';
+import { Modal, ToastProvider, MasjidMark, Spinner } from './ui';
 import { WhatsNewModal } from './whatsnew';
-import { Rail, TopBar } from './shell';
+import { Rail, SourceCode, TopBar } from './shell';
 import type { AppState } from './types';
+
+declare const __APP_VERSION__: string;
+
 import { CapabilitiesProvider } from './capabilities';
 import { ManagedScreen } from './routes/ManagedScreen';
 import { Screens } from './routes/Screens';
@@ -16,7 +20,7 @@ import { Timetables, TimetableEditor } from './routes/Timetables';
 import { Sources } from './routes/Sources';
 import { Schedules } from './routes/Schedules';
 import { SettingsPage } from './routes/Settings';
-import { forgetParam, jumpNotice, readJump, type Jump } from './jump';
+import { addressOf, forgetParam, jumpNotice, readJump, type Jump } from './jump';
 
 export function App() {
   return (
@@ -29,9 +33,7 @@ export function App() {
 /** Full-page timetable editor (`?edit=<id>`). Closing it goes back to that timetable in the list. */
 function EditorPage({ id, state, refetch }: { id: string; state: AppState; refetch: () => Promise<void> }) {
   const tt = state.timetables.find((t) => t.id === id);
-  const close = () => {
-    window.location.href = `${window.location.pathname}?${tt ? `timetable=${encodeURIComponent(id)}` : 'page=timetables'}`;
-  };
+  const close = () => visit(tt ? `?timetable=${encodeURIComponent(id)}` : '?page=timetables');
   if (tt) return <TimetableEditor state={state} tt={tt} fullPage onClose={close} onSaved={refetch} />;
   return (
     <div className="editor-page">
@@ -44,12 +46,33 @@ function EditorPage({ id, state, refetch }: { id: string; state: AppState; refet
   );
 }
 
+/** The panel, and in the dashboard's own page the question a browser cannot ask from inside a frame. */
 function Root() {
-  const { state, authed, hasPassword, ssoEnabled, ssoReachable, omosBase, caps, setupCodeRequired, passwordSignIn, loading, refetch, onAuthed } = useAppState();
+  const app = useAppState();
+  const { framed, visits, asking } = useFrame(app.omosBase, adoptLive);
+  return (
+    <>
+      <Panel key={visits} app={app} framed={framed} />
+      {asking && (
+        <Modal open onClose={asking.stay} title="Leave without saving?" footer={(
+          <>
+            <button className="btn" onClick={asking.stay}>Stay here</button>
+            <button className="btn btn--danger" onClick={asking.leave}>Leave</button>
+          </>
+        )}>
+          <p className="muted">What you changed here has not been saved.</p>
+        </Modal>
+      )}
+    </>
+  );
+}
+
+function Panel({ app, framed }: { app: UseApp; framed: boolean }) {
+  const { state, authed, hasPassword, ssoEnabled, ssoReachable, omosBase, caps, setupCodeRequired, passwordSignIn, loading, refetch, onAuthed } = app;
   // Here, not in Shell, so the sign-in page already looks like the dashboard it was opened from.
   useOmosAppearanceSync(loading || ssoEnabled);
   // Read once, before sign-in, and used after it. Choosing a tab by hand replaces it.
-  const [jump, setJump] = useState<Jump>(() => readJump(window.location.search));
+  const [jump, setJump] = useState<Jump>(() => readJump(window.location.search, window.location.pathname));
   const editId = new URLSearchParams(window.location.search).get('edit');
 
   /**
@@ -77,7 +100,7 @@ function Root() {
     const inner = editId ? (
       <EditorPage id={editId} state={state} refetch={refetch} />
     ) : (
-      <Shell state={state} refetch={refetch} jump={jump} go={setJump} />
+      <Shell state={state} refetch={refetch} jump={jump} framed={framed} go={(to) => { setJump(to); report(addressOf(to)); }} />
     );
     return <CapabilitiesProvider value={caps}>{inner}</CapabilitiesProvider>;
   }
@@ -124,11 +147,14 @@ function Shell({
   state,
   refetch,
   jump,
+  framed,
   go,
 }: {
   state: AppState;
   refetch: () => Promise<void>;
   jump: Jump;
+  /** the dashboard's top bar is above this page, so ours is left out */
+  framed: boolean;
   go: (to: Jump) => void;
 }) {
   const [whatsNew, setWhatsNew] = useState(false);
@@ -143,14 +169,15 @@ function Shell({
   const [notice] = useState(() => jumpNotice(jump, state));
   useEffect(() => {
     forgetParam('open');
+    forgetParam('action');
     const card = document.querySelector<HTMLElement>('[data-jump]');
-    (document.querySelector('.c-table [aria-current]') ?? card)?.scrollIntoView?.({ block: 'center' });
+    (document.querySelector('.c-table [aria-current], .c-tile[aria-current]') ?? card)?.scrollIntoView?.({ block: 'center' });
     if (!jump.open) card?.focus({ preventScroll: true }); // a dialog keeps the focus it has taken
   }, [visit]);
 
   return (
-    <div className="c-shell">
-      <TopBar state={state} onGo={find} onWhatsNew={() => setWhatsNew(true)} />
+    <div className={`c-shell${framed ? ' c-shell--framed' : ''}`}>
+      {!framed && <TopBar state={state} onGo={find} onWhatsNew={() => setWhatsNew(true)} />}
       <Rail tab={tab} setTab={(tab) => go({ tab })} />
       <div className="c-say">
         {state.saveFailed && (
@@ -165,7 +192,12 @@ function Shell({
         {tab === 'timetables' && <Timetables state={state} refetch={refetch} jump={jump} />}
         {tab === 'sources' && <Sources state={state} refetch={refetch} jump={jump} />}
         {tab === 'schedules' && <Schedules state={state} refetch={refetch} />}
-        {tab === 'settings' && <SettingsPage state={state} refetch={refetch} startAt={jump.section} />}
+        {tab === 'settings' && <SettingsPage state={state} refetch={refetch} startAt={jump.section} about={framed && (
+          // Both are in the account menu otherwise.
+          <p className="hint">
+            OpenMasjid Display v{__APP_VERSION__} · <button type="button" className="text-link" onClick={() => setWhatsNew(true)}>What’s new</button> · <SourceCode />
+          </p>
+        )} />}
       </main>
 
       {whatsNew && <WhatsNewModal onClose={() => setWhatsNew(false)} />}

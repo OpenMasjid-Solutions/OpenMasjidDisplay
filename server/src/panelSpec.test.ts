@@ -132,6 +132,8 @@ test('the panel asks the internet for nothing', () => {
     'web/src/shell.tsx',
     'web/src/console.tsx',
     'web/src/find.tsx',
+    'web/src/preview.tsx',
+    'web/src/embed.ts',
   ].filter((p) => fs.existsSync(path.join(ROOT, p)));
   const hits: string[] = [];
   for (const file of SOURCES) {
@@ -143,6 +145,7 @@ test('the panel asks the internet for nothing', () => {
       const url = m[0];
       if (/^https?:\/\/(www\.)?w3\.org/.test(url)) continue; // an SVG/XML namespace, never fetched
       if (/github\.com\/OpenMasjid-Solutions/.test(url)) continue; // the AGPL §13 source link
+      if (/^https:\/\/\$\{(os|here)\.hostname/.test(url)) continue; // embed.ts compares names with it, and never fetches it
       hits.push(`${file}: ${url}`);
     }
   }

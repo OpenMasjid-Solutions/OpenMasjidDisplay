@@ -576,7 +576,7 @@ panel's root address so they work on the LAN and under the tunnel's path (`web/s
 |---|---|
 | `/?page=screens`, `timetables`, `media`, `schedule`, `settings` | that page |
 | `/?page=settings&section=appearance`, `volunteers`, `notifications`, `advanced` | that part of Settings |
-| `/?screen=<id>`, `/?source=<id>`, `/?timetable=<id>` | the page, with its details open and outlined (a Raspberry Pi's own panel outlines its one screen) |
+| `/?screen=<id>`, `/?source=<id>`, `/?timetable=<id>` | the page, with its details open or its card outlined |
 | `/?screen=<id>&open=change` | the dialog that changes what the screen shows |
 | `/?source=<id>&open=show` | the dialog that shows the camera or encoder on a screen |
 | `/?page=media&open=add` | the empty "add" form |
@@ -585,7 +585,7 @@ panel's root address so they work on the LAN and under the tunnel's path (`web/s
 - **A link never changes anything.** The two dialogs send nothing until their button is pressed, and
   `jump.test.ts` records every request to prove it. Never let a link carry the choice itself.
 - **`?source=` never opens the edit form**, which shows the camera's password.
-- An id that is gone opens its page with a notice. `open=` leaves the address once used.
+- An id that is gone opens its page with a notice. `open=` leaves the address once used. `action=` means the same.
 - Always the query, never a path or the `#`: an unknown first path segment is taken for the tunnel's path,
   and `#omos=` is the look.
 
@@ -622,6 +622,39 @@ seconds; the server keeps an answer for 15. It is separate from `/api/state`, wh
 - **Every link to the dashboard or another app stays in the same tab.** `panelSpec.test.ts` checks it. Anything a
   person can type without saving calls `useUnsaved`, so the browser asks before it is lost.
 - Without OpenMasjidOS nothing is asked for and the bar has this app's own name.
+
+### 14. Inside the dashboard's own page (a trial: the LAN only, off unless OpenMasjidOS turns it on)
+
+OpenMasjidOS can show the panel in a frame under its own top bar, from a separate HTTPS port. The frame is another
+site to the dashboard: neither page can read the other, and they talk only through `web/src/embed.ts`.
+
+The panel is "framed" only when all of these hold. Otherwise it is exactly the panel it always was:
+
+1. It is in a frame, over HTTPS, and not under the tunnel's path.
+2. The `#omos=` JSON has `"embed": 1` and `"parentOrigin": "https://…"`. Both are kept for the tab, because the
+   address loses them and a reload must not bring the second bar back.
+3. `parentOrigin` is exactly `https://` and the host of the address **our own server** gave for the dashboard
+   (`OPENMASJID_BASE_URL`), or that address itself when it is HTTPS with a port, or `https://` and this page's own
+   host name. Another port of the same box is another app, so it is refused.
+
+Framed, the top bar is left out and the dashboard owns the history. Every message is
+`{ ns: 'omos-embed', v: 1, type, … }`, sent only to that origin, and read only from that origin **and** that window.
+
+| | |
+|---|---|
+| `ready` `{ path }` → | once our server has said who the dashboard is, on the sign-in page too |
+| `route` `{ path }` → | the panel moved by itself. Always one of §11's addresses, such as `/?screen=<id>` |
+| `open-os` `{ path }` → | a link to the dashboard was pressed |
+| `search` → | `/` or Ctrl+K, outside a text box |
+| → `navigate` `{ path }` | goes there without a reload, and sends no `route` back. `/screens?screen=<id>&action=change`, `/timetables/<id>`, `/media/<id>` and `/settings/<section>` work here as well |
+| → `appearance` `{ theme, accent, style, lang }` | takes the look at once |
+
+- **The frame's own address must be one of §11's**, with nothing but `/` before the `?`. The server takes a first path
+  segment for the tunnel's path, so a frame opened at `/timetables/<id>` is refused as framed and never says `ready`.
+- **`navigate` is never loaded as an address.** It has to be a path of our own, and only picks a page.
+- Leaving a page with something not saved asks first, in the page: a browser does not ask when a frame is moved. The
+  dashboard taking the frame away cannot be caught from in here.
+- `frame-ancestors 'self'` on our own responses stays. The dashboard's proxy sets its own on its port.
 
 ## What Display does NOT need — but exists
 
