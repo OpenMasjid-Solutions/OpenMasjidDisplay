@@ -5,7 +5,8 @@ import { api } from '../api';
 import type { AppState, Source } from '../types';
 import type { Jump } from '../jump';
 import { contentLabel } from '../content';
-import { Modal, jumpTarget, Field, Toggle, Spinner, IconPlus, IconEdit, IconTrash, IconCamera, useToast } from '../ui';
+import { Modal, Field, Toggle, Spinner, IconPlus, IconEdit, IconTrash, IconCamera, IconScreen, useToast } from '../ui';
+import { DataTable, DetailPanel, KeyValue, Page, useOpenRow } from '../console';
 
 interface Props {
   state: AppState;
@@ -13,11 +14,16 @@ interface Props {
   jump?: Jump;
 }
 
+const TYPE: Record<Source['type'], string> = { camera: 'Camera', hdmi: 'HDMI' };
+const MODE: Record<Source['mode'], string> = { direct: 'Direct', normalize: 'Most compatible' };
+
 export function Sources({ state, refetch, jump }: Props) {
   const toast = useToast();
   const [edit, setEdit] = useState<Source | 'new' | null>(jump?.open === 'add' ? 'new' : null);
   const [show, setShow] = useState(() => (jump?.open === 'show' && state.sources.find((s) => s.id === jump.id)) || null);
   const [confirm, setConfirm] = useState<Source | null>(null);
+  const openRow = useOpenRow(jump?.id);
+  const shown = state.sources.find((s) => s.id === openRow.id);
 
   const toggleEnabled = async (s: Source) => {
     try {
@@ -31,6 +37,7 @@ export function Sources({ state, refetch, jump }: Props) {
     try {
       await api.deleteSource(s.id);
       setConfirm(null);
+      openRow.close();
       await refetch();
       toast(`${s.name} removed.`);
     } catch (e) {
@@ -39,40 +46,59 @@ export function Sources({ state, refetch, jump }: Props) {
   };
 
   return (
-    <div>
-      <div className="page-head row-between">
-        <div>
-          <h1 className="page-title">Media & cameras</h1>
-          <p className="page-sub">Cameras and HDMI devices you can show on any screen, such as the imam’s camera in an overflow room.</p>
-        </div>
-        <button className="btn btn--primary" onClick={() => setEdit('new')}><IconPlus size={16} /> Add media</button>
-      </div>
-
-      {state.sources.length === 0 ? (
-        <div className="empty-state glass" style={{ borderRadius: 'var(--radius-card)' }}>
-          <div className="empty-art"><IconCamera size={56} /></div>
-          <h3>No cameras yet</h3>
-          <p>Add a camera, or a laptop connected through an HDMI box, using the link from its own settings. Then choose it on the Screens page.</p>
-          <button className="btn btn--primary" style={{ marginTop: '1rem' }} onClick={() => setEdit('new')}><IconPlus size={16} /> Add your first camera</button>
-        </div>
-      ) : (
-        <div className="panel glass">
-          <div className="list">
-            {state.sources.map((s) => (
-              <div key={s.id} className="list-row" {...jumpTarget(s.id === jump?.id)}>
-                <span className={`tag ${s.type === 'hdmi' ? 'tag--hdmi' : 'tag--cam'}`}>{s.type === 'hdmi' ? 'HDMI' : 'Camera'}</span>
-                <div className="list-row__main">
-                  <div className="list-row__title">{s.name}</div>
-                  <div className="list-row__sub">{maskUrl(s.url)} · {s.mode === 'normalize' ? 'Most compatible' : 'Direct'}</div>
+    <>
+      <Page
+        title="Media & cameras"
+        sub="Cameras and HDMI devices you can show on any screen, such as the imam’s camera in an overflow room."
+        action={<button className="btn btn--primary" onClick={() => setEdit('new')}><IconPlus size={16} /> Add media</button>}
+        panel={shown && (
+          <DetailPanel
+            key={shown.id}
+            id={shown.id}
+            title={shown.name}
+            jumped={openRow.jumped}
+            onClose={openRow.close}
+            tabs={[{ label: 'Overview', body: (
+              <>
+                <div className="c-card">
+                  <KeyValue label="Type">{TYPE[shown.type]}</KeyValue>
+                  <KeyValue label="Link">{maskUrl(shown.url)}</KeyValue>
+                  <KeyValue label="Compatibility">{MODE[shown.mode]}</KeyValue>
+                  <KeyValue label="Available to screens">{shown.enabled ? 'Yes' : 'No'}</KeyValue>
                 </div>
-                <Toggle checked={s.enabled} onChange={() => toggleEnabled(s)} label={`Enable ${s.name}`} />
-                <button className="icon-btn" aria-label="Edit" onClick={() => setEdit(s)}><IconEdit size={16} /></button>
-                <button className="icon-btn" aria-label="Delete" onClick={() => setConfirm(s)}><IconTrash size={16} /></button>
-              </div>
-            ))}
+                <div className="c-card__acts">
+                  <button className="btn" onClick={() => setShow(shown)}><IconScreen size={16} /> Show on a screen</button>
+                  <button className="btn" onClick={() => setEdit(shown)}><IconEdit size={16} /> Edit</button>
+                  <button className="btn" onClick={() => setConfirm(shown)}><IconTrash size={16} /> Remove</button>
+                </div>
+              </>
+            ) }]}
+          />
+        )}
+      >
+        {state.sources.length === 0 ? (
+          <div className="empty-state">
+            <div className="empty-art"><IconCamera size={56} /></div>
+            <h3>No cameras yet</h3>
+            <p>Add a camera, or a laptop connected through an HDMI box, using the link from its own settings. Then choose it on the Screens page.</p>
+            <button className="btn btn--primary" onClick={() => setEdit('new')}><IconPlus size={16} /> Add your first camera</button>
           </div>
-        </div>
-      )}
+        ) : (
+          <DataTable
+            label="Media and cameras"
+            rows={state.sources}
+            open={shown?.id}
+            onOpen={openRow.show}
+            columns={[
+              { head: 'Name', cell: (s) => <bdi>{s.name}</bdi> },
+              { head: 'Type', cell: (s) => <span>{TYPE[s.type]}</span> },
+              { head: 'Link', kind: 'wide', cell: (s) => <bdi>{maskUrl(s.url)}</bdi> },
+              { head: 'Compatibility', kind: 'spare', cell: (s) => <span>{MODE[s.mode]}</span> },
+              { head: 'Available', kind: 'acts', cell: (s) => <div><Toggle checked={s.enabled} onChange={() => toggleEnabled(s)} label={`Enable ${s.name}`} /></div> },
+            ]}
+          />
+        )}
+      </Page>
 
       {show && <ShowDialog source={show} state={state} refetch={refetch} onClose={() => setShow(null)} />}
 
@@ -100,11 +126,11 @@ export function Sources({ state, refetch, jump }: Props) {
       >
         <p className="muted">Any screen showing it will go blank until you pick something else.</p>
       </Modal>
-    </div>
+    </>
   );
 }
 
-/** "Show on a screen", opened by a link from the dashboard. Nothing changes until it is confirmed. */
+/** "Show on a screen", from a camera's details or a link from the dashboard. Nothing changes until it is confirmed. */
 function ShowDialog({ source, state, refetch, onClose }: { source: Source; state: AppState; refetch: () => Promise<void>; onClose: () => void }) {
   const toast = useToast();
   const [tvId, setTvId] = useState('');
@@ -249,7 +275,7 @@ function SourceModal({ src, onClose, onSaved }: { src: Source | null; onClose: (
         <div className="row" style={{ gap: '0.6rem', marginBlockStart: '0.5rem', alignItems: 'center' }}>
           <button type="button" className="btn btn--ghost btn--sm" onClick={test} disabled={testing}>{testing ? <><Spinner /> Testing…</> : 'Test connection'}</button>
           {testResult && (
-            <span className="hint" style={{ color: testResult.ok ? 'var(--color-success-ink)' : 'var(--color-danger-ink)' }}>
+            <span className={testResult.ok ? 'c-ok' : 'c-bad'}>
               {testResult.ok ? `✓ ${testResult.message}` : `✗ ${testResult.message}`}
             </span>
           )}

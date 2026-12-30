@@ -64,7 +64,7 @@ function Meter({ label, percent, text }: { label: string; percent: number; text:
       <span className="pi-meter__track">
         <span
           className="pi-meter__fill"
-          style={{ width: `${Math.min(100, percent)}%`, background: over ? 'var(--color-warning)' : 'var(--color-primary)' }}
+          style={{ width: `${Math.min(100, percent)}%`, background: over ? 'var(--warn-fill)' : 'var(--accent-fill)' }}
         />
       </span>
       <span className="hint muted pi-meter__text">{text}</span>
@@ -337,13 +337,13 @@ export function PiSettings({
           <span className="hint muted">agent {device.agentVersion || '?'}</span>
           {device.agentVersion ? (
             updating ? (
-              <span className="hint" style={{ color: 'var(--color-warning-ink)' }}>
+              <span className="hint" style={{ color: 'var(--warn)' }}>
                 · installing…
               </span>
             ) : (
               <span
                 className="hint"
-                style={{ color: device.upToDate ? 'var(--color-success-ink)' : 'var(--color-warning-ink)' }}
+                style={{ color: device.upToDate ? 'var(--ok)' : 'var(--warn)' }}
               >
                 {device.upToDate ? '· up to date' : '· update available'}
               </span>

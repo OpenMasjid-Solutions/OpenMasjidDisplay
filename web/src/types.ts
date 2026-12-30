@@ -443,6 +443,12 @@ export interface AppState {
   serverNow: number;
 }
 
+/** What the dashboard's own top bar shows, so ours can match it. */
+export interface PlatformShell {
+  masjidName: string;
+  apps: { id: string; name: string; running: boolean }[];
+}
+
 /** The masjid's details as OpenMasjidOS holds them; '' or null = not set there. */
 export interface MasjidProfile {
   name: string;

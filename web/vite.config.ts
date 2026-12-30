@@ -28,7 +28,8 @@ export default defineConfig({
   experimental: {
     renderBuiltUrl(filename, { hostType }) {
       if (hostType === 'js') return { runtime: `(window.__OMD_BASE__||"")+${JSON.stringify(`/${filename}`)}` };
-      return undefined;
+      // A stylesheet's own files (the fonts) sit beside it, so the prefix never comes into it.
+      return { relative: hostType === 'css' };
     },
   },
   build: {

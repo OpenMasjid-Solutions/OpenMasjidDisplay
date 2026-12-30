@@ -4,11 +4,12 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { api } from '../api';
 import { BASE } from '../base';
 import type { AppState, Settings, WhatsAppStatus, WhatsAppReason, WhatsAppLogEntry } from '../types';
-import { Field, OmosLink, Toggle, Spinner, IconAlert, IconBell, IconCheck, IconSliders, IconSun, IconUser, useToast } from '../ui';
-import { usePrefs, prefsStore, WALLPAPERS, fetchOmosAppearance } from '../prefs';
+import { Field, OmosLink, Toggle, Spinner, IconAlert, IconBell, IconSliders, IconSun, IconUser, useToast, useUnsaved } from '../ui';
+import { usePrefs, prefsStore, fetchOmosAppearance } from '../prefs';
 import { zoneProblem } from '../timezones';
 import { TimezonePicker } from '../TimezonePicker';
 import { useCaps } from '../capabilities';
+import { SaveBar } from '../console';
 import { WifiSection } from './WifiPanel';
 import { ServerLinkSection } from './ServerLink';
 
@@ -36,7 +37,7 @@ function SettingRow({ title, hint, children }: { title: string; hint: ReactNode;
 
 function Card({ title, sub, children }: { title: string; sub: ReactNode; children: ReactNode }) {
   return (
-    <section className="panel glass">
+    <section className="panel">
       <h2 className="section-title-inline">{title}</h2>
       <p className="card-sub">{sub}</p>
       {children}
@@ -46,7 +47,7 @@ function Card({ title, sub, children }: { title: string; sub: ReactNode; childre
 
 function Warning({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="warn-banner glass-inset">
+    <div className="warn-banner">
       <IconAlert size={18} />
       <div>
         <div className="warn-banner__title">{title}</div>
@@ -87,32 +88,32 @@ export function SettingsPage({ state, refetch, startAt }: Props & { startAt?: st
   const [section, setSection] = useState<SectionId>(() => sections.find((s) => s.id === startAt)?.id ?? 'appearance');
 
   return (
-    <div>
-      <div className="page-head">
-        <h1 className="page-title">Settings</h1>
-        <p className="page-sub">How this control panel looks, who can help run the screens, and how you hear about problems.</p>
-      </div>
-      <div className="settings-layout">
-        <nav className="settings-nav" aria-label="Settings sections">
-          {sections.map(({ id, label, Icon }) => (
-            <button
-              key={id}
-              type="button"
-              className={`settings-nav__item${section === id ? ' is-active' : ''}`}
-              aria-current={section === id ? 'page' : undefined}
-              onClick={(e) => {
-                setSection(id);
-                // On a phone the list is a strip that slides sideways: bring the chosen one fully in.
-                e.currentTarget.scrollIntoView?.({ inline: 'center', block: 'nearest' });
-              }}
-            >
-              <Icon size={16} /> {label}
-            </button>
-          ))}
-        </nav>
-        <div className="settings-pane">
-          {sections.map(({ id, pane }) => <div key={id} hidden={section !== id}>{pane}</div>)}
+    <div className="settings-layout">
+      <nav className="settings-nav" aria-label="Settings sections">
+        {sections.map(({ id, label, Icon }) => (
+          <button
+            key={id}
+            type="button"
+            className={`settings-nav__item${section === id ? ' is-active' : ''}`}
+            aria-current={section === id ? 'page' : undefined}
+            onClick={(e) => {
+              setSection(id);
+              // On a phone the list is a strip that slides sideways: bring the chosen one fully in.
+              e.currentTarget.scrollIntoView?.({ inline: 'center', block: 'nearest' });
+            }}
+          >
+            <Icon size={16} /> {label}
+          </button>
+        ))}
+      </nav>
+      <div className="settings-pane">
+        <div className="c-page__head">
+          <div>
+            <h1 className="page-title">Settings</h1>
+            <p className="page-sub">How this control panel looks, who can help run the screens, and how you hear about problems.</p>
+          </div>
         </div>
+        {sections.map(({ id, pane }) => <div key={id} hidden={section !== id}>{pane}</div>)}
       </div>
     </div>
   );
@@ -126,7 +127,7 @@ function AppearancePanel({ state }: { state: AppState }) {
   return (
     <Card title="Appearance" sub="Changes this control panel on this device only. The screens in your masjid keep their own look.">
       {canFollow && (
-        <SettingRow title="Match OpenMasjidOS" hint="Use the same colours and background as your OpenMasjidOS dashboard.">
+        <SettingRow title="Match OpenMasjidOS" hint="Use the same colours as your OpenMasjidOS dashboard.">
           <Toggle
             checked={following}
             label="Match OpenMasjidOS"
@@ -153,33 +154,6 @@ function AppearancePanel({ state }: { state: AppState }) {
                 </button>
               ))}
             </div>
-          </Field>
-          <Field label="Background" hint="The colours behind this control panel." inlineHint>
-            <div className="wallpaper-row">
-              {Object.entries(WALLPAPERS).map(([id, w]) => {
-                const on = prefs.wallpaper === id && !prefs.wallpaperImage;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    title={w.label}
-                    aria-label={w.label}
-                    aria-pressed={on}
-                    className={`wallpaper${on ? ' is-active' : ''}`}
-                    style={{ background: w.preview }}
-                    onClick={() => prefsStore.patch({ wallpaper: id, wallpaperImage: '', followOmos: false })}
-                  />
-                );
-              })}
-            </div>
-          </Field>
-          <Field label="Your own picture (optional)" hint="Paste the web address of a picture to use it as the background. Leave it empty to use one of the colours above." inlineHint>
-            <input
-              className="input"
-              value={prefs.wallpaperImage}
-              onChange={(e) => prefsStore.patch({ wallpaperImage: e.target.value, followOmos: false })}
-              placeholder="https://…/picture.jpg"
-            />
           </Field>
         </div>
       )}
@@ -261,6 +235,11 @@ function DefaultsPanel({ state, refetch }: Props) {
   const masjidZone = state.settings.scheduleTimezone ? '' : state.timetables[0]?.timezone ?? '';
   const [tz, setTz] = useState(state.settings.scheduleTimezone || (state.schedules?.length ? '' : masjidZone));
   const [busy, setBusy] = useState(false);
+  const [first] = useState({ quality, tz });
+  const saved = { quality: state.settings.defaultQuality, tz: state.settings.scheduleTimezone };
+  const dirty = quality !== saved.quality || tz !== saved.tz;
+  // A time zone filled in for them is not something they typed.
+  useUnsaved(dirty && (quality !== first.quality || tz !== first.tz));
 
   const save = async () => {
     const badZone = zoneProblem(tz, false);
@@ -293,7 +272,7 @@ function DefaultsPanel({ state, refetch }: Props) {
             : <p className="hint">Your first timetable uses {masjidZone}. If you change this, check the times on your Schedule page.</p>)}
         </Field>
       </div>
-      <button className="btn btn--primary" onClick={save} disabled={busy}><IconCheck size={16} /> Save changes</button>
+      <SaveBar dirty={dirty} busy={busy} onSave={() => void save()} onUndo={() => { setQuality(saved.quality); setTz(saved.tz); }} />
     </Card>
   );
 }
@@ -349,7 +328,7 @@ function NotificationsPanel({ omosBase, result, onResult }: { omosBase: string; 
       </SettingRow>
       <div role="status">
         {advice && (advice.ok
-          ? <p className="hint" style={{ color: 'var(--color-success-ink)' }}>✓ {advice.msg}</p>
+          ? <p className="hint" style={{ color: 'var(--ok)' }}>✓ {advice.msg}</p>
           : <Warning title="The test did not go through">{advice.msg}</Warning>)}
       </div>
     </Card>
@@ -389,6 +368,8 @@ function WhatsAppPanel({ state, refetch }: Props) {
   const [busy, setBusy] = useState(false);
   const [sending, setSending] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
+  const dirty = enabled !== wa.iqamahChange || groupId !== wa.groupId || ttId !== wa.timetableId || daysBefore !== wa.daysBefore;
+  useUnsaved(dirty);
 
   const load = async () => {
     setLoading(true);
@@ -461,7 +442,7 @@ function WhatsAppPanel({ state, refetch }: Props) {
         </Warning>
       ) : (
         <>
-          <SettingRow title="Announce Iqāmah changes" hint="Posts each change to your group once, by itself. Press Save below after changing anything here.">
+          <SettingRow title="Announce Iqāmah changes" hint="Posts each change to your group once, by itself. Press Save changes after changing anything here.">
             <Toggle checked={enabled} onChange={setEnabled} label="Announce Iqāmah changes" />
           </SettingRow>
 
@@ -498,9 +479,6 @@ function WhatsAppPanel({ state, refetch }: Props) {
           )}
 
           <div className="row" style={{ gap: '0.6rem', alignItems: 'center', flexWrap: 'wrap', marginBlockStart: '1rem' }}>
-            <button className="btn btn--primary btn--sm" onClick={save} disabled={busy}>
-              {busy ? <><Spinner /> Saving…</> : <><IconCheck size={16} /> Save changes</>}
-            </button>
             <button className="btn btn--ghost btn--sm" onClick={sendNow} disabled={sending || !wa.groupId || !status.preview}>
               {sending ? <><Spinner /> Queueing…</> : 'Send now'}
             </button>
@@ -525,14 +503,20 @@ function WhatsAppPanel({ state, refetch }: Props) {
 
           {showPreview && status.preview && (
             <pre
-              className="glass-inset"
-              style={{ marginBlockStart: '0.8rem', padding: '0.9rem 1rem', borderRadius: 'var(--radius-card)', whiteSpace: 'pre-wrap', fontSize: '0.85rem', lineHeight: 1.7, maxWidth: 620, overflowX: 'auto' }}
+              style={{ marginBlockStart: '0.8rem', padding: '0.9rem 1rem', background: 'var(--surface-1)', borderRadius: 'var(--r-md)', whiteSpace: 'pre-wrap', fontSize: '0.85rem', lineHeight: 1.7, maxWidth: 620, overflowX: 'auto' }}
             >
               {status.preview}
             </pre>
           )}
 
           {status.log.length > 0 && <WhatsAppLog entries={status.log} groups={groups} fallbackLabel={wa.groupLabel} />}
+
+          <SaveBar
+            dirty={dirty}
+            busy={busy}
+            onSave={() => void save()}
+            onUndo={() => { setEnabled(wa.iqamahChange); setGroupId(wa.groupId); setTtId(wa.timetableId); setDaysBefore(wa.daysBefore); }}
+          />
         </>
       )}
     </Card>
@@ -548,10 +532,10 @@ function WhatsAppPanel({ state, refetch }: Props) {
  * still on its way, which is precisely why an image that never arrived was so hard to chase.
  */
 const WA_STATE: Record<WhatsAppLogEntry['outcome'], { mark: string; colour: string; word: string; title: string }> = {
-  sent: { mark: '✓', colour: 'var(--color-success-ink)', word: 'sent', title: 'The platform handed this to WhatsApp. WhatsApp gives no delivery receipt, so this is not proof it was read.' },
-  queued: { mark: '·', colour: 'var(--color-ink-muted)', word: 'waiting', title: 'Accepted by OpenMasjidOS and not sent yet — usually a few seconds. It stays "waiting" if your OpenMasjidOS is too old to be asked (0.51.1 and up can answer).' },
-  failed: { mark: '✗', colour: 'var(--color-danger-ink)', word: 'did not send', title: 'OpenMasjidOS could not send this. It will be tried again automatically a few times.' },
-  expired: { mark: '✗', colour: 'var(--color-danger-ink)', word: 'expired', title: 'OpenMasjidOS gave up on this one before it could be sent.' },
+  sent: { mark: '✓', colour: 'var(--ok)', word: 'sent', title: 'The platform handed this to WhatsApp. WhatsApp gives no delivery receipt, so this is not proof it was read.' },
+  queued: { mark: '·', colour: 'var(--text-3)', word: 'waiting', title: 'Accepted by OpenMasjidOS and not sent yet — usually a few seconds. It stays "waiting" if your OpenMasjidOS is too old to be asked (0.51.1 and up can answer).' },
+  failed: { mark: '✗', colour: 'var(--bad)', word: 'did not send', title: 'OpenMasjidOS could not send this. It will be tried again automatically a few times.' },
+  expired: { mark: '✗', colour: 'var(--bad)', word: 'expired', title: 'OpenMasjidOS gave up on this one before it could be sent.' },
 };
 
 /**
@@ -578,14 +562,14 @@ const WA_CAUSE: Record<string, string> = {
 const WA_SUSPECT: Record<'pending' | 'stale', { mark: string; colour: string; word: string; title: string }> = {
   pending: {
     mark: '!',
-    colour: 'var(--color-warning-ink)',
+    colour: 'var(--warn)',
     word: 'may not have arrived',
     title:
       'OpenMasjidOS reported this as sent and has since found its WhatsApp link was down at the time, so it probably never arrived. This change has not happened yet, so it will be announced to the group again automatically.',
   },
   stale: {
     mark: '!',
-    colour: 'var(--color-warning-ink)',
+    colour: 'var(--warn)',
     word: 'may not have arrived',
     title:
       'OpenMasjidOS reported this as sent and has since found its WhatsApp link was down at the time. This change has already taken effect, so it is NOT being announced again — the wording would be wrong now. Send a message by hand if the group still needs to know.',
@@ -632,7 +616,7 @@ function WhatsAppLog({ entries, groups, fallbackLabel }: { entries: WhatsAppLogE
               );
             })()}
             {e.manual && <span className="muted">· sent by hand</span>}
-            {e.error && <span style={{ color: 'var(--color-danger-ink)' }}>· {e.error}</span>}
+            {e.error && <span style={{ color: 'var(--bad)' }}>· {e.error}</span>}
           </li>
         ))}
       </ul>
@@ -685,6 +669,7 @@ function VolunteerPanel({ state, refetch }: Props) {
   const [pin, setPin] = useState('');
   const [busy, setBusy] = useState(false);
   const pinSet = state.volunteer.pinSet;
+  useUnsaved(pin !== '');
   // Port 0 means "this same listener" — a standalone screen serves the volunteer page from the
   // panel's own address rather than a second port. Without this the panel printed a literal
   // `http://192.168.1.30:0`, which is not an address anybody can open.
@@ -772,9 +757,7 @@ function VolunteerPanel({ state, refetch }: Props) {
         </Field>
       )}
 
-      <button className="btn btn--primary" onClick={() => save(enabled)} disabled={busy || pin.trim() === ''}>
-        <IconCheck size={16} /> Save PIN
-      </button>
+      <SaveBar dirty={pin !== ''} busy={busy} label="Save PIN" onSave={() => void save(enabled)} onUndo={() => setPin('')} />
     </Card>
   );
 }

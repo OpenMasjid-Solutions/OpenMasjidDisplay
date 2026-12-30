@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 OpenMasjid-Solutions
-import { useState, useEffect } from 'react';
+import { Fragment, useState, useEffect } from 'react';
 import { api } from '../api';
 import { BASE } from '../base';
 import type { AppState, Tv, TvKind, ContentRef, TvStatus, PiDeviceInfo, PiDeviceNet } from '../types';
@@ -10,12 +10,13 @@ import { contentOptions, ContentPicker, contentLabel, sameContent } from '../con
 import type { Jump } from '../jump';
 import { useCaps } from '../capabilities';
 import { PiSettings } from './PiSettings';
+import { DataTable, DetailPanel, FilterChecks, FilterPanel, KeyValue, Page, useOpenRow } from '../console';
 import {
   Modal,
   OmosLink,
   jumpTarget,
   Field,
-  IconScreen,
+  IconAlert,
   IconPlus,
   IconEdit,
   IconTrash,
@@ -46,13 +47,18 @@ export function Screens({ state, refetch, jump }: Props) {
    *
    * A Raspberry Pi running on its own IS the screen — there is no second one to add, nothing to
    * pair, and nothing to remove, because removing it would leave the device showing a timetable
-   * it no longer claims to have. So the page keeps its card and loses the machinery around it.
-   * Same component, same card, same status dot; what differs is what the host says it is.
+   * it no longer claims to have. So the page shows what a server's panel would, with no list around it.
    */
   const fleet = useCaps().screens === 'fleet';
   const [edit, setEdit] = useState<Tv | 'new' | null>(null);
   const [confirm, setConfirm] = useState<Tv | null>(null);
   const [change, setChange] = useState(() => (jump?.open === 'change' && state.tvs.find((t) => t.id === jump.id)) || null);
+  const openRow = useOpenRow(jump?.id);
+  /** the screen whose Raspberry Pi settings window is open */
+  const [piFor, setPiFor] = useState<Tv | null>(null);
+  const [search, setSearch] = useState('');
+  const [health, setHealth] = useState<Health[]>([]);
+  const [kinds, setKinds] = useState<TvKind[]>([]);
   const [piById, setPiById] = useState<Map<string, PiDeviceInfo>>(new Map());
   const options = contentOptions(state);
   const statusById = new Map<string, TvStatus>(state.statuses.map((s) => [s.tvId, s]));
@@ -78,6 +84,7 @@ export function Screens({ state, refetch, jump }: Props) {
     try {
       await api.deleteTv(tv.id);
       setConfirm(null);
+      openRow.close();
       await refetch();
       toast('Screen removed.');
     } catch (e) {
@@ -85,69 +92,105 @@ export function Screens({ state, refetch, jump }: Props) {
     }
   };
 
+  const copy = (url: string) =>
+    copyText(url).then(
+      () => (toast('Link copied.'), true),
+      () => (toast('Could not copy the link. Select it and copy it yourself.', 'error'), false),
+    );
+  const sections = (tv: Tv) => {
+    const status = statusById.get(tv.id);
+    const device = piById.get(tv.piDeviceId ?? '');
+    return [
+      { label: 'Overview', body: <ScreenOverview tv={tv} status={status} state={state} options={options} onSet={(c) => void setContent(tv, c)} onResume={() => void resume(tv)} /> },
+      { label: 'Connection', body: <ScreenConnection tv={tv} device={device} showing={status?.effective ?? tv.defaultContent} state={state} onCopy={copy} /> },
+      { label: 'Settings', body: (
+        <div className="c-card__acts">
+          <button className="btn" onClick={() => setEdit(tv)}><IconEdit size={16} /> Edit screen</button>
+          {/* Only with a device to open: a standalone Pi's own screen, or one the server has not heard
+              from yet, has none. */}
+          {tv.kind === 'pi' && device && (
+            <button className="btn" title="Update, reboot and Wi-Fi for this Raspberry Pi" onClick={() => setPiFor(tv)}><IconCog size={16} /> Raspberry Pi settings</button>
+          )}
+          {fleet && <button className="btn" onClick={() => setConfirm(tv)}><IconTrash size={16} /> Remove screen</button>}
+        </div>
+      ) },
+    ];
+  };
+
+  const usedKinds = [...new Set(state.tvs.map(kindOf))];
+  const words = search.trim().toLowerCase();
+  const rows = state.tvs.filter((t) =>
+    (!words || `${t.name} ${t.room ?? ''}`.toLowerCase().includes(words)) &&
+    (!health.length || health.includes(healthOf(t, statusById.get(t.id)).is)) &&
+    (!kinds.length || kinds.includes(kindOf(t))));
+  const shown = fleet ? state.tvs.find((t) => t.id === openRow.id) : undefined;
+  const piDevice = piFor && piById.get(piFor.piDeviceId ?? '');
+
   return (
-    <div>
-      {/* Pi screens are devices as well as screens, and the card is where somebody looks to see
-          whether the thing on the shelf is alive. Fetched once here rather than per card.
+    <>
+      {/* Pi screens are devices as well as screens, and their details are where somebody looks to see
+          whether the thing on the shelf is alive. Fetched once here rather than per screen.
           Only a server has other devices to ask about; a Pi asking itself would be asking an
           endpoint it does not serve. */}
       {fleet && <PiDeviceFacts tvs={state.tvs} onLoaded={setPiById} />}
 
-      <div className="page-head row-between">
-        <div>
-          <h1 className="page-title">Screens</h1>
-          <p className="page-sub">
-            {fleet
-              ? 'Choose what each screen shows. Changes happen within a few seconds.'
-              : 'Choose what this screen shows. Changes happen within a few seconds.'}
-          </p>
-        </div>
-        {fleet && (
-          <button className="btn btn--primary" onClick={() => setEdit('new')}>
-            <IconPlus size={16} /> Add screen
-          </button>
+      <Page
+        title="Screens"
+        sub={fleet ? 'Choose what each screen shows. Changes happen within a few seconds.' : 'Choose what this screen shows. Changes happen within a few seconds.'}
+        action={fleet && <button className="btn btn--primary" onClick={() => setEdit('new')}><IconPlus size={16} /> Add screen</button>}
+        filters={fleet && state.tvs.length > 0 && (
+          <FilterPanel>
+            <input className="input" type="search" aria-label="Search screens" placeholder="Search" value={search} onChange={(e) => setSearch(e.target.value)} />
+            <FilterChecks title="Status" options={HEALTH} value={health} onChange={setHealth} />
+            {usedKinds.length > 1 && <FilterChecks title="Type" options={usedKinds.map((id) => ({ id, label: KIND[id] }))} value={kinds} onChange={setKinds} />}
+          </FilterPanel>
         )}
-      </div>
+        panel={shown && <DetailPanel key={shown.id} id={shown.id} title={shown.name} jumped={openRow.jumped} tabs={sections(shown)} onClose={openRow.close} />}
+      >
+        {state.tvs.length === 0 ? (
+          <div className="empty-state">
+            <div className="empty-art"><MasjidMark size={64} /></div>
+            <h3>{fleet ? 'No screens yet' : 'Starting up'}</h3>
+            <p>
+              {fleet
+                ? 'Add a screen for each TV: a Raspberry Pi behind it, a web browser, or a TV player.'
+                : 'This screen is getting itself ready. It will appear here in a moment.'}
+            </p>
+            {fleet && <button className="btn btn--primary" onClick={() => setEdit('new')}><IconPlus size={16} /> Add your first screen</button>}
+          </div>
+        ) : !fleet ? (
+          state.tvs.map((tv) => (
+            <section key={tv.id} className="c-page__narrow c-card__acts" aria-label={tv.name} {...jumpTarget(tv.id === jump?.id)}>
+              <h2 className="section-title-inline">{tv.name}</h2>
+              {/* It is the Raspberry Pi: there is nothing to connect it to. */}
+              {sections(tv).filter((x) => x.label !== 'Connection').map((x) => <Fragment key={x.label}>{x.body}</Fragment>)}
+            </section>
+          ))
+        ) : rows.length === 0 ? (
+          <div className="empty-state">
+            <p>No screen matches your filters.</p>
+            <button className="btn" onClick={() => { setSearch(''); setHealth([]); setKinds([]); }}>Clear filters</button>
+          </div>
+        ) : (
+          <DataTable
+            label="Screens"
+            rows={rows}
+            open={shown?.id}
+            onOpen={openRow.show}
+            columns={[
+              { head: 'Name', cell: (tv) => <><Dot health={healthOf(tv, statusById.get(tv.id)).is} /><bdi>{tv.name}</bdi></> },
+              { head: 'Room', kind: 'wide', cell: (tv) => <bdi>{tv.room}</bdi> },
+              { head: 'Showing', cell: (tv) => <bdi>{contentLabel(statusById.get(tv.id)?.effective ?? tv.defaultContent, state)}</bdi> },
+              { head: 'Chosen by', kind: 'spare', cell: (tv) => <span><span className="tag">{chosenBy(statusById.get(tv.id))}</span></span> },
+              { head: 'Status', kind: 'wide', cell: (tv) => <HealthWord health={healthOf(tv, statusById.get(tv.id))} /> },
+              { head: 'Actions', kind: 'acts', cell: (tv) => <button className="btn btn--sm" aria-label={`Change what ${tv.name} shows`} onClick={() => setChange(tv)}>Change</button> },
+            ]}
+          />
+        )}
+      </Page>
 
-      {state.tvs.length === 0 ? (
-        <div className="empty-state glass" style={{ borderRadius: 'var(--radius-card)' }}>
-          <div className="empty-art"><MasjidMark size={64} /></div>
-          <h3>{fleet ? 'No screens yet' : 'Starting up'}</h3>
-          <p>
-            {fleet
-              ? 'Add a screen for each TV: a Raspberry Pi behind it, a web browser, or a TV player.'
-              : 'This screen is getting itself ready. It will appear here in a moment.'}
-          </p>
-          {fleet && (
-            <button className="btn btn--primary" style={{ marginTop: '1rem' }} onClick={() => setEdit('new')}>
-              <IconPlus size={16} /> Add your first screen
-            </button>
-          )}
-        </div>
-      ) : (
-        <div className="screens-grid">
-          {state.tvs.map((tv) => (
-            <ScreenCard
-              key={tv.id}
-              tv={tv}
-              jumped={tv.id === jump?.id}
-              device={piById.get(tv.piDeviceId ?? '')}
-              status={statusById.get(tv.id)}
-              state={state}
-              options={options}
-              onSet={(c) => setContent(tv, c)}
-              onResume={() => resume(tv)}
-              onEdit={() => setEdit(tv)}
-              onDelete={fleet ? () => setConfirm(tv) : undefined}
-              onCopy={(url) =>
-                copyText(url).then(
-                  () => (toast('Link copied.'), true),
-                  () => (toast('Could not copy the link. Select it and copy it yourself.', 'error'), false),
-                )
-              }
-            />
-          ))}
-        </div>
+      {piFor && piDevice && (
+        <PiSettings device={piDevice} screenName={piFor.name} badge={<NetBadge net={piDevice.net} />} onClose={() => setPiFor(null)} />
       )}
 
       {change && (
@@ -189,12 +232,12 @@ export function Screens({ state, refetch, jump }: Props) {
       >
         <p className="muted">The screen's link will stop working. Your timetables and cameras are not affected.</p>
       </Modal>
-    </div>
+    </>
   );
 }
 
-/** "Change what is showing", opened by a link from the dashboard. Unlike the buttons on the card,
- *  choosing here does nothing until it is confirmed. */
+/** "Change what is showing", from a screen's row or a link from the dashboard. Unlike the buttons in the
+ *  screen's details, choosing here does nothing until it is confirmed. */
 function ChangeDialog({ tv, now, state, options, onClose, onConfirm }: {
   tv: Tv;
   now: ContentRef;
@@ -224,65 +267,104 @@ function ChangeDialog({ tv, now, state, options, onClose, onConfirm }: {
       }
     >
       <p className="muted" style={{ marginBlockEnd: '0.8rem' }}>
-        It is showing <b>{contentLabel(now, state)}</b> now. Your choice stays until you press <b>Back to schedule</b> on this screen’s card.
+        It is showing <b>{contentLabel(now, state)}</b> now. Your choice stays until you press <b>Back to schedule</b> in this screen’s details.
       </p>
       <ContentPicker options={options} value={chosen} onChange={setChosen} />
     </Modal>
   );
 }
 
-function ScreenCard({
-  tv,
-  jumped,
-  device,
-  status,
-  state,
-  options,
-  onSet,
-  onResume,
-  onEdit,
-  onDelete,
-  onCopy,
-}: {
+type Health = 'working' | 'look' | 'off';
+const HEALTH: { id: Health; label: string }[] = [
+  { id: 'working', label: 'Working' },
+  { id: 'look', label: 'Needs a look' },
+  { id: 'off', label: 'Off' },
+];
+const KIND: Record<TvKind, string> = { rtsp: 'TV player', web: 'Web browser', pi: 'Raspberry Pi' };
+/** A screen saved before there was a choice has no kind: it was a TV player. */
+const kindOf = (tv: Tv): TvKind => tv.kind ?? 'rtsp';
+const chosenBy = (status?: TvStatus) => (status?.source === 'override' ? 'Manual' : status?.source === 'schedule' ? 'Scheduled' : 'Default');
+
+/** How a screen is doing, in one word, and why when it needs somebody to look. */
+function healthOf(tv: Tv, status?: TvStatus): { is: Health; word: string; why?: string } {
+  // Lit and pulling, but its timetable stopped updating: the times on it are wrong. That is worse
+  // than a dark screen, so it comes first.
+  if (status?.contentStale) {
+    if (status.staleReason === 'clock') {
+      return { is: 'look', word: 'Clock is wrong', why: 'This machine’s clock is clearly wrong, so every prayer time on this screen is wrong. Set the clock (or fix its time sync) and the screen corrects itself. It is marked on the screen too.' };
+    }
+    // Only a FROZEN screen has an age worth saying. Under a wrong clock the renderer is fine and it would read "0 min ago".
+    const since = status.frameAgeMs && status.frameAgeMs >= 60000 ? ` about ${Math.round(status.frameAgeMs / 60000)} min ago` : '';
+    return { is: 'look', word: 'Times out of date', why: `This screen’s timetable stopped updating${since}, so the prayer times on it are NOT current. It is marked on the screen itself too. Check the app log.` };
+  }
+  if ((status?.effective ?? tv.defaultContent).kind === 'off') return { is: 'off', word: 'Off' };
+  if (status?.streamReady) return { is: 'working', word: 'Working' };
+  return {
+    is: 'look', word: 'Offline',
+    why: kindOf(tv) === 'rtsp'
+      ? 'This screen isn’t playing its link. The TV or its player may be off or disconnected.'
+      : `This screen’s ${tv.kind === 'web' ? 'browser' : 'Raspberry Pi'} hasn’t checked in. The screen may be off${tv.kind === 'web' ? ', or the page was closed' : ' or disconnected'}.`,
+  };
+}
+
+const Dot = ({ health }: { health: Health }) => (
+  <span className={`status-dot${health === 'look' ? ' status-dot--bad' : health === 'off' ? ' status-dot--idle' : ''}`} aria-hidden="true" />
+);
+const HealthWord = ({ health }: { health: { is: Health; word: string } }) => (
+  <span className={health.is === 'look' ? 'c-bad' : health.is === 'off' ? 'c-dim' : 'c-ok'}>{health.word}</span>
+);
+
+function ScreenOverview({ tv, status, state, options, onSet, onResume }: {
   tv: Tv;
-  /** a link pointed at this screen */
-  jumped: boolean;
-  /** the Raspberry Pi driving this screen, when it is one. Absent for every other kind. */
-  device?: PiDeviceInfo;
   status?: TvStatus;
   state: AppState;
   options: ReturnType<typeof contentOptions>;
   onSet: (c: ContentRef) => void;
   onResume: () => void;
-  onEdit: () => void;
-  /** absent where there is nothing to remove — a standalone Pi IS its one screen */
-  onDelete?: () => void;
+}) {
+  const effective = status?.effective ?? tv.defaultContent;
+  const health = healthOf(tv, status);
+  return (
+    <>
+      <div className="c-card">
+        <KeyValue label="Showing">{contentLabel(effective, state)}</KeyValue>
+        <KeyValue label="Chosen by">{chosenBy(status)}</KeyValue>
+        <KeyValue label="Status"><HealthWord health={health} /></KeyValue>
+        {tv.room && <KeyValue label="Room">{tv.room}</KeyValue>}
+        {health.why && <div className="warn-banner"><IconAlert size={18} /><div className="warn-banner__body">{health.why}</div></div>}
+      </div>
+      <div className="c-card">
+        <h3>Choose what it shows</h3>
+        <ContentPicker options={options} value={effective} onChange={onSet} />
+        {status?.source === 'override' && (
+          <button className="btn btn--sm" style={{ marginBlockStart: 'var(--pad)' }} onClick={onResume}><IconRefresh size={14} /> Back to schedule</button>
+        )}
+      </div>
+    </>
+  );
+}
+
+function ScreenConnection({ tv, device, showing, state, onCopy }: {
+  tv: Tv;
+  /** the Raspberry Pi driving this screen, when it is one. Absent for every other kind. */
+  device?: PiDeviceInfo;
+  showing: ContentRef;
+  state: AppState;
   /** Resolves true once the link is really on the clipboard — "Copied" is shown only then. */
   onCopy: (url: string) => Promise<boolean>;
 }) {
   const [copied, setCopied] = useState(false);
   const [copiedPublic, setCopiedPublic] = useState(false);
-  const [showSettings, setShowSettings] = useState(false);
 
   /**
    * Is this screen installing right now?
    *
    * True from when the panel asked until either the version it reports changes — which is the real
    * answer, and comes from the device — or enough time has passed that we should stop claiming it.
-   * The window is deliberately a little longer than the device's own rate limit, so the button stays
-   * disabled through the period in which a second press would be silently refused anyway.
-   *
-   * `upToDate` alone is not usable here: a reinstall of the SAME version is a legitimate thing to
-   * ask for (it re-applies the setup), and that never changes the version at all.
    */
   const UPDATE_WINDOW_MS = 6 * 60_000;
   const updating = !!device?.updateAskedAt && Date.now() - device.updateAskedAt < UPDATE_WINDOW_MS && !device.upToDate;
 
-  const effective = status?.effective ?? tv.defaultContent;
-  const ready = status?.streamReady ?? false;
-  // The screen is lit and pulling, but its timetable stopped updating — the times on it
-  // are wrong. That is worse than a dark screen, so it gets the louder badge.
-  const stale = !!status?.contentStale;
   // The link uses whatever address this panel was opened with — the same address
   // a decoder on the network reaches this server at. Nothing to configure.
   // A browser screen's link is a page, not a stream. Built from the address this panel was
@@ -293,7 +375,7 @@ function ScreenCard({
   // the timetable itself and opens cameras itself, so the server never publishes a stream for it —
   // orchestrator.ts skips creating a MediaMTX path for kind:'pi' at three separate sites.
   //
-  // The card used to print one anyway, because it fell through to the RTSP branch: a
+  // This used to print one anyway, because it fell through to the RTSP branch: a
   // rtsp://…/tv_xxxx that nothing serves and no player can open. Worse than useless — it invites
   // somebody to test it, fail, and conclude the screen is broken when it is working perfectly.
   const isPi = tv.kind === 'pi';
@@ -316,125 +398,31 @@ function ScreenCard({
   const localUrl = `${location.origin}${BASE}/s/${tv.webToken ?? ''}`;
   const url = isWeb ? localUrl : `rtsp://${location.hostname}:${state.rtsp.port}/${tv.id}`;
   const localHost = /^(localhost|127\.|0\.0\.0\.0|::1|\[)/.test(location.hostname);
-  const sourceTag =
-    status?.source === 'override' ? 'Manual' : status?.source === 'schedule' ? 'Scheduled' : 'Default';
 
   return (
-    <div className="screen-card glass" {...jumpTarget(jumped)}>
-      <div className="screen-card__head">
-        <span className={`status-dot${ready && !stale ? '' : ' status-dot--idle'}`} title={stale ? 'This screen is showing out-of-date times' : ready ? 'A screen is connected' : 'No screen connected yet'} />
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div className="screen-name">
-            {tv.name}
-            {stale ? (
-              <span
-                className="tag tag--bad"
-                style={{ marginInlineStart: '0.5rem', fontWeight: 700 }}
-                title={
-                  status?.staleReason === 'clock'
-                    ? "This machine's clock is clearly wrong, so every prayer time on this screen is wrong. Set the clock (or fix its time sync) and the screen corrects itself. It is marked on the screen too."
-                    : `This screen's timetable stopped updating${
-                        // Only quote an age for a FROZEN screen. Under a wrong clock the renderer
-                        // is fine and the age is ~0, which would read as "0 min ago".
-                        status?.frameAgeMs && status.frameAgeMs >= 60000
-                          ? ` about ${Math.round(status.frameAgeMs / 60000)} min ago`
-                          : ''
-                      }, so the prayer times on it are NOT current. It is marked on the screen itself too. Check the app log.`
-                }
-              >
-                {status?.staleReason === 'clock' ? 'Clock is wrong' : 'Times out of date'}
-              </span>
-            ) : (
-              effective.kind !== 'off' && !ready && (
-                <span className="tag tag--bad" style={{ marginInlineStart: '0.5rem' }} title={tv.kind === 'web' ? "This screen’s browser hasn’t checked in — the screen may be off, or the page was closed." : "This screen isn’t playing its link. The TV or its player may be off or disconnected."}>Offline</span>
-              )
-            )}
-          </div>
-          {tv.room && <div className="screen-room">{tv.room}</div>}
-        </div>
-        {/* Only with a device to open: a standalone Pi's own screen, or one the server has not heard
-            from yet, has none, and the gear did nothing at all when pressed. */}
-        {isPi && device && (
-          <button
-            className="icon-btn"
-            aria-label="Raspberry Pi settings"
-            title="Update, reboot and Wi-Fi for this Raspberry Pi"
-            onClick={() => setShowSettings(true)}
-          >
-            <IconCog size={16} />
-          </button>
-        )}
-        <button className="icon-btn" aria-label="Edit screen" onClick={onEdit}><IconEdit size={16} /></button>
-        {onDelete && <button className="icon-btn" aria-label="Remove screen" onClick={onDelete}><IconTrash size={16} /></button>}
-      </div>
-
-      <div className="screen-now glass-inset">
-        <IconScreen size={16} />
-        <span className="screen-now__label">{contentLabel(effective, state)}</span>
-        <span className={`tag screen-now__src ${status?.source === 'schedule' ? 'tag--hdmi' : 'tag--cam'}`}>{sourceTag}</span>
-      </div>
-
-      <ContentPicker options={options} value={effective} onChange={onSet} />
-
-      {status?.source === 'override' && (
-        <button className="btn btn--ghost btn--sm" onClick={onResume}>
-          <IconRefresh size={14} /> Back to schedule
-        </button>
-      )}
-
-      {showSettings && device && (
-        <PiSettings
-          device={device}
-          screenName={tv.name}
-          badge={<NetBadge net={device.net} />}
-          onClose={() => setShowSettings(false)}
-        />
-      )}
-
+    <div className="c-card c-card__acts">
+      <KeyValue label="Type">{KIND[kindOf(tv)]}</KeyValue>
       {isPi ? (
-        // A status LINE, not a control panel. What somebody scanning a wall of cards wants is:
-        // alive, where, how attached, what version. Everything you can DO to the device moved
-        // behind the gear in the header — see PiSettings — because those are rare questions, and on
-        // a masjid with six screens four buttons per card crowded out the common one.
-        //
-        // No stream link, because there is nothing to connect to: a Pi draws the timetable itself
-        // and opens cameras itself, so the server never publishes a stream for it. This block used
-        // to fall through to the RTSP branch and print an rtsp:// URL that nothing served — worse
-        // than useless, because it invites somebody to test it, fail, and conclude the screen is
-        // broken when it is working perfectly.
+        // No stream link, because there is nothing to connect to: a Pi draws the timetable itself and
+        // opens cameras itself, so the server never publishes a stream for it.
         //
         // Facts about a device somebody has to go and find. On a STANDALONE screen the panel is
         // that device, so "address unknown · agent ?" is the screen failing to recognise itself,
         // which is worse than saying nothing. Shown only when the facts were actually fetched.
         device ? (
-        <div className="rtsp-box" style={{ justifyContent: 'flex-start', gap: '0.6rem', flexWrap: 'wrap' }}>
-          <span
-            className={`status-dot${device?.online ? '' : ' status-dot--idle'}`}
-            title={device?.online ? 'Checking in' : 'Not checking in'}
-          />
-          <span className="hint">Raspberry Pi</span>
-          <span className="hint" style={{ fontFamily: 'monospace' }}>{device?.ip || 'address unknown'}</span>
-          <NetBadge net={device?.net} />
-          <span style={{ flex: 1 }} />
-          <span className="hint muted">agent {device?.agentVersion || '?'}</span>
-          {/* Whether it is current is a FACT about the screen, so it belongs beside the version
-              rather than inside a button's label. "installing" is its own state: a reinstall takes
-              over two minutes, and for all of that the version still reads as the old one — which
-              is indistinguishable from a button that did nothing, so it gets pressed again and the
-              device's own rate limit refuses the second press without a word. */}
-          {device?.agentVersion ? (
-            updating ? (
-              <span className="hint" style={{ color: 'var(--color-warning-ink)' }}>· installing…</span>
-            ) : (
-              <span
-                className="hint"
-                style={{ color: device.upToDate ? 'var(--color-success-ink)' : 'var(--color-warning-ink)' }}
-              >
-                {device.upToDate ? '· up to date' : '· update available'}
-              </span>
-            )
-          ) : null}
-        </div>
+          <>
+            <KeyValue label="Checking in"><span className={device.online ? 'c-ok' : 'c-bad'}>{device.online ? 'Yes' : 'No'}</span></KeyValue>
+            <KeyValue label="Address">{device.ip || 'Not known'}</KeyValue>
+            {device.net && <KeyValue label="Network"><NetBadge net={device.net} /></KeyValue>}
+            {/* "Installing" is its own state: a reinstall takes over two minutes, and for all of that the
+                version still reads as the old one, which looks like a button that did nothing. */}
+            <KeyValue label="Screen software">
+              {device.agentVersion || 'Not known'}
+              {device.agentVersion && (updating
+                ? <span className="c-warn"> · installing…</span>
+                : <span className={device.upToDate ? 'c-ok' : 'c-warn'}>{device.upToDate ? ' · up to date' : ' · update available'}</span>)}
+            </KeyValue>
+          </>
         ) : null
       ) : (
         <div className="rtsp-box">
@@ -474,8 +462,8 @@ function ScreenCard({
           )}
         </div>
       )}
-      {isWeb && effective.kind === 'source' && state.sources.find((x) => x.id === effective.id)?.mode === 'normalize' && (
-        <div className="hint" style={{ color: 'var(--color-warning-ink)' }}>
+      {isWeb && showing.kind === 'source' && state.sources.find((x) => x.id === showing.id)?.mode === 'normalize' && (
+        <div className="hint c-warn">
           This camera is set to <b>Most compatible</b>, which makes the server work much harder. A browser
           can play most cameras on <b>Direct</b>, so try that first: edit the camera on the <b>Media</b> page.
         </div>
@@ -501,11 +489,10 @@ function ScreenCard({
   );
 }
 
-
 /**
  * Adding a Raspberry Pi screen: the command to run, and the code it puts on the television.
  *
- * This lives inside "Add a screen" rather than beside the grid, because that is what it is —
+ * This lives inside "Add a screen" rather than beside the list, because that is what it is —
  * one of the three ways a screen can be added, not a separate feature. Adopting a Pi CREATES the
  * screen, which is why this panel owns the name field and the confirm button instead of the
  * modal's normal ones.
@@ -517,7 +504,7 @@ function ScreenCard({
 /**
  * Keeps the Pi screens on this page supplied with what their devices are reporting.
  *
- * One request for the page rather than one per card, and it does not run at all unless a Pi
+ * One request for the page rather than one per screen, and it does not run at all unless a Pi
  * screen exists — a masjid with only decoder boxes should not be polling an endpoint about
  * hardware it does not have.
  */
@@ -546,7 +533,7 @@ function NetBadge({ net }: { net?: PiDeviceNet }) {
       <span
         className="hint"
         title={`On Wi-Fi${net.ssid ? ` — ${net.ssid}` : ''}${net.signal ? `, signal ${net.signal}%` : ''}${weak ? '. A weak signal is a common cause of a screen stuttering or dropping out.' : ''}`}
-        style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', color: weak ? 'var(--color-warning-ink)' : undefined }}
+        style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', color: weak ? 'var(--warn)' : undefined }}
       >
         <IconWifi size={14} /> {net.ssid || 'Wi-Fi'}
         {net.signal ? <SignalBars percent={net.signal} /> : null}
@@ -573,7 +560,7 @@ function PiDeviceFacts({ tvs, onLoaded }: { tvs: Tv[]; onLoaded: (m: Map<string,
         })
         .catch(() => {});
     void load();
-    // Same cadence the device checks in at, so online on the card means what it says.
+    // Same cadence the device checks in at, so online here means what it says.
     const t = setInterval(() => void load(), 10_000);
     return () => {
       live = false;

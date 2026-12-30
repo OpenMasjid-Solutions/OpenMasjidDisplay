@@ -61,7 +61,7 @@ export function PiTerminal({ deviceId, onFallback }: { deviceId: string; onFallb
         cursorBlink: true,
         // Matches the app's own inset surfaces rather than xterm's default black, so the window
         // reads as part of the panel.
-        theme: { background: '#0b1626', foreground: '#e6f0fa', cursor: '#7dd3fc' },
+        theme: { background: '#131416', foreground: '#dee0e3', cursor: '#22d3ee' },
       });
       const fit = new FitAddon();
       term.loadAddon(fit);
@@ -143,7 +143,7 @@ export function PiTerminal({ deviceId, onFallback }: { deviceId: string; onFallb
       <div className="pi-row" style={{ marginBlockStart: '0.5rem' }}>
         {phase === 'opening' && <span className="hint muted"><Spinner /> starting…</span>}
         {phase === 'waiting' && <span className="hint muted"><Spinner /> waiting for the screen to pick this up…</span>}
-        {phase === 'live' && <span className="hint" style={{ color: 'var(--color-success-ink)' }}>connected</span>}
+        {phase === 'live' && <span className="hint" style={{ color: 'var(--ok)' }}>connected</span>}
         {note && <span className="hint muted">{note}</span>}
         {phase === 'ended' && (
           <button className="btn btn--ghost btn--sm" onClick={onFallback}>

@@ -90,7 +90,7 @@ export function QrSlides({ tt, state, onAdded, onRemove }: {
             <p style={{ marginBlockEnd: '0.8rem' }}>{found.why}</p>
             <div className="row" style={{ gap: '0.5rem', flexWrap: 'wrap' }}>
               <button type="button" className="btn btn--primary btn--sm" onClick={load}>Try again</button>
-              {fix && <a className="btn btn--sm" href={fix} target="_blank" rel="noreferrer">{found.missing ? 'Open the app store' : 'Open OpenMasjid Donations'}</a>}
+              {fix && <a className="btn btn--sm" href={fix}>{found.missing ? 'Open the app store' : 'Open OpenMasjid Donations'}</a>}
             </div>
           </div>
         ) : (

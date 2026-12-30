@@ -1,0 +1,226 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+/* Copyright (C) 2026 OpenMasjid-Solutions */
+/*
+ * The frame around every page, and what a list page is made of: filters, table, detail panel.
+ * OpenMasjidOS's own (packages/ui/src/console/shell/shell.css and styles/console.css), with only
+ * the parts this panel uses. Change them there first.
+ */
+
+.c-shell {
+  display: grid;
+  grid-template: 'top top' var(--topbar-h) 'rail say' auto 'rail main' minmax(0, 1fr) / var(--rail-w) minmax(0, 1fr);
+  block-size: 100vh;
+  block-size: 100dvh;
+  /* Clear of a camera cut-out and the home bar, which stay put when the page is mirrored. */
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  isolation: isolate;
+  overflow: clip;
+  background: var(--bg);
+}
+/* The shell is exactly the window, so the page behind it must not be taller and scroll too. */
+#root:has(.c-shell) { min-height: 0; }
+.c-main { grid-area: main; position: relative; isolation: isolate; min-inline-size: 0; min-block-size: 0; overflow: auto; }
+.c-say { grid-area: say; display: grid; gap: var(--gap); }
+.c-say > * { margin: var(--gap) 16px 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface-1); }
+/* A screen its server manages has one page and nowhere to go. */
+.c-shell--one { grid-template: 'top' var(--topbar-h) 'main' minmax(0, 1fr) / minmax(0, 1fr); }
+.c-icon { inline-size: 16px; block-size: 16px; flex: none; }
+
+/* ── Top bar ───────────────────────────────────────────── */
+.c-topbar {
+  grid-area: top; position: relative; z-index: 30;
+  /* The name is in the middle, and gives way to the tabs and then to the tray. */
+  display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(0, max-content) minmax(max-content, 1fr);
+  border-block-end: 1px solid var(--line); background: var(--surface-2);
+}
+.c-topbar > * { grid-row: 1; }
+/* The bar is the height of its links, so a ring outside them would be cut off. */
+.c-topbar a:focus-visible { outline-offset: -2px; }
+.c-topbar__start { display: flex; align-items: stretch; min-inline-size: 0; }
+.c-topbar__start .pill { align-self: center; background: var(--bg); }
+.c-brand { flex: none; display: flex; align-items: center; gap: var(--gap); padding-inline: 16px; color: var(--text-1); font-size: var(--fs-title); font-weight: 600; white-space: nowrap; }
+.c-brand > :first-child { flex: none; color: var(--accent); }
+/* shortcut: more apps than fit are swiped sideways; add a "More apps" menu if a masjid ever has that many. */
+.c-apptabs { display: flex; min-inline-size: 0; overflow-x: auto; scrollbar-width: none; }
+.c-apptab {
+  position: relative; flex: none; display: flex; align-items: center; justify-content: center; gap: 10px;
+  min-inline-size: 44px; padding-inline: 12px; color: var(--text-2); white-space: nowrap;
+}
+.c-apptab:hover { background: color-mix(in srgb, var(--bg) 40%, transparent); }
+.c-apptab--on, .c-apptab--on:hover { background: var(--bg); color: var(--accent); font-size: var(--fs-app); }
+.c-apptab > .c-dot { position: absolute; inset-block-end: 9px; inset-inline-end: 9px; }
+.c-dot { flex: none; inline-size: 6px; block-size: 6px; border-radius: 50%; background: var(--off); }
+.c-dot--ok { background: var(--ok); }
+.c-masjid { grid-column: 2; align-self: center; padding-inline: 16px; overflow: hidden; color: var(--text-1); font-size: var(--fs-title); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.c-tray { grid-column: 3; justify-self: end; display: flex; align-items: center; gap: var(--pad); padding-inline: 16px; }
+/* "PM 8:37" is what a right-to-left page makes of it otherwise. */
+.c-clock { display: grid; justify-items: end; line-height: 1.25; white-space: nowrap; }
+.c-clock span { unicode-bidi: plaintext; }
+.c-clock__time { color: var(--text-1); font-weight: 600; }
+.c-clock__date { color: var(--text-3); font-size: var(--fs-mini); }
+
+.c-account { position: relative; }
+.c-roundbtn { display: grid; place-items: center; inline-size: 28px; block-size: 28px; border-radius: 50%; background: var(--bg); color: var(--text-2); }
+.c-roundbtn:hover { color: var(--text-1); }
+.c-menu {
+  position: absolute; inset-inline-end: 0; inset-block-start: calc(100% + 8px); z-index: 50; min-inline-size: 220px; padding: 6px; white-space: nowrap;
+  border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--bg); box-shadow: var(--shadow-pop);
+}
+.c-menu__item { display: flex; align-items: center; gap: 10px; inline-size: 100%; min-block-size: 32px; padding-inline: 10px; border-radius: var(--r-sm); color: var(--text-2); text-align: start; }
+.c-menu__item:hover { background: var(--surface-2); }
+.c-menu hr { margin: 6px 0; border: 0; border-block-start: 1px solid var(--line); }
+.c-menu__foot { padding: 4px 10px; color: var(--text-4); font-size: var(--fs-small); }
+
+/* ── Rail ──────────────────────────────────────────────── */
+.c-rail { grid-area: rail; position: relative; z-index: 25; display: flex; flex-direction: column; padding-block-start: 10px; border-inline-end: 1px solid var(--line); }
+/* They close up in a short window rather than scroll: a scroll box would cut the labels off. */
+.c-rail__item { position: relative; flex: 0 1 var(--rail-pitch); display: grid; place-items: center; min-block-size: 0; color: var(--text-2); }
+.c-rail__item:hover { color: var(--text-1); }
+.c-rail__item[aria-current='page'] { color: var(--accent); }
+.c-rail__item:focus-visible { outline-offset: -2px; }
+.c-rail hr { flex: none; align-self: center; inline-size: 24px; margin-block: 6px; border: 0; border-block-start: 1px solid var(--line-strong); }
+.c-rail__label {
+  position: absolute; inset-inline-start: calc(100% - 4px); padding: 6px 10px; border-radius: var(--r-sm);
+  background: var(--surface-2); box-shadow: var(--shadow-pop); color: var(--text-1); font-size: var(--fs-small); white-space: nowrap; opacity: 0; pointer-events: none;
+}
+.c-rail__item:focus-visible .c-rail__label { opacity: 1; }
+@media (hover: hover) { .c-rail__item:hover .c-rail__label { opacity: 1; } }
+
+/* ── Pages ─────────────────────────────────────────────── */
+.c-page { position: relative; isolation: isolate; display: flex; block-size: 100%; overflow: clip; }
+.c-page__content { position: relative; flex: 1; min-inline-size: 0; overflow: auto; padding: 0 16px 24px; }
+.c-page__head { display: flex; align-items: center; justify-content: space-between; gap: var(--pad); padding-block: 14px 12px; }
+.c-page__head > .btn { flex: none; }
+/* For a page that is read or filled in, not a list. */
+.c-page__narrow { max-inline-size: 760px; }
+
+/* Filters. Closed, the column slides out past the edge and only its handle is left. */
+.c-filters { position: relative; flex: none; inline-size: var(--filter-w); border-inline-end: 1px solid var(--line); transition: margin-inline-start var(--t-panel) var(--ease); }
+.c-filters[data-open='false'] { margin-inline-start: calc(var(--filter-w) * -1); }
+.c-filters__body { block-size: 100%; overflow-y: auto; padding: 14px var(--pad); background: var(--bg); }
+/* Out of reach of Tab, once it has slid away. */
+.c-filters[data-open='false'] .c-filters__body { visibility: hidden; transition: visibility 0s var(--t-panel); }
+.c-filters__handle {
+  position: absolute; inset-block-start: 14px; inset-inline-end: -12px; z-index: 5; display: grid; place-items: center; inline-size: 22px; block-size: 34px;
+  border: 1px solid var(--control-line); border-radius: var(--r-sm); background: var(--bg); color: var(--text-3);
+}
+.c-filters__handle:hover { color: var(--text-1); }
+.c-filters[data-open='false'] .c-filters__handle { inset-inline-end: -24px; }
+.c-filters[data-open='false'] ~ .c-page__content { padding-inline-start: 36px; }
+.c-fsec { margin-block-start: 14px; padding-block-start: 12px; border: 0; border-block-start: 1px solid var(--line); }
+.c-fsec h2 { padding-inline: 8px; color: var(--text-1); font-size: var(--fs-mini); font-weight: 600; }
+.c-check { display: flex; align-items: center; gap: var(--gap); min-block-size: 28px; padding-inline: 8px; cursor: pointer; }
+.c-check input { inline-size: 16px; block-size: 16px; margin: 0; accent-color: var(--accent-fill); }
+
+/* Table. A cell gives way before the page scrolls sideways: its words end in "…". */
+.c-list { container-type: inline-size; }
+.c-table { inline-size: 100%; border-collapse: collapse; white-space: nowrap; }
+.c-table thead { position: sticky; inset-block-start: 0; z-index: 2; }
+.c-table th {
+  block-size: 32px; padding: 0; padding-inline-end: var(--pad); background: var(--bg);
+  box-shadow: inset 0 -1px var(--line-strong); /* a border would scroll away under the header */
+  color: var(--text-1); font-weight: 600; text-align: start;
+}
+.c-table td { max-inline-size: 340px; block-size: var(--row-h); padding: 3px 0; padding-inline-end: var(--pad); border-block-end: 1px solid var(--line); }
+.c-table :is(th, td):first-child { padding-inline-start: var(--gap); }
+/* A grid whose one track may shrink to nothing: the column still asks for the width of its words. */
+.c-table__fit { display: grid; grid-template-columns: minmax(0, 1fr); }
+.c-table__fit > * { overflow: hidden; text-overflow: ellipsis; }
+.c-table td:first-child .c-table__fit { min-inline-size: 110px; }
+.c-table__acts { inline-size: 1px; }
+.c-table__acts > div { display: flex; align-items: center; justify-content: flex-end; gap: var(--gap); }
+.c-table tbody tr { cursor: pointer; }
+.c-table tbody tr:hover { background: var(--row-hover); }
+.c-table tbody tr[aria-current] { background: var(--row-selected); }
+.c-open { display: flex; align-items: center; gap: 10px; inline-size: 100%; color: var(--text-1); text-align: start; }
+.c-open:focus-visible { outline-offset: -2px; }
+.c-open > bdi { overflow: hidden; text-overflow: ellipsis; }
+.c-cell { display: inline-flex; align-items: center; gap: var(--gap); }
+.c-thumb { flex: none; inline-size: 48px; block-size: 27px; border-radius: var(--r-xs); background: var(--surface-2); object-fit: contain; }
+@container (max-width: 899.98px) { .c-table__spare { display: none; } }
+
+/* Detail panel. Not a modal: the list beside it stays usable. */
+.c-panel {
+  position: absolute; inset-block: 0; inset-inline-end: 0; z-index: 20; display: flex; flex-direction: column; inline-size: min(var(--panel-w), 100%);
+  border-inline-start: 1px solid var(--line-strong); background: var(--bg); box-shadow: var(--shadow-panel); animation: c-slide var(--t-panel) var(--ease);
+}
+@keyframes c-slide { from { inset-inline-end: calc(var(--panel-w) * -1); } }
+[dir='rtl'] .c-panel { box-shadow: var(--shadow-pop); }
+.c-panel__head { display: grid; grid-template-columns: 28px minmax(0, 1fr) 28px; align-items: center; min-block-size: 40px; padding: 6px var(--pad); }
+.c-panel__title { grid-column: 2; overflow: hidden; color: var(--text-1); font-size: inherit; font-weight: 600; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
+.c-panel__title:focus { outline: none; }
+.c-panel__body { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--gap); min-block-size: 0; overflow-y: auto; padding: 0 var(--pad) 16px; }
+.c-card { min-inline-size: 0; padding: 14px 16px; border-radius: var(--r-md); background: var(--surface-1); }
+.c-card > h3 { margin-block-end: 10px; color: var(--text-1); font-size: inherit; font-weight: 600; }
+.c-card .chip, .c-card .input { background: var(--bg); }
+.c-card .chip.is-active { background: var(--accent-soft); }
+.c-card__acts { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); }
+.c-kv { display: flex; align-items: center; justify-content: space-between; gap: var(--pad); min-block-size: 32px; color: var(--text-1); }
+.c-kv > :last-child { min-inline-size: 0; overflow-wrap: anywhere; color: var(--text-3); text-align: end; }
+.c-seg { flex: none; display: flex; min-block-size: var(--control-h); border: 1px solid var(--control-line); border-radius: var(--r-sm); background: var(--surface-1); overflow: hidden; }
+.c-seg button { flex: 1; padding-inline: 10px; color: var(--text-2); }
+.c-seg button:focus-visible { outline-offset: -2px; }
+.c-seg button[aria-pressed='true'] { background: var(--surface-2); color: var(--accent); }
+.c-panel > .c-seg { margin: 0 var(--pad) var(--gap); }
+
+.c-ok { color: var(--ok); }
+.c-warn { color: var(--warn); }
+.c-bad { color: var(--bad); }
+.c-dim { color: var(--text-4); }
+
+/* ── Settings ──────────────────────────────────────────── */
+.settings-layout { display: grid; grid-template-columns: var(--settings-nav-w) minmax(0, 1fr); block-size: 100%; }
+.settings-nav { overflow-y: auto; padding: 14px var(--pad); border-inline-end: 1px solid var(--line); }
+.settings-nav__item { display: flex; align-items: center; gap: 10px; inline-size: 100%; min-block-size: var(--control-h); padding-inline: 10px; border-radius: var(--r-sm); color: var(--text-2); text-align: start; white-space: nowrap; }
+.settings-nav__item:hover { background: var(--row-hover); color: var(--text-1); }
+.settings-nav__item.is-active { background: var(--surface-2); color: var(--accent); }
+.settings-pane { min-inline-size: 0; overflow-y: auto; padding: 0 16px 24px; }
+.settings-pane > * { max-inline-size: 760px; }
+/* Stays in view while the card it belongs to is. */
+.c-savebar { position: sticky; inset-block-end: -24px; z-index: 4; display: flex; justify-content: flex-end; gap: var(--gap); margin: 14px -16px -14px; padding: 12px 16px; border-block-start: 1px solid var(--line); background: var(--bg); }
+
+/* ── Phones ────────────────────────────────────────────── */
+@media (max-width: 1199.98px) {
+  .c-topbar { grid-template-columns: minmax(0, 1fr) 0 max-content; }
+  .c-masjid { display: none; }
+}
+@media (max-width: 899.98px) {
+  .c-shell { grid-template: 'top' var(--topbar-h) 'say' auto 'main' minmax(0, 1fr) 'rail' 56px / minmax(0, 1fr); }
+  .c-shell--one { grid-template: 'top' var(--topbar-h) 'main' minmax(0, 1fr) / minmax(0, 1fr); }
+  .c-apptab--home, .c-apptabs { display: none; }
+  .c-brand { padding-inline: 12px 8px; }
+  .c-tray { gap: 6px; padding-inline: 4px 6px; }
+  .c-rail { flex-direction: row; padding: 0; border-inline-end: 0; border-block-start: 1px solid var(--line); }
+  .c-rail hr { display: none; }
+  /* A finger has no hover to ask an icon its name with, so here the names stay. */
+  .c-rail__item { flex: 1 1 auto; align-content: center; gap: 4px; min-inline-size: 0; }
+  .c-rail__label { position: static; max-inline-size: 100%; padding: 0; background: none; box-shadow: none; color: inherit; font-size: var(--fs-micro); opacity: 1; }
+  body:has(.c-shell) .toasts { inset-block-end: calc(64px + env(safe-area-inset-bottom, 0px)); }
+
+  .c-page__content { padding-inline: var(--pad); }
+  .c-table__wide { display: none; }
+  .c-panel { inline-size: 100%; border: 0; }
+  /* The column becomes a sheet over the page, opened by a button at the bottom corner. */
+  .c-filters, .c-filters[data-open='false'] { position: static; inline-size: 0; margin: 0; border: 0; }
+  .c-filters__body { position: absolute; inset: 0; z-index: 15; }
+  .c-filters[data-open='false'] .c-filters__body { display: none; }
+  .c-filters__handle, .c-filters[data-open='false'] .c-filters__handle { inset-block: auto 12px; inset-inline: 12px auto; z-index: 16; inline-size: 44px; block-size: 44px; border-radius: var(--r-md); background: var(--surface-2); color: var(--text-1); }
+  /* Nothing may hide under that button. */
+  .c-filters ~ .c-page__content, .c-filters[data-open='false'] ~ .c-page__content { padding-inline-start: var(--pad); padding-block-end: 72px; }
+  /* What the sheet or the panel covers is out of reach of Tab too. */
+  .c-filters[data-open='true'] ~ .c-page__content, .c-page > :has(~ .c-panel) { visibility: hidden; }
+
+  .settings-layout { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); }
+  .settings-nav { display: flex; gap: 4px; padding: 8px 12px; overflow: auto hidden; border-inline-end: 0; border-block-end: 1px solid var(--line); scrollbar-width: thin; }
+  .settings-nav__item { inline-size: auto; flex: none; }
+  .settings-pane { padding-inline: 12px; }
+}
+/* A finger needs 44px. */
+@media (pointer: coarse), (max-width: 899.98px) {
+  .c-roundbtn { inline-size: 44px; block-size: 44px; background: none; }
+  .icon-btn { width: 40px; height: 40px; }
+  .c-panel__head { grid-template-columns: 40px minmax(0, 1fr) 40px; }
+  .c-check, .c-menu__item { min-block-size: 44px; }
+  .btn--sm, .chip { min-block-size: 36px; }
+  .toggle::before { content: ''; position: absolute; inset: -13px -4px; }
+}

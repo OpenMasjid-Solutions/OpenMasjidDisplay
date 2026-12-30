@@ -5,6 +5,7 @@ import { api } from '../api';
 import type { AppState, ScheduleRule, ContentRef } from '../types';
 import { contentOptions, ContentPicker, contentLabel, DAYS } from '../content';
 import { Modal, Field, Toggle, IconPlus, IconEdit, IconTrash, IconCalendar, useToast } from '../ui';
+import { DataTable, DetailPanel, KeyValue, Page, useOpenRow } from '../console';
 
 interface Props {
   state: AppState;
@@ -15,6 +16,8 @@ export function Schedules({ state, refetch }: Props) {
   const toast = useToast();
   const [edit, setEdit] = useState<ScheduleRule | 'new' | null>(null);
   const [confirm, setConfirm] = useState<ScheduleRule | null>(null);
+  const openRow = useOpenRow();
+  const shown = state.schedules.find((r) => r.id === openRow.id);
 
   const toggle = async (r: ScheduleRule) => {
     try {
@@ -28,6 +31,7 @@ export function Schedules({ state, refetch }: Props) {
     try {
       await api.deleteSchedule(r.id);
       setConfirm(null);
+      openRow.close();
       await refetch();
       toast('Schedule removed.');
     } catch (e) {
@@ -44,41 +48,60 @@ export function Schedules({ state, refetch }: Props) {
     t.includes('*') ? 'All screens' : t.map((id) => state.tvs.find((tv) => tv.id === id)?.name ?? '?').join(', ');
 
   return (
-    <div>
-      <div className="page-head row-between">
-        <div>
-          <h1 className="page-title">Schedule</h1>
-          <p className="page-sub">Change screens automatically, such as the imam’s camera during Jumu'ah, then back to the timetable.</p>
-        </div>
-        <button className="btn btn--primary" onClick={() => setEdit('new')}><IconPlus size={16} /> New rule</button>
-      </div>
-
-      {state.schedules.length === 0 ? (
-        <div className="empty-state glass" style={{ borderRadius: 'var(--radius-card)' }}>
-          <div className="empty-art"><IconCalendar size={56} /></div>
-          <h3>Nothing scheduled yet</h3>
-          <p>A rule changes your screens by itself at set times each week. You can still change any screen by hand on the Screens page.</p>
-          <button className="btn btn--primary" style={{ marginTop: '1rem' }} onClick={() => setEdit('new')}><IconPlus size={16} /> Create your first rule</button>
-        </div>
-      ) : (
-        <div className="panel glass">
-          <div className="list">
-            {state.schedules.map((r) => (
-              <div key={r.id} className="list-row">
-                <div className="list-row__main">
-                  <div className="list-row__title">{r.name}</div>
-                  <div className="list-row__sub">
-                    {daySummary(r.days)} · {r.start}–{r.end} · {contentLabel(r.content, state)} → {targetSummary(r.targets)}
-                  </div>
+    <>
+      <Page
+        title="Schedule"
+        sub="Change screens automatically, such as the imam’s camera during Jumu'ah, then back to the timetable."
+        action={<button className="btn btn--primary" onClick={() => setEdit('new')}><IconPlus size={16} /> New rule</button>}
+        panel={shown && (
+          <DetailPanel
+            key={shown.id}
+            id={shown.id}
+            title={shown.name}
+            onClose={openRow.close}
+            tabs={[{ label: 'Overview', body: (
+              <>
+                <div className="c-card">
+                  <KeyValue label="Shows">{contentLabel(shown.content, state)}</KeyValue>
+                  <KeyValue label="On">{targetSummary(shown.targets)}</KeyValue>
+                  <KeyValue label="Days">{daySummary(shown.days)}</KeyValue>
+                  <KeyValue label="Time">{shown.start}–{shown.end}</KeyValue>
+                  <KeyValue label="Priority">{shown.priority}</KeyValue>
+                  <KeyValue label="Switched on">{shown.enabled ? 'Yes' : 'No'}</KeyValue>
                 </div>
-                <Toggle checked={r.enabled} onChange={() => toggle(r)} label={`Enable ${r.name}`} />
-                <button className="icon-btn" aria-label="Edit" onClick={() => setEdit(r)}><IconEdit size={16} /></button>
-                <button className="icon-btn" aria-label="Delete" onClick={() => setConfirm(r)}><IconTrash size={16} /></button>
-              </div>
-            ))}
+                <div className="c-card__acts">
+                  <button className="btn btn--primary" onClick={() => setEdit(shown)}><IconEdit size={16} /> Edit</button>
+                  <button className="btn" onClick={() => setConfirm(shown)}><IconTrash size={16} /> Delete</button>
+                </div>
+              </>
+            ) }]}
+          />
+        )}
+      >
+        {state.schedules.length === 0 ? (
+          <div className="empty-state">
+            <div className="empty-art"><IconCalendar size={56} /></div>
+            <h3>Nothing scheduled yet</h3>
+            <p>A rule changes your screens by itself at set times each week. You can still change any screen by hand on the Screens page.</p>
+            <button className="btn btn--primary" onClick={() => setEdit('new')}><IconPlus size={16} /> Create your first rule</button>
           </div>
-        </div>
-      )}
+        ) : (
+          <DataTable
+            label="Schedule rules"
+            rows={state.schedules}
+            open={shown?.id}
+            onOpen={openRow.show}
+            columns={[
+              { head: 'Name', cell: (r) => <bdi>{r.name}</bdi> },
+              { head: 'Days', kind: 'wide', cell: (r) => <span>{daySummary(r.days)}</span> },
+              { head: 'Time', cell: (r) => <span>{r.start}–{r.end}</span> },
+              { head: 'Shows', kind: 'wide', cell: (r) => <bdi>{contentLabel(r.content, state)}</bdi> },
+              { head: 'On', kind: 'spare', cell: (r) => <bdi>{targetSummary(r.targets)}</bdi> },
+              { head: 'Switched on', kind: 'acts', cell: (r) => <div><Toggle checked={r.enabled} onChange={() => toggle(r)} label={`Enable ${r.name}`} /></div> },
+            ]}
+          />
+        )}
+      </Page>
 
       {edit && (
         <ScheduleModal
@@ -105,7 +128,7 @@ export function Schedules({ state, refetch }: Props) {
       >
         <p className="muted">Screens go back to what they normally show within a few seconds.</p>
       </Modal>
-    </div>
+    </>
   );
 }
 

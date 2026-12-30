@@ -4,7 +4,6 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { VolunteerApp } from './VolunteerApp';
 import { prefsStore } from './prefs';
-import { installCursorFx } from './cursorFx';
 import './styles/index.css';
 
 declare global {
@@ -15,7 +14,6 @@ declare global {
 }
 
 prefsStore.hydrate();
-installCursorFx();
 
 // The server injects __OMD_VOLUNTEER__ when this bundle is served on the volunteer
 // port, so the same build boots the simple mobile volunteer page there.

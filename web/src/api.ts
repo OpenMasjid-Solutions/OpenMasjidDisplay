@@ -15,7 +15,7 @@ import type {
   WhatsAppStatus,
   PiDeviceInfo,
   Capabilities,
-  DonationAppeal, MasjidProfile,
+  DonationAppeal, MasjidProfile, PlatformShell,
 } from './types';
 import { withBase } from './base';
 
@@ -112,6 +112,7 @@ export const api = {
     req<Timetable>('DELETE', `/api/timetables/${id}/announcements/${encodeURIComponent(file)}`),
   /** What OpenMasjid Donations is collecting for, or why there is nothing to choose from. */
   /** the masjid's details from OpenMasjidOS, or null when it has none to give */
+  shell: () => req<{ shell: PlatformShell | null; self: string }>('GET', '/api/shell'),
   masjidProfile: () => req<{ masjid: MasjidProfile | null }>('GET', '/api/masjid-profile'),
   donationAppeals: () => req<{ appeals: DonationAppeal[]; why: string; missing?: boolean }>('GET', '/api/donations/appeals'),
   addQrSlide: (id: string, appealId: string) => req<Timetable>('POST', `/api/timetables/${id}/qr-slides`, { appealId }),

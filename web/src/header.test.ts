@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 OpenMasjid-Solutions
 /**
- * The header and tab bar on a phone, measured in a real browser.
+ * The top bar and the rail, from a phone to a desk, measured in a real browser.
  *
  * jsdom does no layout, so this draws the panel's own markup and styles in an installed Chrome or Edge.
  * It asks for a WIDE font on purpose: "5:29 AM" wrapped on a machine whose system font is DejaVu Sans
@@ -33,41 +33,58 @@ after(() => { globalThis.fetch = realFetch; globalThis.WebSocket = realSocket; }
 before(() => { globalThis.WebSocket = class { close() {} } as unknown as typeof WebSocket; });
 
 /** The signed-in panel's markup, with the widest time and date the clock can show. */
-async function shell(caps: Capabilities): Promise<string> {
-  const state = { tvs: [], timetables: [], sources: [], schedules: [], statuses: [], settings: {}, omosBase: '' };
-  globalThis.fetch = (async (url: string) =>
-    new Response(JSON.stringify(String(url).endsWith('/session') ? { authed: true, capabilities: caps } : state))) as typeof fetch;
+async function shell(caps: Capabilities, omosBase = ''): Promise<string> {
+  const state = {
+    tvs: [{ id: 't', name: 'The main prayer hall, by the mihrab', room: 'Ground floor', kind: 'rtsp', defaultContent: { kind: 'off' }, createdAt: '' }],
+    timetables: [], sources: [], schedules: [], statuses: [], settings: {}, rtsp: { port: 8554 }, omosBase,
+  };
+  const apps = ['display', 'donations', 'students', 'kiosk', 'companion', 'whatsapp'].map((id) => ({ id, name: id, running: id !== 'kiosk' }));
+  globalThis.fetch = (async (url: string) => {
+    const at = String(url);
+    return new Response(JSON.stringify(
+      at.endsWith('/session') ? { authed: true, capabilities: caps }
+        : at.endsWith('/api/shell') ? { shell: { masjidName: 'Masjid Al-Noor and Islamic Community Centre', apps }, self: 'display' }
+          : state));
+  }) as typeof fetch;
   const m = await mount(createElement(App));
-  for (let i = 0; i < 50 && !document.querySelector('.topclock'); i++) await m.settle();
-  document.querySelector('.topclock-time')!.textContent = '12:29 AM';
-  document.querySelector('.topclock-date')!.textContent = 'Wed, Sep 30';
+  for (let i = 0; i < 50 && !document.querySelector(omosBase ? '.c-apptab[href*="kiosk"]' : '.c-clock'); i++) await m.settle();
+  document.querySelector('.c-clock__time')!.textContent = '12:29 AM';
+  document.querySelector('.c-clock__date')!.textContent = 'Wed, Sep 30';
   const html = m.html();
   await m.unmount();
   return html;
 }
 
 // CI always has a browser, so there a missing one is a failure and not a skip.
-test('on a phone the clock is one line and the header and tabs fit', { skip: !BROWSER && !process.env.CI && 'no Chrome or Edge here' }, async () => {
+test('at every width the clock is one line, the top bar and the rail fit, and nothing scrolls sideways', { skip: !BROWSER && !process.env.CI && 'no Chrome or Edge here' }, async () => {
   assert.ok(BROWSER, 'no Chrome or Edge found');
-  const css = ['tokens', 'glass', 'app'].map((f) => fs.readFileSync(new URL(`./styles/${f}.css`, import.meta.url), 'utf8')).join('\n');
-  const hosts = { server: await shell(ALL_CAPABILITIES), pi: await shell({ ...ALL_CAPABILITIES, host: 'pi' }) };
+  const css = ['tokens', 'app', 'shell'].map((f) => fs.readFileSync(new URL(`./styles/${f}.css`, import.meta.url), 'utf8')).join('\n');
+  const hosts = {
+    omos: await shell(ALL_CAPABILITIES, 'http://192.168.1.10'), server: await shell(ALL_CAPABILITIES),
+    pi: await shell({ ...ALL_CAPABILITIES, host: 'pi', screens: 'self' }), managed: await shell({ ...ALL_CAPABILITIES, host: 'pi', editable: false }),
+  };
   const frames = Object.entries(hosts).flatMap(([host, html]) =>
-    [320, 390, 480, 820, 1440].map((w) => {
-      const doc = `<!doctype html><html data-theme="dark"><style>${css} * { font-family: Verdana, "DejaVu Sans", sans-serif !important; }</style><body>${html}</body></html>`;
-      return `<iframe id="${host} ${w}" style="width:${w}px;height:800px;border:0" srcdoc="${doc.replace(/&/g, '&amp;').replace(/"/g, '&quot;')}"></iframe>`;
-    }));
+    [320, 390, 480, 820, 1024, 1440].flatMap((w) => (['ltr', 'rtl'] as const).map((dir) => {
+      const theme = dir === 'rtl' ? 'light' : 'dark';
+      const doc = `<!doctype html><html dir="${dir}" data-theme="${theme}"><style>${css} * { font-family: Verdana, "DejaVu Sans", sans-serif !important; }</style><body><div id="root">${html}</div></body></html>`;
+      return `<iframe id="${host} ${w} ${dir}" style="width:${w}px;height:800px;border:0" srcdoc="${doc.replace(/&/g, '&amp;').replace(/"/g, '&quot;')}"></iframe>`;
+    })));
   // Runs in the page, on load, once every frame has been laid out.
   const measure = `onload = () => {
     document.title = JSON.stringify([...document.querySelectorAll('iframe')].map((f) => {
-      const d = f.contentDocument, box = (s) => d.querySelector(s).getBoundingClientRect();
+      const d = f.contentDocument, box = (s) => d.querySelector(s).getBoundingClientRect(), bar = box('.c-topbar');
+      const inside = (b, o) => b.left >= o.left - 1 && b.right <= o.right + 1 && b.top >= o.top - 1 && b.bottom <= o.bottom + 1;
+      const seen = (e) => e.getClientRects().length > 0;
+      const page = d.querySelector('.c-page__content') || d.querySelector('.c-main');
+      const start = box('.c-topbar__start'), tray = box('.c-tray');
       return {
-        id: f.id, time: box('.topclock-time').height, date: box('.topclock-date').height, bar: box('.topbar').height,
-        over: d.documentElement.scrollWidth - f.clientWidth, right: f.clientWidth - box('.profile-btn').right,
-        gap: box('.topclock').left - box('.brand').right,
-        tabs: [...d.querySelectorAll('.dock .nav-item')].every((b) => {
-          const r = d.createRange(); r.selectNodeContents(b);
-          const t = r.getBoundingClientRect(), o = b.getBoundingClientRect(), k = box('.dock');
-          return t.width > 0 && t.left >= o.left && t.right <= o.right && o.left >= k.left && o.right <= k.right;
+        id: f.id, time: box('.c-clock__time').height, date: box('.c-clock__date').height, bar: bar.height,
+        over: Math.max(d.documentElement.scrollWidth - f.clientWidth, page.scrollWidth - page.clientWidth),
+        fits: [...d.querySelectorAll('.c-brand, .c-tray > *, .c-topbar .pill')].filter(seen).every((e) => inside(e.getBoundingClientRect(), bar)),
+        apart: d.dir === 'rtl' ? start.left >= tray.right - 1 : start.right <= tray.left + 1,
+        rail: [...d.querySelectorAll('.c-rail__item')].every((b) => {
+          const o = b.getBoundingClientRect(), t = b.querySelector('.c-rail__label');
+          return inside(o, box('.c-rail')) && o.height >= 40 && (f.clientWidth >= 900 || (t.scrollWidth <= t.clientWidth && inside(t.getBoundingClientRect(), o)));
         }),
       };
     })); }`;
@@ -80,15 +97,16 @@ test('on a phone the clock is one line and the header and tabs fit', { skip: !BR
       '--dump-dom', `file:///${page.replace(/\\/g, '/').replace(/^\//, '')}`,
     ], { timeout: 25_000, maxBuffer: 64 * 1024 * 1024 });
     const got = JSON.parse(/<title>(\[.*?\])<\/title>/.exec(stdout)?.[1] ?? '[]') as
-      { id: string; time: number; date: number; bar: number; over: number; right: number; gap: number; tabs: boolean }[];
+      { id: string; time: number; date: number; bar: number; over: number; fits: boolean; apart: boolean; rail: boolean }[];
     assert.equal(got.length, frames.length, 'every width was measured');
     for (const g of got) {
       const why = JSON.stringify(g);
       assert.ok(g.time > 0 && g.time <= 24, `the time wrapped: ${why}`);
       assert.ok(g.date > 0 && g.date <= 18, `the date wrapped or is missing: ${why}`);
-      assert.ok(g.bar <= 70, `the header grew: ${why}`);
-      assert.ok(g.over <= 0 && g.right >= 0 && g.gap >= 0, `the header does not fit: ${why}`);
-      assert.ok(g.tabs, `a tab name spills out of its tab: ${why}`);
+      assert.ok(g.bar <= 51, `the header grew: ${why}`);
+      assert.ok(g.over <= 0, `something is wider than the page: ${why}`);
+      assert.ok(g.fits && g.apart, `the top bar does not fit: ${why}`);
+      assert.ok(g.rail, `a page's name or button spills out of the rail: ${why}`);
     }
   } finally {
     fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });

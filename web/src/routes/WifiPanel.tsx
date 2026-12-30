@@ -78,7 +78,7 @@ function resultLine(
   };
 }
 
-const TONE = { ok: 'var(--color-success-ink)', bad: 'var(--color-danger-ink)', warn: 'var(--color-warning-ink)' };
+const TONE = { ok: 'var(--ok)', bad: 'var(--bad)', warn: 'var(--warn)' };
 
 /** Only the four fields this reads, so a standalone screen can pass what it has rather than
  *  inventing the twenty it does not. */

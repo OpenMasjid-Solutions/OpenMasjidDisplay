@@ -416,11 +416,12 @@ See [`CONTRIBUTING.md`](CONTRIBUTING.md) for the full contribution + signing flo
 
 ## 3. Structure & conventions
 
-- **`server/`** — the backend (Node + TypeScript): platform single-sign-on + theme/wallpaper
+- **`server/`** — the backend (Node + TypeScript): platform single-sign-on + theme/accent
   matching done **server-to-server** (never trusting the browser, with a local-password fallback),
   RTSP/stream handling with a scheme allowlist, least-privilege posture.
 - **`web/`** — React + Vite + TypeScript, styled with the OpenMasjidOS design tokens (dark default,
-  WCAG AA, RTL-ready, honors `prefers-reduced-motion`).
+  WCAG AA, RTL-ready, honors `prefers-reduced-motion`). `shell.tsx` is the top bar and rail, `console.tsx`
+  the list pages; both follow OpenMasjidOS's `packages/ui/src/console`, so change them there first.
 - **`server/src/pi/`** — the Raspberry Pi agent. `npm run build:agent` bundles it into
   `server/assets/pi/agent.js` (git-ignored), which the server serves at `/pi/agent.js`. The Pi's
   installer is `server/assets/pi/install.sh`, with the root-owned helpers beside it; `pi.sh` at the

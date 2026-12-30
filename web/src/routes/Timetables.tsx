@@ -4,13 +4,14 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { api } from '../api';
 import { BASE, withBase } from '../base';
 import type { AppState, Timetable, IqamahRule, IqamahConfig, IqamahYear, IqamahScheduleEntry, Hotspot, Announcements, Ticker, TickerMessage, SalahHadith, SalahBlackout, HadithItem, ProhibitedNotice, IqamahCountdown, IqamahChangeNotice, AdhanOffsets, AdhanPopup, TimetableWidget, MasjidProfile } from '../types';
-import { Modal, OmosLink, jumpTarget, Field, Toggle, Spinner, IconPlus, IconEdit, IconTrash, IconCopy, IconClock, IconExpand, IconCalendar, IconCheck, IconDownload, copyText, useToast } from '../ui';
+import { Modal, OmosLink, useUnsaved, Field, Toggle, Spinner, IconPlus, IconEdit, IconTrash, IconCopy, IconClock, IconExpand, IconCalendar, IconCheck, IconDownload, copyText, useToast } from '../ui';
 import { browserZone, zoneProblem } from '../timezones';
 import { TimezonePicker } from '../TimezonePicker';
 import { readImageForUpload } from '../image';
 import { useCaps } from '../capabilities';
 import { QrSlides } from './QrSlides';
 import { forgetParam, type Jump } from '../jump';
+import { DataTable, DetailPanel, KeyValue, Page, useOpenRow } from '../console';
 
 interface Props {
   state: AppState;
@@ -25,8 +26,11 @@ export function Timetables({ state, refetch, jump }: Props & { jump?: Jump }) {
   const [creating, setCreating] = useState(false);
   const os = useMasjidProfile(state.omosBase);
 
-  // Editing opens the full-screen editor in a new browser tab (?edit=<id>).
-  const openEditor = (id: string, isNew = false) => window.open(`${window.location.pathname}?edit=${id}${isNew ? '&new=1' : ''}`, '_blank');
+  const openRow = useOpenRow(jump?.id);
+  const shown = state.timetables.find((t) => t.id === openRow.id);
+
+  // The full-screen editor (?edit=<id>), in this tab.
+  const openEditor = (id: string, isNew = false) => window.open(`${window.location.pathname}?edit=${id}${isNew ? '&new=1' : ''}`, '_self');
   const createNew = async () => {
     setCreating(true);
     try {
@@ -45,7 +49,7 @@ export function Timetables({ state, refetch, jump }: Props & { jump?: Jump }) {
     }
   };
 
-  // Refresh the card previews periodically.
+  // Refresh the previews periodically.
   useEffect(() => {
     const t = setInterval(() => setTick((n) => n + 1), 20000);
     return () => clearInterval(t);
@@ -78,49 +82,63 @@ export function Timetables({ state, refetch, jump }: Props & { jump?: Jump }) {
     }
   };
 
+  const preview = (tt: Timetable) => withBase(`/api/preview/${tt.id}?v=${tick}`);
+  const needs = (tt: Timetable) => (tt.latitude == null || tt.longitude == null ? 'Location needed' : !tt.timezone ? 'Time zone needed' : '');
+  const times = (tt: Timetable) => (needs(tt) ? <span className="c-warn">{needs(tt)}</span> : `${tt.method} · Asr ${tt.asrMadhab}`);
+
   return (
-    <div>
-      <div className="page-head row-between">
-        <div>
-          <h1 className="page-title">Timetables</h1>
-          <p className="page-sub">The prayer times your screens show. Make one for each look you need, then open it to change it.</p>
-        </div>
-        <button className="btn btn--primary" disabled={creating} onClick={createNew}>{creating ? <Spinner /> : <IconPlus size={16} />} New timetable</button>
-      </div>
-
-      {state.timetables.length === 0 && (
-        <div className="empty-state glass" style={{ borderRadius: 'var(--radius-card)' }}>
-          <div className="empty-art"><IconClock size={56} /></div>
-          <h3>No timetables yet</h3>
-          <p>Make one with your masjid’s name, location and Iqamah times. Then choose it on the Screens page.</p>
-          <button className="btn btn--primary" style={{ marginTop: '1rem' }} disabled={creating} onClick={createNew}><IconPlus size={16} /> Create your first timetable</button>
-        </div>
-      )}
-
-      <div className="screens-grid">
-        {state.timetables.map((tt) => (
-          <div key={tt.id} className="screen-card glass" {...jumpTarget(tt.id === jump?.id)}>
-            <PreviewImg
-              src={withBase(`/api/preview/${tt.id}?v=${tick}`)}
-              portrait={tt.orientation === 'portrait'}
-              alt={`Preview of ${tt.name}`}
-            />
-            <div className="row-between">
-              <div style={{ minWidth: 0 }}>
-                <div className="screen-name">{tt.name}</div>
-                <div className="screen-room">
-                  {tt.latitude == null || tt.longitude == null ? 'Location needed' : !tt.timezone ? 'Time zone needed' : `${tt.method} · Asr ${tt.asrMadhab}`}
+    <>
+      <Page
+        title="Timetables"
+        sub="The prayer times your screens show. Make one for each look you need, then open it to change it."
+        action={<button className="btn btn--primary" disabled={creating} onClick={createNew}>{creating ? <Spinner /> : <IconPlus size={16} />} New timetable</button>}
+        panel={shown && (
+          <DetailPanel
+            key={shown.id}
+            id={shown.id}
+            title={shown.name}
+            jumped={openRow.jumped}
+            onClose={openRow.close}
+            tabs={[{ label: 'Overview', body: (
+              <>
+                <PreviewImg src={preview(shown)} portrait={shown.orientation === 'portrait'} alt={`Preview of ${shown.name}`} />
+                <div className="c-card">
+                  <KeyValue label="Prayer times">{times(shown)}</KeyValue>
+                  <KeyValue label="Time zone">{shown.timezone || 'Not set'}</KeyValue>
+                  <KeyValue label="Shape">{shown.orientation === 'portrait' ? 'Portrait' : 'Landscape'}</KeyValue>
                 </div>
-              </div>
-              <div className="row" style={{ gap: '0.2rem' }}>
-                <button className="icon-btn" aria-label="Edit" title="Edit (opens in a new tab)" onClick={() => openEditor(tt.id)}><IconEdit size={16} /></button>
-                <button className="icon-btn" aria-label="Duplicate" title="Duplicate" disabled={dupId === tt.id} onClick={() => duplicate(tt)}>{dupId === tt.id ? <Spinner /> : <IconCopy size={16} />}</button>
-                <button className="icon-btn" aria-label="Delete" onClick={() => setConfirm(tt)}><IconTrash size={16} /></button>
-              </div>
-            </div>
+                <div className="c-card__acts">
+                  <button className="btn btn--primary" onClick={() => openEditor(shown.id)}><IconEdit size={16} /> Edit</button>
+                  <button className="btn" disabled={dupId === shown.id} onClick={() => duplicate(shown)}>{dupId === shown.id ? <Spinner /> : <IconCopy size={16} />} Duplicate</button>
+                  <button className="btn" onClick={() => setConfirm(shown)}><IconTrash size={16} /> Delete</button>
+                </div>
+              </>
+            ) }]}
+          />
+        )}
+      >
+        {state.timetables.length === 0 ? (
+          <div className="empty-state">
+            <div className="empty-art"><IconClock size={56} /></div>
+            <h3>No timetables yet</h3>
+            <p>Make one with your masjid’s name, location and Iqamah times. Then choose it on the Screens page.</p>
+            <button className="btn btn--primary" disabled={creating} onClick={createNew}><IconPlus size={16} /> Create your first timetable</button>
           </div>
-        ))}
-      </div>
+        ) : (
+          <DataTable
+            label="Timetables"
+            rows={state.timetables}
+            open={shown?.id}
+            onOpen={openRow.show}
+            columns={[
+              { head: 'Name', cell: (tt) => <><img className="c-thumb" src={preview(tt)} alt="" /><bdi>{tt.name}</bdi></> },
+              { head: 'Prayer times', cell: (tt) => <span>{times(tt)}</span> },
+              { head: 'Time zone', kind: 'wide', cell: (tt) => <span>{tt.timezone || 'Not set'}</span> },
+              { head: 'Actions', kind: 'acts', cell: (tt) => <button className="btn btn--sm" aria-label={`Edit ${tt.name}`} onClick={() => openEditor(tt.id)}>Edit</button> },
+            ]}
+          />
+        )}
+      </Page>
 
       <Modal
         open={!!confirm}
@@ -135,7 +153,7 @@ export function Timetables({ state, refetch, jump }: Props & { jump?: Jump }) {
       >
         <p className="muted">Any screen set to this timetable will show nothing until you pick another.</p>
       </Modal>
-    </div>
+    </>
   );
 }
 
@@ -261,6 +279,10 @@ export function TimetableEditor({ state, tt, onClose, onSaved }: { state: AppSta
   const caps = useCaps();
   const toast = useToast();
   const [f, setF] = useState<Form>(() => toForm(tt, state));
+  // The form as the server has it. A picture, a sound or a scheduled change is kept as it is made, so it goes in both.
+  const [kept, setKept] = useState(f);
+  const setBoth = (change: (p: Form) => Form) => { setF(change); setKept(change); };
+  useUnsaved(JSON.stringify(f) !== JSON.stringify(kept));
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState<EditorTab>(() => {
     const t = new URLSearchParams(window.location.search).get('tab');
@@ -318,6 +340,7 @@ export function TimetableEditor({ state, tt, onClose, onSaved }: { state: AppSta
       const body = formBody(f);
       if (tt) await api.updateTimetable(tt.id, body);
       else await api.createTimetable(body);
+      setKept(f);
       onSaved();
       toast(tt ? 'Timetable saved.' : 'Timetable created.');
     } catch (e) {
@@ -334,7 +357,7 @@ export function TimetableEditor({ state, tt, onClose, onSaved }: { state: AppSta
     readImageForUpload(file, 1920)
       .then(async (dataUrl) => {
         const updated = await api.uploadBackground(tt.id, dataUrl);
-        set('backgroundImage', updated.backgroundImage);
+        setBoth((p) => ({ ...p, backgroundImage: updated.backgroundImage }));
         toast('Background updated.');
       })
       .catch((e) => toast(e instanceof Error ? e.message : 'Could not upload the image.', 'error'));
@@ -343,7 +366,7 @@ export function TimetableEditor({ state, tt, onClose, onSaved }: { state: AppSta
     if (!tt) return;
     try {
       await api.removeBackground(tt.id);
-      set('backgroundImage', '');
+      setBoth((p) => ({ ...p, backgroundImage: '' }));
       toast('Background removed.');
     } catch (e) {
       toast(e instanceof Error ? e.message : 'Could not remove the background.', 'error');
@@ -355,7 +378,7 @@ export function TimetableEditor({ state, tt, onClose, onSaved }: { state: AppSta
     readImageForUpload(file, 1024)
       .then(async (dataUrl) => {
         const updated = await api.uploadLogo(tt.id, dataUrl);
-        set('logoImage', updated.logoImage);
+        setBoth((p) => ({ ...p, logoImage: updated.logoImage }));
         toast('Logo updated.');
       })
       .catch((e) => toast(e instanceof Error ? e.message : 'Could not upload the logo.', 'error'));
@@ -366,7 +389,7 @@ export function TimetableEditor({ state, tt, onClose, onSaved }: { state: AppSta
   // Only the two file names are taken from the reply. The switches on the form may be unsaved, and
   // the stored ones would quietly turn them back.
   const takeClips = (s: Timetable['sound']) =>
-    setF((p) => ({ ...p, sound: { ...p.sound, adhanClip: s.adhanClip, iqamahClip: s.iqamahClip } }));
+    setBoth((p) => ({ ...p, sound: { ...p.sound, adhanClip: s.adhanClip, iqamahClip: s.iqamahClip } }));
   const pickSound = (slot: 'adhan' | 'iqamah', file: File) => {
     if (!tt) return;
     if (file.size > 5_000_000) return toast('That file is too large — please keep it under about 5 MB.', 'error');
@@ -427,7 +450,7 @@ export function TimetableEditor({ state, tt, onClose, onSaved }: { state: AppSta
     if (!tt) return;
     try {
       await api.removeLogo(tt.id);
-      set('logoImage', '');
+      setBoth((p) => ({ ...p, logoImage: '' }));
       toast('Logo removed.');
     } catch (e) {
       toast(e instanceof Error ? e.message : 'Could not remove the logo.', 'error');
@@ -473,7 +496,7 @@ export function TimetableEditor({ state, tt, onClose, onSaved }: { state: AppSta
      * removed, stored it as the prayer's own time for good. A time the admin has typed over is
      * theirs, and is left as it is.
      */
-    setF((p) => ({ ...p, iqamah: followSchedule(p.iqamah, tt, iqSchedule, r.schedule) }));
+    setBoth((p) => ({ ...p, iqamah: followSchedule(p.iqamah, tt, iqSchedule, r.schedule) }));
     setIqSchedule(r.schedule);
     return r.schedule; // the server-cleaned list — the editor re-syncs to it (drops empty rows)
   };
@@ -797,7 +820,7 @@ export function TimetableEditor({ state, tt, onClose, onSaved }: { state: AppSta
         {csvActive && (
           <p className="hint">
             A yearly CSV is in use, so the other per-prayer rules are turned off (Maghrib's still applies). Adjust
-            specific days in the calendar above, or <button type="button" onClick={clearCsv} style={{ background: 'none', border: 0, padding: 0, color: 'var(--color-primary)', textDecoration: 'underline', cursor: 'pointer', font: 'inherit' }}>clear the CSV</button> to use rules again.
+            specific days in the calendar above, or <button type="button" onClick={clearCsv} style={{ background: 'none', border: 0, padding: 0, color: 'var(--accent)', textDecoration: 'underline', cursor: 'pointer', font: 'inherit' }}>clear the CSV</button> to use rules again.
           </p>
         )}
         <div className="list">
@@ -853,7 +876,7 @@ export function TimetableEditor({ state, tt, onClose, onSaved }: { state: AppSta
               always follows the calculated sunset time plus its offset, so it isn't set here.
             </p>
             <IqamahScheduleEditor schedule={iqSchedule} onSave={saveIqSchedule} timezone={f.timezone} baseJumuah={f.jumuah} />
-            <div className="row" style={{ gap: '0.6rem', alignItems: 'center', marginBlockStart: '0.9rem', flexWrap: 'wrap', paddingBlockStart: '0.9rem', borderBlockStart: '1px solid var(--color-border)' }}>
+            <div className="row" style={{ gap: '0.6rem', alignItems: 'center', marginBlockStart: '0.9rem', flexWrap: 'wrap', paddingBlockStart: '0.9rem', borderBlockStart: '1px solid var(--line)' }}>
               <button type="button" className="btn btn--ghost btn--sm" onClick={downloadChangeImage} disabled={posterBusy}>
                 <IconDownload size={14} /> {posterBusy ? 'Preparing…' : 'Download announcement image'}
               </button>
@@ -898,8 +921,8 @@ export function TimetableEditor({ state, tt, onClose, onSaved }: { state: AppSta
                 <input type="file" accept=".csv,text/csv" className="file-pick" onChange={(e) => { const file = e.target.files?.[0]; if (file) importCsv(file); e.target.value = ''; }} />
                 Import CSV
               </label>
-              <a className="btn btn--ghost btn--sm" href={api.iqamahCsvUrl(tt.id, 'template')}>Download example</a>
-              <a className="btn btn--ghost btn--sm" href={api.iqamahCsvUrl(tt.id)}>Export current</a>
+              <a className="btn btn--ghost btn--sm" href={api.iqamahCsvUrl(tt.id, 'template')} download>Download example</a>
+              <a className="btn btn--ghost btn--sm" href={api.iqamahCsvUrl(tt.id)} download>Export current</a>
               {iqCount > 0 && <button type="button" className="btn btn--ghost btn--sm" onClick={clearCsv}>Clear ({iqCount} days)</button>}
             </div>
             {iqCount > 0 && (
@@ -1431,7 +1454,7 @@ export function TimetableEditor({ state, tt, onClose, onSaved }: { state: AppSta
 
   return (
     <div className="editor-page">
-      <div className="editor-bar glass-raised">
+      <div className="editor-bar">
         <b className="editor-title">{tt ? 'Edit timetable' : 'New timetable'}</b>
         <span className="spacer" />
         <button className="btn" onClick={() => setPreviewOpen((o) => !o)} aria-pressed={previewOpen}>{previewOpen ? 'Hide preview' : 'Show preview'}</button>
@@ -1457,7 +1480,7 @@ export function TimetableEditor({ state, tt, onClose, onSaved }: { state: AppSta
         <div className="tt-editor__panel">{panels[tab]}</div>
 
         {previewOpen && (
-          <aside className="tt-editor__preview glass-raised">
+          <aside className="tt-editor__preview">
             <LivePreview body={previewBody} portrait={f.orientation === 'portrait'} onEditCommit={editLabel} previewDate={previewDate} />
             <div className="row" style={{ gap: '0.4rem', justifyContent: 'center', alignItems: 'center', marginBlockStart: '0.5rem', flexWrap: 'wrap' }}>
               <label className="label" style={{ margin: 0 }} htmlFor="preview-date">Preview date</label>
@@ -1654,9 +1677,9 @@ function PrayerPicker({ value, onChange }: { value: string[]; onChange: (v: stri
             style={{
               padding: '0.15rem 0.55rem',
               borderRadius: '999px',
-              background: on ? 'var(--color-primary)' : 'transparent',
-              color: on ? '#fff' : 'var(--color-text-dim, inherit)',
-              border: '1px solid var(--color-border, rgba(127,127,127,0.4))',
+              background: on ? 'var(--accent-fill)' : 'transparent',
+              color: on ? 'var(--on-accent)' : 'inherit',
+              border: '1px solid var(--control-line)',
               opacity: on ? 1 : 0.7,
             }}
           >
@@ -1795,6 +1818,7 @@ function IqamahScheduleEditor({ schedule, onSave, timezone, baseJumuah }: { sche
     setHidden(next.map(isPastEntry));
   }, [saved]);
   const dirty = JSON.stringify(rows) !== saved;
+  useUnsaved(dirty);
 
   const today = () => todayIn(timezone);
 
@@ -1874,7 +1898,7 @@ function IqamahScheduleEditor({ schedule, onSave, timezone, baseJumuah }: { sche
         </div>
       )}
       {rows.map((r, i) => (hidden[i] && !showPast ? null : (
-        <div key={i} className="iqsched-entry" style={{ background: 'var(--glass-bg-inset)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-card)', padding: '0.85rem 0.9rem', marginBlockEnd: '0.6rem', ...(hidden[i] ? { opacity: 0.72 } : {}) }}>
+        <div key={i} className="iqsched-entry" style={{ background: 'var(--surface-1)', border: '1px solid var(--line)', borderRadius: 'var(--r-md)', padding: '0.85rem 0.9rem', marginBlockEnd: '0.6rem', ...(hidden[i] ? { opacity: 0.72 } : {}) }}>
           <div className="row-between" style={{ alignItems: 'flex-end', gap: '0.6rem', flexWrap: 'wrap', marginBlockEnd: '0.6rem' }}>
             <label className="field" style={{ margin: 0 }}>
               <span className="label">From this date</span>

@@ -1,405 +1,201 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 /* Copyright (C) 2026 OpenMasjid-Solutions */
-/* Base + components. Layout uses logical properties so it works LTR and RTL. */
+/* The parts every page is made of. Layout uses logical properties so it works LTR and RTL.
+   The frame, the lists and the detail panel are in shell.css. */
 
-/* Tabbing to a control scrolls it clear of the dock, never underneath. */
-html { scroll-padding-block-end: var(--dock-clearance); }
+* { box-sizing: border-box; }
 body {
   margin: 0;
-  font-family: var(--font-sans);
-  color: var(--color-ink);
-  background: var(--scene-base);
-  -webkit-font-smoothing: antialiased;
-  text-rendering: optimizeLegibility;
+  background: var(--bg);
+  color: var(--text-2);
+  font: 400 var(--fs-body)/1.4 var(--font);
+  font-feature-settings: 'zero', 'tnum', 'cv11';
 }
 #root { min-height: 100vh; min-height: 100dvh; }
-* { box-sizing: border-box; }
-button { font: inherit; color: inherit; cursor: pointer; }
-a { color: var(--color-primary); text-decoration: none; }
-:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; border-radius: 4px; }
+button { padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
+a { color: var(--accent); text-decoration: none; }
+h1, h2, h3, h4, p { margin: 0; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* A file input behind a button-styled label. Visually hidden rather than `hidden`: display:none
    took every upload out of the keyboard order, since the label itself cannot take focus. The ring
    goes on the label, which is the thing that looks like the button. */
 .file-pick { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; clip-path: inset(50%); }
-label:has(> .file-pick:focus-visible) { outline: 2px solid var(--color-primary); outline-offset: 2px; }
-h1, h2, h3, p { margin: 0; }
-
-/* ── Ambient scene ──────────────────────────────────────────────────────── */
-/* Fixed to the window, so no page is ever longer than its backdrop. `100lvh` is the tallest the window
-   gets: a phone hiding its address bar shows no seam either. As in OpenMasjidOS. */
-.scene { position: fixed; inset: 0; height: 100lvh; z-index: -1; background: var(--scene-gradient); overflow: hidden; }
-.scene::before {
-  content: ""; position: absolute; inset: -30%;
-  background:
-    radial-gradient(40% 50% at 20% 25%, var(--aurora-cyan), transparent 70%),
-    radial-gradient(45% 55% at 80% 20%, var(--aurora-navy), transparent 70%),
-    radial-gradient(50% 50% at 60% 85%, var(--aurora-gold), transparent 75%);
-  filter: blur(var(--aurora-blur)); will-change: transform;
-  animation: auroraDrift 32s ease-in-out infinite alternate;
-}
-@keyframes auroraDrift {
-  0% { transform: translate3d(0,0,0) scale(1); }
-  50% { transform: translate3d(2.5%,-2%,0) scale(1.08) rotate(1.2deg); }
-  100% { transform: translate3d(-2%,2.5%,0) scale(1.04) rotate(-1deg); }
-}
-.scene::after {
-  content: ""; position: absolute; inset: 0;
-  background-image: var(--geometric-pattern); opacity: var(--pattern-opacity);
-  box-shadow: inset 0 0 240px 80px var(--scene-vignette);
-}
-@media (prefers-reduced-motion: reduce) { .scene::before { animation: none; } }
-[data-wallpaper="none"] .scene::before, [data-wallpaper="none"] .scene::after { display: none; }
-/* Custom wallpaper image — a standalone backdrop layer with NO preset gradient,
-   aurora glow or geometric pattern, so it fully replaces the built-in wallpaper. */
-.scene-img {
-  position: fixed; inset: 0; height: 100lvh; z-index: -1;
-  background-color: var(--scene-base);
-  background-size: cover; background-position: center; background-repeat: no-repeat;
-}
-/* A theme-matched veil so text over a custom wallpaper photo stays readable — identical to
-   the sibling apps (OpenMasjidDonations/Kiosk): just the scrim gradient, no vignette. */
-.scene-img::after { content: ''; position: absolute; inset: 0; background: var(--scrim); pointer-events: none; }
-
-/* ── Shell ──────────────────────────────────────────────────────────────── */
-.shell { min-height: 100vh; min-height: 100dvh; }
-.main { max-width: 1080px; margin-inline: auto; padding: 1.25rem 1.1rem var(--dock-clearance); }
-.topbar {
-  position: sticky; top: 0; z-index: 30;
-  display: flex; align-items: center; gap: 0.9rem;
-  /* full-width so the heading hugs the top-left corner and the profile the top-right */
-  padding: 0.85rem 1.5rem;
-}
-/* Frosts what scrolls behind the logo and clock, fading out below them. A layer of its own: a
-   backdrop-filter on the bar itself would take the account menu's frosting away. */
-.topbar::before {
-  content: ""; position: absolute; inset: 0 0 -0.75rem; z-index: -1; pointer-events: none;
-  -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
-  -webkit-mask: linear-gradient(#000 70%, transparent); mask: linear-gradient(#000 70%, transparent);
-}
-@media (max-width: 520px) { .topbar { padding-inline: 1rem; } }
-.brand { display: flex; align-items: center; gap: 0.6rem; white-space: nowrap; color: var(--color-primary); font-weight: 700; }
-/* Brand mark: the crescent+dome logo, painted in currentColor via a CSS mask so it
-   themes (light/dark) and scales crisply. Used everywhere via <MasjidMark>. */
+label:has(> .file-pick:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* The crescent and dome, painted in the text colour through a mask. */
 .masjid-mark {
   display: inline-block; flex-shrink: 0; background-color: currentColor;
   -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
   -webkit-mask-position: center; mask-position: center;
   -webkit-mask-size: contain; mask-size: contain;
 }
-/* Live clock, top-right beside the profile menu (OpenMasjidOS / Donations-style) */
-.topclock { flex-shrink: 0; white-space: nowrap; display: flex; flex-direction: column; align-items: flex-end; line-height: 1.12; text-shadow: var(--text-shadow-scene); }
-.topclock-time { font-weight: 700; font-size: 0.95rem; color: var(--color-ink); font-variant-numeric: tabular-nums; }
-.topclock-date { font-size: 0.72rem; color: var(--color-ink-muted); }
-/* A Raspberry Pi's header also says Standalone or Managed; on a phone the logo alone makes room for it. */
-@media (max-width: 480px) { .brand:has(+ .pill) b { display: none; } }
-.brand b { color: var(--color-ink); font-family: var(--font-display); letter-spacing: -0.01em; }
-/* A phone: name, clock and account button on one line, down to 320px and in a wide system font. */
-@media (max-width: 480px) {
-  .topbar { gap: 0.4rem; padding-inline: 0.75rem; }
-  .brand { gap: 0.4rem; }
-  .brand b { font-size: clamp(0.76rem, 3.8vw, 1rem); }
-  .topclock-time { font-size: clamp(0.82rem, 3.8vw, 0.95rem); }
-}
-
-/* ── Top-right account/profile menu ─────────────────────────────────────── */
-.profile { position: relative; flex-shrink: 0; }
-/* Round account avatar — a filled glass circle with an inset accent ring and an
-   accent-tinted user glyph. Byte-for-byte the sibling apps' standard
-   (OpenMasjidDonations / OpenMasjidKiosk). */
-.profile-btn {
-  width: 2.5rem; height: 2.5rem; border-radius: 50%; display: grid; place-items: center; border: 0;
-  background: var(--glass-bg-inset); color: var(--color-primary); box-shadow: inset 0 0 0 1.5px var(--color-primary);
-  transition: transform var(--dur-micro) var(--ease-settle), background-color var(--dur-micro) ease;
-}
-.profile-btn:hover { background: var(--color-surface-hover); }
-.profile-btn:active { transform: scale(0.94); }
-.profile-menu {
-  position: absolute; inset-inline-end: 0; inset-block-start: calc(100% + 0.5rem); z-index: 50;
-  min-width: 13rem; padding: 0.5rem; border-radius: var(--radius-card);
-  display: flex; flex-direction: column; gap: 0.1rem; animation: menuIn 0.16s ease both;
-}
-@keyframes menuIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
-a.menu-item { text-decoration: none; }
-.menu-item {
-  display: flex; align-items: center; gap: 0.7rem; width: 100%; text-align: start;
-  padding: 0.6rem 0.7rem; border: 0; background: transparent; color: var(--color-ink);
-  font-weight: 600; font-size: 0.95rem; border-radius: var(--radius-button); cursor: pointer;
-  transition: background-color var(--dur-micro) ease;
-}
-.menu-item:hover { background: var(--color-surface-hover); }
-.menu-item svg { color: var(--color-ink-muted); flex-shrink: 0; }
-.menu-sep { height: 1px; background: var(--color-border); margin: 0.35rem 0.3rem; }
-.menu-version { padding: 0.3rem 0.7rem 0.4rem; color: var(--color-ink-muted); font-size: 0.78rem; line-height: 1.5; }
-.text-link { color: var(--color-primary); font-weight: 600; text-decoration: underline; text-underline-offset: 0.15em; }
-.menu-source-link { color: var(--color-primary); text-decoration: none; }
-.menu-source-link:hover { text-decoration: underline; }
-@media (prefers-reduced-motion: reduce) { .profile-menu { animation: none; } }
 .spacer { flex: 1; }
-.page-head { margin-block: 0.5rem 1.25rem; }
-.page-head .btn { flex-shrink: 0; white-space: nowrap; }
-/* The narrowest phones have no room for a title and its button side by side. */
-@media (max-width: 360px) { .page-head { flex-wrap: wrap; } }
-.page-title { font-family: var(--font-display); font-size: 1.6rem; font-weight: 700; letter-spacing: -0.02em; }
-.page-sub { color: var(--color-ink-muted); margin-block-start: 0.25rem; font-size: 0.95rem; }
-.section-title { font-family: var(--font-display); font-size: 1.1rem; font-weight: 600; margin-block: 1.5rem 0.8rem; }
+.row { display: flex; align-items: center; gap: var(--gap); }
+.row-between { display: flex; align-items: center; justify-content: space-between; gap: var(--gap); }
+.muted { color: var(--text-3); }
+.page-title { color: var(--text-1); font-size: var(--fs-app); font-weight: 600; }
+.page-sub { margin-block-start: 2px; color: var(--text-4); font-size: var(--fs-small); }
+.section-title { margin-block: 20px 10px; color: var(--text-1); font-size: var(--fs-title); font-weight: 600; }
+.text-link { color: var(--accent); text-decoration: underline; text-underline-offset: 0.15em; }
 
-/* ── Nav (desktop top tabs / mobile bottom bar) ─────────────────────────── */
-.nav { display: flex; gap: 0.3rem; padding: 0.35rem; border-radius: 999px; }
-.nav-item {
-  display: inline-flex; align-items: center; gap: 0.45rem;
-  border: 0; background: transparent; color: var(--color-ink-muted);
-  padding: 0.5rem 0.9rem; border-radius: 999px; font-weight: 600; font-size: 0.9rem;
-  transition: transform var(--dur-micro) var(--ease-settle), background-color var(--dur-micro) ease, color var(--dur-micro) ease;
-}
-.nav-item:hover { color: var(--color-ink); background: var(--color-surface-hover); }
-.nav-item.is-active { color: var(--color-primary); background: var(--color-primary-subtle); }
-
-/* ── Buttons ────────────────────────────────────────────────────────────── */
+/* ── Buttons ────────────────────────────────────────────── */
 .btn {
-  display: inline-flex; align-items: center; justify-content: center; gap: 0.45rem;
-  padding: 0.55rem 1rem; border: 0; border-radius: var(--radius-button); font-weight: 600;
-  background: var(--color-surface-hover); color: var(--color-ink);
-  transition: transform var(--dur-micro) var(--ease-settle), background-color var(--dur-micro) ease, opacity var(--dur-micro) ease;
+  position: relative;
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--gap);
+  min-block-size: var(--control-h); padding: 4px 14px;
+  border: 1px solid var(--control-line); border-radius: var(--r-sm);
+  color: var(--text-2);
 }
-.btn:hover { background: var(--color-surface-overlay); }
-.btn:active { transform: scale(0.97); }
-.btn:disabled { opacity: 0.5; cursor: not-allowed; }
-.btn--primary { background: var(--color-btn); color: var(--color-on-primary); box-shadow: var(--glow-primary); }
-.btn--primary:hover { background: var(--color-btn-hover); }
-.btn--ghost { background: transparent; box-shadow: inset 0 0 0 1px var(--color-border); }
-.btn--ghost:hover { background: var(--color-surface-hover); }
-/* Ink for the FILL, not a fixed white — see --color-on-danger. This one was white on a light
-   red at 2.77:1, on the button that deletes a masjid's timetable. */
-.btn--danger { background: var(--color-danger); color: var(--color-on-danger); }
-.btn--sm { padding: 0.4rem 0.7rem; font-size: 0.85rem; }
+.btn:hover:not(:disabled) { background: var(--surface-1); }
+.btn:disabled { opacity: 0.45; cursor: default; }
+.btn--primary { border-color: var(--accent-fill); background: var(--accent-fill); color: var(--on-accent); font-weight: 600; }
+.btn--primary:hover:not(:disabled) { background: var(--accent-fill); filter: brightness(1.08); }
+.btn--danger { border-color: var(--bad-solid); background: var(--bad-solid); color: var(--on-solid); font-weight: 600; }
+.btn--danger:hover:not(:disabled) { background: var(--bad-solid); filter: brightness(1.08); }
+.btn--sm { min-block-size: 26px; padding: 2px 10px; font-size: var(--fs-small); }
 .btn--block { width: 100%; }
-.icon-btn {
-  width: 2.2rem; height: 2.2rem; border-radius: 0.6rem; display: grid; place-items: center;
-  background: transparent; border: 0; color: var(--color-ink-muted);
-}
-.icon-btn:hover { background: var(--color-surface-hover); color: var(--color-ink); }
+.icon-btn { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: var(--r-sm); color: var(--text-3); }
+.icon-btn:hover:not(:disabled) { background: var(--surface-2); color: var(--text-1); }
+.icon-btn:disabled { color: var(--text-disabled); cursor: default; }
 
-/* ── Forms ──────────────────────────────────────────────────────────────── */
-.field { display: flex; flex-direction: column; gap: 0.35rem; margin-block-end: 0.9rem; }
-.label { font-size: 0.82rem; font-weight: 600; color: var(--color-ink-muted); }
+/* ── Forms ──────────────────────────────────────────────── */
+.field { display: flex; flex-direction: column; gap: 6px; margin-block-end: 14px; }
+.label { color: var(--text-2); font-weight: 500; }
 .input, .select, .textarea {
-  width: 100%; padding: 0.6rem 0.8rem; border-radius: var(--radius-button);
-  color: var(--color-ink); font: inherit;
-  background: var(--glass-bg-inset); border: 1px solid var(--color-border);
+  width: 100%; min-block-size: var(--control-h); padding: 5px 10px;
+  border: 1px solid var(--control-line); border-radius: var(--r-sm);
+  background: var(--surface-1); color: var(--text-1); font: inherit;
 }
-.input::placeholder { color: var(--color-ink-faint); }
-.hint { font-size: 0.8rem; color: var(--color-ink-faint); }
-.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 0.8rem; }
-.form-error { color: var(--color-danger-ink); font-size: 0.85rem; margin-block: 0.25rem 0.5rem; }
-
-/* ── Settings ─────────────────────────────────────────────────────────────
-   `.settings-layout`, `.settings-nav`, `.toggle`, `.setting-row` and `.warn-banner` are OpenMasjidOS's
-   own, copied from its packages/ui/src/styles/app.css: change them there first, then re-copy. The one
-   difference is the switch's fill, which is `--color-btn` here like every other fill (see .btn--primary). */
-.settings-layout { display: grid; grid-template-columns: 13.5rem minmax(0, 1fr); gap: 1.5rem; align-items: start; }
-.settings-pane { min-inline-size: 0; }
-.settings-nav {
-  display: flex; flex-direction: column; gap: 0.15rem;
-  /* Follows you down a long pane. Below our top bar, which is sticky too. */
-  position: sticky; inset-block-start: 5rem;
-}
-.settings-nav__item {
-  display: flex; align-items: center; gap: 0.6rem;
-  padding: 0.5rem 0.7rem; border: 0; border-radius: 9px;
-  background: transparent; color: var(--ink-scene-muted);
-  font-size: 0.92rem; line-height: 1.3; text-align: start; white-space: nowrap;
-  transition: background-color var(--dur-micro) ease, color var(--dur-micro) ease;
-}
-.settings-nav__item:hover { background: var(--glass-bg-inset); color: var(--color-ink); }
-/* The tint on a card colour rather than on the wallpaper, whose own light pools took it below AA. */
-.settings-nav__item.is-active { background: linear-gradient(var(--color-primary-subtle), var(--color-primary-subtle)), var(--color-surface-raised); color: var(--color-primary); font-weight: 600; }
-.settings-nav__item:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
-/* Narrow screens: the list becomes a strip above the pane, which you can swipe. */
-@media (max-width: 56rem) {
-  .settings-layout { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
-  .settings-nav {
-    position: static; flex-direction: row; gap: 0.4rem; overflow-x: auto;
-    padding-block-end: 0.35rem; margin-inline: -0.2rem; padding-inline: 0.2rem; scrollbar-width: thin;
-  }
-  .settings-nav__item { flex: 0 0 auto; color: var(--color-ink-muted); }
-  .settings-nav__item:not(.is-active) { background: var(--glass-bg-inset); }
-}
-
-.card-sub { color: var(--color-ink-muted); font-size: 0.92rem; margin-block: 0.25rem 1rem; }
-.setting-row {
-  display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem;
-  padding: 0.9rem 0; border-block-end: 1px solid var(--color-border);
-}
-.setting-row:last-child { border-block-end: 0; padding-block-end: 0.2rem; }
-.setting-row__text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.setting-row__title { font-weight: 600; }
-.setting-row__hint { font-size: 0.82rem; line-height: 1.45; color: var(--color-ink-muted); margin-block-start: 0.2rem; }
-.setting-row > .btn, .setting-row > .pill { flex-shrink: 0; }
-.setting-row + .setting-fields { margin-block-start: 1rem; }
-/* The one line under a setting is there to be read, so it takes the muted ink, not the faint one. */
-.settings-pane .hint, .settings-pane .pi-fold__count, .screen-card .hint { color: var(--color-ink-muted); }
-
-.warn-banner {
-  display: flex; align-items: center; gap: 0.75rem; padding: 0.9rem 1.1rem; margin-block: 0.8rem;
-  border-radius: var(--radius-card); border-inline-start: 3px solid var(--color-warning);
-}
-.warn-banner > svg { color: var(--color-warning); flex-shrink: 0; }
-.warn-banner__title { font-weight: 600; color: var(--color-ink); }
-.warn-banner__body { font-size: 0.85rem; line-height: 1.45; color: var(--color-ink-muted); margin-block-start: 0.1rem; }
+:is(.input, .select, .textarea):focus-visible { outline-offset: -1px; }
+.input::placeholder, .textarea::placeholder { color: var(--text-4); opacity: 1; }
+.input--sm { min-block-size: 26px; padding-block: 2px; font-size: var(--fs-small); }
+.hint { color: var(--text-4); font-size: var(--fs-small); }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--pad); }
+.form-error { margin-block: 4px 8px; color: var(--bad); }
+@media (max-width: 720px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }
 
 .toggle {
-  position: relative; width: 2.7rem; height: 1.5rem; border-radius: 999px; border: 0; padding: 0;
-  background: var(--color-surface-overlay); box-shadow: inset 0 0 0 1px var(--color-ink-faint);
-  flex-shrink: 0; transition: background-color var(--dur-micro) ease;
+  position: relative; flex: none; width: 36px; height: 18px; border-radius: 9px;
+  background: var(--control-line); transition: background-color var(--t-fast);
 }
-.toggle.is-on { background: var(--color-btn); box-shadow: none; }
 .toggle::after {
-  content: ""; position: absolute; inset-block-start: 0.15rem; inset-inline-start: 0.15rem;
-  width: 1.2rem; height: 1.2rem; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25);
-  transition: transform var(--dur-settle) var(--ease-settle);
+  content: ""; position: absolute; inset-block-start: 1px; inset-inline-start: 1px;
+  width: 20px; height: 16px; border-radius: 8px; background: var(--knob);
+  transition: inset-inline-start var(--t-fast) var(--ease);
 }
-.toggle.is-on::after { transform: translateX(1.2rem); }
-/* translateX is physical, so its sign has to follow the writing direction. */
-[dir="rtl"] .toggle.is-on::after { transform: translateX(-1.2rem); }
+.toggle.is-on { background: var(--accent-fill); }
+.toggle.is-on::after { inset-inline-start: 15px; }
 
-/* ── Panels / cards ─────────────────────────────────────────────────────── */
-.panel { padding: 1.1rem 1.2rem; margin-block-end: 1rem; }
-.row { display: flex; align-items: center; gap: 0.6rem; }
-.row-between { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; }
-.muted { color: var(--color-ink-muted); }
-.faint { color: var(--color-ink-faint); }
-.tag {
-  font-size: 0.66rem; font-weight: 700; padding: 0.12rem 0.5rem; border-radius: 999px;
-  letter-spacing: 0.03em; text-transform: uppercase;
-}
-/* Tinted over a card colour, as `.settings-nav__item.is-active` is, so small words keep AA wherever they sit. */
-.tag--cam { background: linear-gradient(var(--color-primary-subtle), var(--color-primary-subtle)), var(--color-surface-raised); color: var(--color-primary); }
-.tag--hdmi { background: linear-gradient(var(--color-gold-subtle), var(--color-gold-subtle)), var(--color-surface-raised); color: var(--color-warning-ink); }
-.tag--bad { background: color-mix(in srgb, var(--color-danger) 14%, var(--color-surface-raised)); color: var(--color-danger-ink); }
+/* ── Cards, rows, notices ───────────────────────────────── */
+.panel { padding: 14px 16px; margin-block-end: var(--pad); border: 1px solid var(--line); border-radius: var(--r-sm); }
+.section-title-inline { color: var(--text-1); font-size: var(--fs-title); font-weight: 600; }
+.card-sub { margin-block: 2px 12px; color: var(--text-4); font-size: var(--fs-small); }
+.setting-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding-block: 10px; border-block-end: 1px solid var(--line); }
+.setting-row:last-child { border-block-end: 0; }
+.setting-row__text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.setting-row__title { color: var(--text-1); }
+.setting-row__hint { margin-block-start: 2px; color: var(--text-4); font-size: var(--fs-small); }
+.setting-row > .btn, .setting-row > .pill { flex-shrink: 0; }
+.setting-row + .setting-fields { margin-block-start: 14px; }
+.warn-banner { display: flex; align-items: center; gap: 10px; padding: 10px 12px; margin-block: 10px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface-1); }
+.warn-banner > svg { flex-shrink: 0; color: var(--warn); }
+.warn-banner__title { color: var(--text-1); font-weight: 600; }
+.warn-banner__body { margin-block-start: 2px; color: var(--text-3); }
 
-/* ── Screens grid ───────────────────────────────────────────────────────── */
-.screens-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 1rem; }
-.screen-card { padding: 1.05rem 1.1rem; display: flex; flex-direction: column; gap: 0.8rem; }
-.screen-card__head { display: flex; align-items: flex-start; gap: 0.6rem; }
-.screen-name { font-weight: 700; font-size: 1.05rem; line-height: 1.15; }
-.screen-room { font-size: 0.82rem; color: var(--color-ink-muted); }
-.screen-now {
-  display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0.7rem;
-  border-radius: var(--radius-button); background: var(--glass-bg-inset);
-  box-shadow: inset 0 0 0 1px var(--color-border);
-}
-.screen-now__label { font-weight: 600; }
-.screen-now__src { margin-inline-start: auto; font-size: 0.72rem; }
+.tag, .pill { display: inline-flex; align-items: center; gap: 5px; padding: 3px 6px; border-radius: var(--r-xs); background: var(--surface-2); color: var(--text-2); font-size: var(--fs-small); white-space: nowrap; }
+.pill--ok { color: var(--ok); background: color-mix(in srgb, var(--ok-fill) 12%, var(--bg)); }
+.status-dot { display: inline-block; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--ok); }
+.status-dot--idle { background: var(--off); }
+.status-dot--bad { background: var(--bad-fill); }
 
-/* Content picker chips */
-.chips { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip {
-  border: 1px solid var(--color-border); background: var(--glass-bg-inset);
-  color: var(--color-ink-muted); padding: 0.4rem 0.7rem; border-radius: 999px;
-  font-weight: 600; font-size: 0.82rem; display: inline-flex; align-items: center; gap: 0.4rem;
-  transition: transform var(--dur-micro) var(--ease-settle);
+  display: inline-flex; align-items: center; gap: 6px; min-block-size: 28px; padding: 3px 10px;
+  border: 1px solid var(--control-line); border-radius: var(--r-sm); background: var(--surface-1); color: var(--text-2);
 }
-.chip:hover { color: var(--color-ink); }
-.chip:active { transform: scale(0.96); }
-.chip.is-active { background: var(--color-btn); color: var(--color-on-primary); border-color: transparent; }
+.chip:hover { color: var(--text-1); }
+.chip.is-active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
 .chip-dot { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: currentColor; opacity: 0.7; }
 
-/* RTSP url box */
-.rtsp-box { display: flex; align-items: center; gap: 0.5rem; }
-.rtsp-url {
-  flex: 1; min-width: 0; font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
-  font-size: 0.78rem; padding: 0.45rem 0.6rem; border-radius: 0.5rem;
-  background: var(--glass-bg-inset); box-shadow: inset 0 0 0 1px var(--color-border);
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-ink-muted);
-}
+.rtsp-box { display: flex; align-items: center; gap: var(--gap); }
+.rtsp-url { flex: 1; min-width: 0; padding: 7px 10px; border-radius: var(--r-sm); background: var(--surface-2); color: var(--text-2); font: var(--fs-small)/1.4 var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* Preview image */
-.preview { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--radius-button); display: block; box-shadow: var(--glass-shadow); background: var(--color-surface); }
-.preview--portrait { aspect-ratio: 9 / 16; }
+.preview { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--r-sm); background: var(--surface-2); }
+.preview--portrait { max-width: 220px; margin-inline: auto; aspect-ratio: 9 / 16; }
 
-/* Wallpaper swatches (Settings → Appearance) */
-.wallpaper-row { display: flex; gap: 0.6rem; flex-wrap: wrap; }
-.wallpaper { width: 4.2rem; height: 2.8rem; border-radius: 0.6rem; border: 2px solid transparent; cursor: pointer; box-shadow: var(--glass-shadow); padding: 0; }
-.wallpaper.is-active { border-color: var(--color-primary); }
-.preview--portrait { max-width: 280px; margin-inline: auto; }
+.daygrid { display: flex; flex-wrap: wrap; gap: 6px; }
+.daygrid button { min-width: 40px; height: 32px; border: 1px solid var(--control-line); border-radius: var(--r-sm); background: var(--surface-1); color: var(--text-2); font-size: var(--fs-small); }
+.daygrid button.is-on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
 
-/* Day picker */
-.daygrid { display: flex; gap: 0.35rem; flex-wrap: wrap; }
-.daygrid button {
-  width: 2.2rem; height: 2.2rem; border-radius: 0.55rem; border: 1px solid var(--color-border);
-  background: var(--glass-bg-inset); color: var(--color-ink-muted); font-weight: 600; font-size: 0.8rem;
-}
-.daygrid button.is-on { background: var(--color-btn); color: var(--color-on-primary); border-color: transparent; }
-
-/* List rows (sources, schedules) */
 .list { display: flex; flex-direction: column; }
-.list-row { display: flex; align-items: center; gap: 0.75rem; padding: 0.85rem 0; border-block-end: 1px solid var(--color-border); }
+.list-row { display: flex; align-items: center; gap: var(--pad); padding-block: 10px; border-block-end: 1px solid var(--line); }
 .list-row:last-child { border-block-end: 0; }
 .list-row__main { flex: 1; min-width: 0; }
-.list-row__title { font-weight: 600; }
-.list-row__sub { font-size: 0.82rem; color: var(--color-ink-muted); overflow: hidden; text-overflow: ellipsis; }
+.list-row__title { color: var(--text-1); }
+.list-row__sub { overflow: hidden; color: var(--text-4); font-size: var(--fs-small); text-overflow: ellipsis; }
 
-/* ── Modal ──────────────────────────────────────────────────────────────── */
-.modal-backdrop {
-  position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 1rem;
-  background: rgba(0,0,0,0.5); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
-  animation: fade 0.18s ease both;
-}
-.modal { width: min(40rem, 100%); max-height: 90vh; overflow: auto; padding: 1.4rem; animation: pop 0.2s var(--ease-settle) both; }
-/* Fullscreen means fullscreen.
-   It used to be 96vw x 92vh, which is a window that has been made large — you can still see the
-   page around the edges, so it reads as "nearly" rather than as a mode. Filling the viewport
-   exactly, with the corners and the border dropped, is the difference. The backdrop loses its
-   padding at the same time (see .modal-backdrop--full), or the last 1rem of page stays visible
-   all the way round and undoes it. */
-.modal--max {
-  width: 100vw !important; max-width: 100vw;
-  height: 100vh; height: 100dvh; max-height: none;
-  border-radius: 0; border: 0;
-}
+/* ── Dialogs and windows ────────────────────────────────── */
+/* Stacking: dialogs 100, floating windows 120, toasts and tips 200. */
+.modal-backdrop { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 16px; background: var(--scrim); }
 .modal-backdrop--full { padding: 0; }
-.modal-head { display: flex; align-items: center; gap: 0.75rem; margin-block-end: 1rem; }
-/* macOS-style window controls (editor / settings dialogs only) */
-/* macOS-style traffic lights.
- *
- * Copied from OpenMasjidOS (packages/ui/src/styles/app.css) rather than reinvented, because these
- * appear in both apps and the family is supposed to look like one thing. Two earlier attempts here
- * were made up from memory and both read as wrong: first two lights instead of three, then three
- * with the glyphs drawn permanently and the amber greyed out.
- *
- * The glyphs being hidden until the GROUP is hovered is the detail that matters most. It is what
- * macOS does, and showing them always — which seemed more helpful — is what made the lights look
- * cluttered and toy-like at this size. */
-.traffic { display: flex; gap: 0.5rem; align-items: center; flex-shrink: 0; }
-.tl {
-  width: 0.82rem;
-  height: 0.82rem;
-  border-radius: 50%;
-  border: 0;
-  padding: 0;
-  cursor: pointer;
-  display: grid;
-  place-items: center;
-  box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.25);
-  transition: filter var(--dur-micro) ease, transform var(--dur-micro) var(--ease-settle);
+.modal {
+  display: flex; flex-direction: column; width: min(40rem, 100%); max-height: 90vh; overflow: hidden;
+  border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--bg); box-shadow: var(--shadow-pop);
 }
-.tl:hover { filter: brightness(1.12); transform: scale(1.1); }
-.tl--close { background: #ff5f57; }
-.tl--min { background: #febc2e; }
-.tl--max { background: #28c840; }
-/* The glyphs only appear when hovering the traffic-light group. */
-.tl svg {
-  color: rgba(0, 0, 0, 0.55);
-  opacity: 0;
-  transition: opacity var(--dur-micro) ease;
-}
-.traffic:hover .tl svg { opacity: 1; }
-/* This app's dialogs have nowhere to minimise TO — OpenMasjidOS has a dock, and this does not. So
-   the amber keeps the family's colour and glyph and is a span rather than a button: not focusable,
-   no pointer, no promise. It is the one place this deliberately differs in behaviour rather than in
-   appearance. */
-span.tl--min { cursor: default; }
-span.tl--min:hover { filter: none; transform: none; }
+.modal:focus { outline: none; }
+.modal--wide { width: min(60rem, 96vw); }
+.modal-head { flex: none; display: flex; align-items: center; gap: 4px; min-block-size: 40px; padding: 6px 8px 6px 16px; padding-inline: 16px 8px; border-block-end: 1px solid var(--line); background: var(--surface-2); }
+.modal-head .icon-btn:hover:not(:disabled) { background: var(--surface-1); }
+.modal-title { color: var(--text-1); font-size: var(--fs-title); font-weight: 600; }
+.modal-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 16px; }
+.modal-foot { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--gap); padding: var(--pad) 16px; border-block-start: 1px solid var(--line); }
+.modal--max { width: 100vw !important; max-width: 100vw; height: 100vh; height: 100dvh; max-height: none; border-radius: 0; border: 0; }
+
+/* A window that is not a modal sheet: nothing dimmed behind it and dragged by its title bar, as in
+   OpenMasjidOS. Centred until you move it. */
+.win-pos { position: fixed; top: 0; left: 0; z-index: 120; }
+.win-pos--center { left: 50%; top: 7vh; transform: translateX(-50%); }
+.modal-head--drag { cursor: grab; user-select: none; -webkit-user-select: none; touch-action: none; }
+.modal-head--drag:active { cursor: grabbing; }
+/* Minimized: the title bar and nothing else. Two classes, so the terminal's rules below cannot win. */
+.modal.modal--collapsed :is(.modal-body, .modal-foot) { display: none; }
+.modal--collapsed { height: auto !important; max-height: none; }
+/* Sized by the window, not by its transcript: a bigger window shows more lines. */
+.modal--term:not(.modal--max):not(.modal--collapsed) { height: min(76vh, 42rem); }
+.modal--term .modal-body { display: flex; flex-direction: column; }
+.modal--term .pi-log--term { flex: 1 1 auto; max-height: none; min-height: 7rem; margin-block: 0; }
+/* min-height keeps xterm measurable on open: at no height the session starts at the wrong size. */
+.pi-term { flex: 1 1 auto; min-height: 8rem; overflow: hidden; border-radius: var(--r-sm); }
+.pi-term .xterm { height: 100%; padding: 0.5rem; }
+.modal--term .pi-console { margin-block-start: 0.6rem; }
+
+/* ── What's new ─────────────────────────────────────────── */
+/* "Loading…" is one line; without a floor the window jumped to full height once the notes arrived. */
+.wn-body { min-height: min(18rem, 40vh); }
+.wn-release { padding-block: var(--pad); border-block-end: 1px solid var(--line); }
+.wn-release:last-child { border-block-end: 0; }
+.wn-version { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap); margin-block-end: var(--gap); color: var(--text-1); font-size: var(--fs-app); font-weight: 600; }
+.wn-list { display: grid; gap: 4px; margin: 0; padding-inline-start: 16px; line-height: 1.6; }
+.wn-list strong { color: var(--text-1); font-weight: 600; }
+.wn-list code { padding-inline: 4px; border-radius: var(--r-xs); background: var(--surface-2); color: var(--text-1); font-family: var(--mono); font-size: var(--fs-small); }
+
+/* ── Toasts, spinner, empty ─────────────────────────────── */
+.toasts { position: fixed; inset-block-end: calc(20px + env(safe-area-inset-bottom, 0px)); inset-inline-end: 20px; z-index: 200; display: grid; justify-items: end; gap: var(--gap); max-width: calc(100vw - 40px); pointer-events: none; }
+.toast { padding: 10px 14px; border: 1px solid var(--line-strong); border-inline-start: 3px solid var(--ok); border-radius: var(--r-md); background: var(--surface-2); color: var(--text-1); box-shadow: var(--shadow-pop); }
+.toast--error { border-inline-start-color: var(--bad); }
+.spinner { display: inline-block; width: 16px; height: 16px; border: 2px solid currentColor; border-top-color: transparent; border-radius: 50%; animation: spin 0.7s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.empty-state { display: grid; justify-items: center; gap: 10px; padding: 48px 16px; text-align: center; color: var(--text-3); }
+.empty-state p { max-width: 400px; }
+.empty-state h3 { color: var(--text-1); font-size: var(--fs-title); font-weight: 600; }
+.empty-art { display: flex; color: var(--text-4); }
+
+/* ── Sign-in ────────────────────────────────────────────── */
+.auth-wrap { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 24px; }
+.auth-card { width: min(24rem, 100%); padding: 32px; border: 1px solid var(--line); border-radius: var(--r-md); }
+.auth-card :is(.btn, .input) { min-block-size: 40px; }
+.auth-card .page-title { font-size: var(--fs-page); }
+.auth-logo { display: flex; justify-content: center; margin-block-end: 16px; color: var(--accent); }
 
 /* ── The Raspberry Pi settings window ──────────────────────────────────────────
    Its own classes rather than inline styles on every element. The sections had drifted to
@@ -407,8 +203,8 @@ span.tl--min:hover { filter: none; transform: none; }
    window look untidy — nothing was wrong individually, they just did not agree with each other. */
 .pi-sec + .pi-sec { margin-block-start: 1.35rem; }
 .pi-sec__title {
-  font-family: var(--font-display); font-size: 1rem; font-weight: 600;
-  margin: 0 0 0.55rem; letter-spacing: -0.01em;
+  color: var(--text-1); font-size: var(--fs-title); font-weight: 600;
+  margin: 0 0 0.55rem;
 }
 /* One row shape for everything: same gap, same baseline, wraps the same way. */
 .pi-row { display: flex; align-items: center; gap: 0.55rem; flex-wrap: wrap; }
@@ -419,20 +215,19 @@ span.tl--min:hover { filter: none; transform: none; }
 /* A load readout: label, bar, figure. Fixed widths on the label and the bar so several of them in
    a row line up instead of each sizing to its own text. */
 .pi-meter { display: inline-flex; align-items: center; gap: 0.4rem; }
-.pi-meter__label { font-size: 0.78rem; font-weight: 600; color: var(--color-ink-muted); min-width: 3.6rem; }
+.pi-meter__label { font-size: 0.78rem; font-weight: 600; color: var(--text-3); min-width: 3.6rem; }
 .pi-meter__track {
   width: 5.5rem; height: 0.4rem; border-radius: 999px; overflow: hidden;
-  background: var(--glass-bg-inset, rgba(0, 0, 0, 0.25));
-  box-shadow: inset 0 0 0 1px var(--glass-border, rgba(125, 200, 232, 0.14));
+  background: var(--surface-1);
+  box-shadow: inset 0 0 0 1px var(--line);
 }
 .pi-meter__fill { display: block; height: 100%; border-radius: 999px; transition: width 0.4s ease; }
 .pi-meter__text { font-variant-numeric: tabular-nums; }
 
 /* Terminal-flavoured, because that is what it is: a monospaced tail somebody is watching scroll. */
 .pi-log--term {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-family: var(--mono);
   max-height: 22rem;
-  background: rgba(0, 0, 0, 0.38);
   /* Tabular figures so the ISO timestamps down the left edge form a straight column. */
   font-variant-numeric: tabular-nums;
 }
@@ -442,83 +237,27 @@ span.tl--min:hover { filter: none; transform: none; }
    above it, because a command typed in a proportional face does not line up with its own echo. */
 .pi-console { margin-block-start: 0.5rem; flex-wrap: nowrap; }
 .pi-console__prompt {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  color: var(--color-primary); font-weight: 700; flex-shrink: 0;
+  font-family: var(--mono);
+  color: var(--accent); font-weight: 700; flex-shrink: 0;
 }
 .pi-console__input {
   flex: 1 1 auto; min-width: 6rem;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-family: var(--mono);
   font-size: 0.8rem; min-height: 2rem; padding-block: 0.3rem;
 }
 .pi-log {
   margin-block: 0.6rem 0; max-height: 40vh; overflow: auto;
   font-size: 0.74rem; line-height: 1.55; white-space: pre-wrap; word-break: break-word;
-  background: var(--glass-bg-inset, rgba(0, 0, 0, 0.25));
-  border: 1px solid var(--glass-border, rgba(125, 200, 232, 0.14));
-  padding: 0.7rem 0.8rem; border-radius: var(--radius-input);
-}
-.modal-title { font-family: var(--font-display); font-size: 1.2rem; font-weight: 700; letter-spacing: -0.01em; }
-.modal-foot { display: flex; justify-content: flex-end; gap: 0.6rem; margin-block-start: 1.2rem; }
-@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
-@keyframes pop { from { opacity: 0; transform: scale(0.97) translateY(6px); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .modal, .modal-backdrop { animation: none; } }
-
-/* ── Toasts ─────────────────────────────────────────────────────────────── */
-/* Beside the logo and clock, clear of the dock and the page's own buttons. Narrow enough to leave the
-   account button showing on a phone, and never in the way of a click. */
-.toasts { position: fixed; inset-block-start: calc(0.75rem + env(safe-area-inset-top, 0px)); inset-inline: 0; display: flex; flex-direction: column; align-items: center; gap: 0.5rem; z-index: 200; pointer-events: none; }
-.toast {
-  padding: 0.65rem 1rem; border-radius: var(--radius-button); font-weight: 500; max-width: min(28rem, 100% - 8.5rem);
-  background-color: color-mix(in srgb, var(--color-surface-raised) 96%, transparent);
-}
-.toast--error { box-shadow: inset 0 0 0 1px var(--color-danger); }
-.toast--success { box-shadow: inset 0 0 0 1px var(--color-success); }
-
-/* ── Spinner / skeleton / empty ─────────────────────────────────────────── */
-.spinner { width: 1.1rem; height: 1.1rem; border-radius: 50%; border: 2px solid var(--color-border); border-top-color: var(--color-primary); animation: spin 0.7s linear infinite; display: inline-block; }
-@keyframes spin { to { transform: rotate(360deg); } }
-.empty-state { text-align: center; padding: 3rem 1rem; color: var(--color-ink-muted); }
-.empty-art { color: var(--color-primary); opacity: 0.85; margin-block-end: 0.75rem; display: flex; justify-content: center; }
-.empty-state h3 { color: var(--color-ink); margin-block-end: 0.4rem; }
-
-/* ── Login ──────────────────────────────────────────────────────────────── */
-.auth-wrap { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 1.5rem; }
-.auth-card { width: min(24rem, 100%); padding: 2rem; }
-.auth-logo { display: flex; justify-content: center; color: var(--color-primary); margin-block-end: 1rem; }
-
-/* ── Bottom dock (primary navigation — matches OpenMasjidOS) ─────────────── */
-.dock-wrap {
-  position: fixed; inset-block-end: calc(1rem + env(safe-area-inset-bottom, 0px)); inset-inline: 0; z-index: 40;
-  display: flex; justify-content: center; pointer-events: none;
-  padding-inline: max(0.75rem, env(safe-area-inset-left));
-}
-.dock {
-  pointer-events: auto; display: flex; align-items: center; gap: 0.3rem;
-  padding: 0.45rem; border-radius: 20px; max-width: 100%;
-  overflow-x: auto; scrollbar-width: none;
-  /* Nearly solid: the names must stay readable over whatever scrolls behind them. */
-  background-color: color-mix(in srgb, var(--color-surface-raised) 94%, transparent);
-}
-.dock::-webkit-scrollbar { display: none; }
-.dock .nav-item {
-  flex-shrink: 0; height: 2.75rem; padding: 0 0.8rem; border-radius: 14px;
-  justify-content: center; font-size: 0.88rem; white-space: nowrap;
-}
-.dock .nav-item svg { flex-shrink: 0; }
-.dock .nav-item.is-active { color: var(--color-primary); background: var(--color-primary-subtle); }
-.dock .nav-item:active { transform: scale(0.92); }
-/* A phone: across the full width, each name under its icon, and a longer name gets a wider place. */
-@media (max-width: 40rem) {
-  .dock { width: 100%; gap: 0.1rem; padding: 0.35rem; }
-  .dock .nav-item { flex: 1 1 auto; min-width: 0; height: 3.1rem; padding: 0; flex-direction: column; gap: 0.2rem; font-size: 0.7rem; }
+  background: var(--surface-1);
+  border: 1px solid var(--line);
+  padding: 0.7rem 0.8rem; border-radius: var(--r-sm);
 }
 
 /* ── Timetable studio (live editor) ─────────────────────────────────────── */
-.modal--wide { width: min(62rem, 100%); }
 .studio-canvas {
   position: relative; width: 100%; aspect-ratio: 16 / 9;
-  border-radius: var(--radius-button); overflow: hidden;
-  background: var(--color-surface); box-shadow: var(--glass-shadow);
+  border-radius: var(--r-sm); overflow: hidden;
+  background: var(--surface-2);
   display: grid; place-items: center;
 }
 .studio-canvas--portrait { aspect-ratio: 9 / 16; max-width: 300px; margin-inline: auto; }
@@ -530,18 +269,18 @@ span.tl--min:hover { filter: none; transform: none; }
   width: 1.95rem; height: 1.95rem; border-radius: 9px; border: 0; cursor: pointer;
   display: inline-flex; align-items: center; justify-content: center;
   background: rgba(0,0,0,0.4); color: #fff; opacity: 0.7;
-  transition: opacity var(--dur-micro) ease;
+  transition: opacity var(--t-fast) ease;
 }
 .canvas-expand:hover { opacity: 1; }
 
-/* ── Full-page editor (opened in its own tab via ?edit=<id>) ─────────────── */
+/* ── Full-page editor (?edit=<id>) ──────────────────────────────────────── */
 /* Fixed app-layout: the bar + live preview stay pinned; only the settings panel
    scrolls, so the preview is always visible while you edit. */
 .editor-page { position: relative; z-index: 1; height: 100vh; height: 100dvh; overflow: hidden; display: flex; flex-direction: column; }
 .editor-bar {
   flex: 0 0 auto; position: sticky; inset-block-start: 0; z-index: 20;
-  display: flex; align-items: center; gap: 0.75rem; padding: 0.7rem 1.1rem;
-  border-radius: 0; border-block-end: 1px solid var(--color-border);
+  display: flex; align-items: center; gap: var(--gap); min-block-size: var(--topbar-h); padding: 6px 16px;
+  border-block-end: 1px solid var(--line); background: var(--surface-2);
 }
 
 /* Redesigned editor: category tabs on the left, settings in the middle (the only part
@@ -555,44 +294,42 @@ span.tl--min:hover { filter: none; transform: none; }
 .tt-editor--nopreview { grid-template-columns: minmax(150px, 190px) minmax(0, 1fr); max-width: 1120px; }
 .tt-editor__preview {
   align-self: start; position: sticky; top: 0;
-  display: flex; flex-direction: column; gap: 0.25rem; padding: 0.75rem; border-radius: var(--radius-card);
+  display: flex; flex-direction: column; gap: 0.25rem; padding: 0.75rem; border: 1px solid var(--line); border-radius: var(--r-sm);
 }
 .tt-editor__preview .studio-canvas { width: 100%; height: auto; }
 .tt-editor__preview .studio-canvas--portrait { max-width: 220px; margin-inline: auto; }
 .tt-editor__tabs { display: flex; flex-direction: column; gap: 0.2rem; align-self: start; }
 .tt-tab {
-  text-align: start; padding: 0.6rem 0.85rem; border-radius: var(--radius-button); border: 0;
-  background: transparent; color: var(--color-ink-muted); cursor: pointer; font: inherit; font-weight: 600;
-  transition: background-color var(--dur-micro) ease, color var(--dur-micro) ease;
+  text-align: start; min-block-size: var(--control-h); padding: 5px 12px; border-radius: var(--r-sm); border: 0;
+  background: transparent; color: var(--text-2); cursor: pointer; font: inherit;
+  transition: background-color var(--t-fast) ease, color var(--t-fast) ease;
 }
-.tt-tab:hover { background: var(--color-surface-hover); color: var(--color-ink); }
-.tt-tab.is-active { background: var(--color-btn); color: var(--color-on-primary); }
+.tt-tab:hover { background: var(--row-hover); color: var(--text-1); }
+.tt-tab.is-active { background: var(--surface-2); color: var(--accent); }
 .tt-editor__panel { min-width: 0; overflow-y: auto; padding-inline-end: 0.35rem; }
 .tt-editor__panel .card.section {
-  background: var(--glass-bg-inset); border: 1px solid var(--color-border);
-  border-radius: var(--radius-card); padding: 1rem 1.15rem; margin-block-end: 1rem;
+  border: 1px solid var(--line); border-radius: var(--r-sm); padding: 14px 16px; margin-block-end: var(--pad);
 }
 .tt-editor__panel .card.section > .section-title:first-child { margin-block-start: 0.15rem; }
-.tt-editor__panel .section-title { color: var(--color-ink); font-size: 1rem; letter-spacing: -0.01em; }
 
 /* Help “?” badge + tooltip shown beside a setting label. */
 .help {
   display: inline-flex; align-items: center; justify-content: center;
   width: 1.05rem; height: 1.05rem; margin-inline-start: 0.4rem; flex: 0 0 auto;
-  border-radius: 50%; border: 1px solid var(--color-border);
-  font-size: 0.68rem; font-weight: 700; line-height: 1; color: var(--color-ink-muted);
+  border-radius: 50%; border: 1px solid var(--control-line);
+  font-size: 0.68rem; font-weight: 700; line-height: 1; color: var(--text-3);
   cursor: help; position: relative; vertical-align: middle; user-select: none;
 }
-.help:hover, .help:focus-visible { background: var(--color-btn); color: var(--color-on-primary); border-color: transparent; outline: none; }
+.help:hover, .help:focus-visible { background: var(--accent-fill); color: var(--on-accent); border-color: transparent; outline: none; }
 /* Rendered in a portal on <body> (see Help in ui.tsx) with fixed positioning so a
    scroll container can never clip it; JS sets left/top and flips it above/below. */
 .help-tip {
   position: fixed; z-index: 200;
   width: max-content; max-width: min(280px, 92vw); padding: 0.5rem 0.65rem;
-  background: var(--color-surface-overlay); color: var(--color-ink); border: 1px solid var(--color-border);
-  border-radius: 8px; font-size: 0.8rem; font-weight: 400; line-height: 1.35; text-align: start; white-space: normal;
-  box-shadow: var(--glass-shadow); pointer-events: none;
-  animation: help-tip-in var(--dur-micro) ease both;
+  background: var(--surface-2); color: var(--text-1); border: 1px solid var(--line-strong);
+  border-radius: var(--r-sm); font-size: var(--fs-small); font-weight: 400; line-height: 1.35; text-align: start; white-space: normal;
+  box-shadow: var(--shadow-pop); pointer-events: none;
+  animation: help-tip-in var(--t-fast) ease both;
 }
 @keyframes help-tip-in { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .help-tip { animation: none; } }
@@ -602,33 +339,33 @@ span.tl--min:hover { filter: none; transform: none; }
 @media (max-width: 1080px) {
   .editor-page { height: auto; min-height: 100dvh; overflow: visible; }
   .tt-editor, .tt-editor--nopreview { display: block; }
-  .tt-editor__tabs { position: sticky; top: 0; z-index: 10; flex-direction: row; overflow-x: auto; padding-block: 0.5rem; margin-block-end: 0.6rem; background: var(--color-surface); }
+  .tt-editor__tabs { position: sticky; top: 0; z-index: 10; flex-direction: row; overflow-x: auto; padding-block: 0.5rem; margin-block-end: 0.6rem; background: var(--bg); }
   .tt-tab { white-space: nowrap; }
   .tt-editor__panel { overflow: visible; }
   .tt-editor__preview { position: static; max-width: 460px; margin: 0.8rem auto 0; }
 }
-.editor-title { font-family: var(--font-display); font-size: 1.1rem; letter-spacing: -0.01em; color: var(--color-ink); }
+.editor-title { color: var(--text-1); font-size: var(--fs-title); font-weight: 600; }
 /* Click-to-edit hotspots over the live preview image. */
 .studio-canvas .hot {
   position: absolute; margin: 0; padding: 0; border: 0; background: transparent;
-  border-radius: 4px; cursor: text; transition: background-color var(--dur-micro) ease, box-shadow var(--dur-micro) ease;
+  border-radius: 4px; cursor: text; transition: background-color var(--t-fast) ease, box-shadow var(--t-fast) ease;
 }
-.studio-canvas .hot:hover { background: rgba(255,255,255,0.14); box-shadow: inset 0 0 0 1px var(--color-primary); }
+.studio-canvas .hot:hover { background: rgba(255,255,255,0.14); box-shadow: inset 0 0 0 1px var(--accent); }
 .studio-canvas .hot-input {
   position: absolute; margin: 0; padding: 0 0.2rem; min-width: 3rem;
-  border: 1px solid var(--color-primary); border-radius: 4px;
-  background: var(--color-surface); color: var(--color-ink);
+  border: 1px solid var(--accent); border-radius: 4px;
+  background: var(--surface-1); color: var(--text-1);
   font: inherit; font-size: 0.8rem; z-index: 3;
 }
 @media (prefers-reduced-motion: reduce) { .studio-canvas .hot { transition: none; } }
 .toggle-list { display: flex; flex-direction: column; }
-.toggle-row { padding-block: 0.5rem; border-block-end: 1px solid var(--color-border); }
+.toggle-row { padding-block: 0.5rem; border-block-end: 1px solid var(--line); }
 .toggle-row:last-child { border-block-end: 0; }
-.color-input { width: 2.4rem; height: 1.9rem; padding: 0; border: 1px solid var(--color-border); border-radius: 0.5rem; background: var(--glass-bg-inset); cursor: pointer; }
+.color-input { width: 2.4rem; height: 1.9rem; padding: 0; border: 1px solid var(--line); border-radius: 0.5rem; background: var(--surface-1); cursor: pointer; }
 
 /* Announcement image thumbnails + ticker message rows. */
 .ann-thumbs { display: flex; flex-wrap: wrap; gap: 0.55rem; }
-.ann-thumb { position: relative; width: 5.2rem; height: 3.2rem; border-radius: 0.5rem; overflow: hidden; box-shadow: inset 0 0 0 1px var(--color-border); }
+.ann-thumb { position: relative; width: 5.2rem; height: 3.2rem; border-radius: 0.5rem; overflow: hidden; box-shadow: inset 0 0 0 1px var(--line); }
 .ann-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .ann-thumb__x {
   position: absolute; inset-block-start: 0.15rem; inset-inline-end: 0.15rem; width: 1.2rem; height: 1.2rem;
@@ -636,9 +373,9 @@ span.tl--min:hover { filter: none; transform: none; }
 }
 .ann-add {
   width: 5.2rem; height: 3.2rem; border-radius: 0.5rem; display: inline-flex; align-items: center; justify-content: center;
-  color: var(--color-ink-muted); border: 1px dashed var(--color-border); background: var(--glass-bg-inset, transparent);
+  color: var(--text-3); border: 1px dashed var(--control-line); background: var(--surface-1);
 }
-.ann-add:hover { color: var(--color-primary); border-color: var(--color-primary); }
+.ann-add:hover { color: var(--accent); border-color: var(--accent); }
 .msg-row { display: flex; gap: 0.4rem; align-items: center; padding-block: 0.35rem; }
 .msg-row .input { min-width: 0; }
 .msg-row .msg-time { width: 7rem; flex-shrink: 0; }
@@ -650,50 +387,48 @@ span.tl--min:hover { filter: none; transform: none; }
 .iqcal-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr)); gap: 0.5rem; }
 .iqcal-fields .field .label { font-size: 0.78rem; }
 
-/* ── Responsive ─────────────────────────────────────────────────────────── */
-
-@media (max-width: 720px) {
-  .grid2 { grid-template-columns: 1fr; }
-  .screens-grid { grid-template-columns: minmax(0, 1fr); }
-}
-
 /* ── Volunteer page (mobile) ─────────────────────────────────────────────── */
-.vol { min-height: 100vh; min-height: 100dvh; }
+/* A phone held in the hand, so everything is larger than at a desk. */
+.vol { min-height: 100vh; min-height: 100dvh; font-size: 16px; }
+.vol :is(.btn, .input) { min-block-size: 44px; font-size: inherit; }
+.vol .icon-btn { width: 44px; height: 44px; }
+.vol-tv, .vol-card { border: 1px solid var(--line); border-radius: var(--r-md); background: var(--bg); }
 .vol-center { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 1.25rem; }
 .vol-card { width: min(22rem, 100%); padding: 1.6rem; }
 .vol-wrap { width: 100%; max-width: 34rem; margin-inline: auto; padding: 0.75rem 0.9rem 3rem; position: relative; z-index: 1; }
-.vol-head { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 0.5rem; padding-block: 0.85rem; }
+.vol-head { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 0.5rem; padding-block: 0.6rem; border-block-end: 1px solid var(--line); margin-block-end: 0.8rem; background: var(--bg); }
+.vol-head .masjid-mark { color: var(--accent); }
 .vol-tabs { display: flex; gap: 0.3rem; }
-.vol-tab { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.4rem 0.75rem; border: 0; border-radius: 999px; font: inherit; font-weight: 600; font-size: 0.9rem; cursor: pointer; background: var(--color-surface-hover); color: var(--color-ink-muted); }
-.vol-tab.is-active { background: var(--color-primary-subtle); color: var(--color-primary); }
+.vol-tab { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.4rem 0.75rem; border: 0; border-radius: var(--r-sm); font: inherit; font-size: 0.95rem; cursor: pointer; background: transparent; color: var(--text-3); }
+.vol-tab.is-active { background: var(--accent-soft); color: var(--accent); }
 .vol-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; }
-.vol-chip { padding: 0.35rem 0.7rem; border: 0; border-radius: 999px; font: inherit; font-size: 0.85rem; cursor: pointer; background: var(--color-surface-hover); color: var(--color-ink-muted); box-shadow: inset 0 0 0 1px var(--color-border); }
-.vol-chip.is-active { background: var(--color-primary-subtle); color: var(--color-primary); box-shadow: inset 0 0 0 1px var(--color-primary); }
+.vol-chip { padding: 0.35rem 0.7rem; border: 0; border-radius: var(--r-sm); font: inherit; font-size: 0.9rem; cursor: pointer; background: var(--surface-1); color: var(--text-2); box-shadow: inset 0 0 0 1px var(--control-line); }
+.vol-chip.is-active { background: var(--accent-soft); color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 .vol-list { display: flex; flex-direction: column; gap: 0.7rem; }
 .vol-tv { overflow: hidden; }
-.vol-tv__head { display: flex; align-items: center; gap: 0.7rem; width: 100%; padding: 0.95rem 1rem; border: 0; background: transparent; color: var(--color-ink); cursor: pointer; text-align: start; }
+.vol-tv__head { display: flex; align-items: center; gap: 0.7rem; width: 100%; padding: 0.95rem 1rem; border: 0; background: transparent; color: var(--text-1); cursor: pointer; text-align: start; }
 .vol-tv__info { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .vol-tv__name { font-weight: 700; font-size: 1.02rem; }
-.vol-tv__now { color: var(--color-ink-muted); font-size: 0.86rem; margin-block-start: 0.1rem; }
-.vol-tv__chev { color: var(--color-ink-muted); font-size: 0.9rem; }
-.vol-dot { width: 0.55rem; height: 0.55rem; border-radius: 50%; background: var(--color-ink-muted); flex-shrink: 0; opacity: 0.5; }
-.vol-dot.is-live { background: var(--color-success); opacity: 1; box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-success) 25%, transparent); }
+.vol-tv__now { color: var(--text-3); font-size: 0.86rem; margin-block-start: 0.1rem; }
+.vol-tv__chev { color: var(--text-3); font-size: 0.9rem; }
+.vol-dot { width: 0.55rem; height: 0.55rem; border-radius: 50%; background: var(--text-3); flex-shrink: 0; opacity: 0.5; }
+.vol-dot.is-live { background: var(--ok); opacity: 1; box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 25%, transparent); }
 .vol-opts { display: flex; flex-direction: column; gap: 0.35rem; padding: 0.2rem 0.7rem 0.85rem; }
 .vol-opt {
   display: flex; align-items: center; gap: 0.6rem; width: 100%; text-align: start;
-  padding: 0.7rem 0.85rem; border: 0; border-radius: var(--radius-button); cursor: pointer;
-  background: var(--glass-bg-inset, rgba(255,255,255,0.04)); color: var(--color-ink); font-weight: 600; font-size: 0.95rem;
+  padding: 0.7rem 0.85rem; border: 0; border-radius: var(--r-sm); cursor: pointer;
+  background: var(--surface-1); color: var(--text-1); font-weight: 600; font-size: 0.95rem;
 }
-.vol-opt svg { color: var(--color-ink-muted); flex-shrink: 0; }
+.vol-opt svg { color: var(--text-3); flex-shrink: 0; }
 .vol-opt span { flex: 1; }
-.vol-opt:hover { background: var(--color-surface-hover); }
-.vol-opt.is-active { color: var(--color-primary); background: var(--color-primary-subtle); }
-.vol-opt.is-active svg { color: var(--color-primary); }
+.vol-opt:hover { background: var(--row-hover); }
+.vol-opt.is-active { color: var(--accent); background: var(--accent-soft); }
+.vol-opt.is-active svg { color: var(--accent); }
 
 /* PIN pad */
 .pin-dots { display: flex; justify-content: center; gap: 0.55rem; margin-block: 0.4rem 1.1rem; }
-.pin-dot { width: 0.8rem; height: 0.8rem; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--color-border); }
-.pin-dot.is-on { background: var(--color-btn); box-shadow: none; }
+.pin-dot { width: 0.8rem; height: 0.8rem; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--control-line); }
+.pin-dot.is-on { background: var(--accent-fill); box-shadow: none; }
 /* Digits read left-to-right in every locale, so a number pad keeps its own direction even when
    the panel is mirrored for an Arabic or Urdu dashboard. Without this the grid's inline axis
    flips and the keypad renders 3-2-1 / 6-5-4 / 9-8-7 — and the dots fill from the wrong end —
@@ -701,160 +436,17 @@ span.tl--min:hover { filter: none; transform: none; }
 .pin-pad, .pin-dots { direction: ltr; }
 .pin-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; }
 .pin-key {
-  height: 3.6rem; border: 0; border-radius: var(--radius-button); cursor: pointer;
-  font-size: 1.4rem; font-weight: 600; color: var(--color-ink);
+  height: 3.6rem; border: 1px solid var(--control-line); border-radius: var(--r-sm); cursor: pointer; background: var(--surface-1);
+  font-size: 1.4rem; font-weight: 600; color: var(--text-1);
   display: inline-flex; align-items: center; justify-content: center;
-  transition: transform var(--dur-micro) var(--ease-settle);
+  transition: transform var(--t-fast) var(--ease);
 }
 .pin-key:active { transform: scale(0.93); }
-.pin-key--ghost { background: transparent; color: var(--color-ink-muted); font-size: 1.5rem; }
-.pin-key--ok { background: var(--color-btn); color: var(--color-on-primary); }
+.pin-key--ghost { border-color: transparent; background: transparent; color: var(--text-3); font-size: 1.5rem; }
+.pin-key--ok { border-color: transparent; background: var(--accent-fill); color: var(--on-accent); }
 .pin-key--ok:disabled { opacity: 0.5; cursor: default; }
 @media (prefers-reduced-motion: reduce) { .pin-key:active { transform: none; } }
 
-/* ── Readability: text sitting directly on the wallpaper ──────────────────── */
-/* On-scene text (topbar brand + clock, page heading + subtitle) uses the scene ink, which
-   follows whatever is actually behind it: the theme's gradient — dark in dark mode, light in
-   light mode — or a custom wallpaper photo's measured tone, which overrides the theme in both
-   directions ([data-scene], see tokens.css). Glass-card text keeps the theme's --color-ink. */
-.page-title, .brand b, .topclock-time { color: var(--ink-scene); }
-.page-sub, .topclock-date { color: var(--ink-scene-muted); }
-.page-title, .page-sub, .brand, .topclock { text-shadow: var(--text-shadow-scene); }
-
-/* ── "What's new" release notes ─────────────────────────────────────────────────
-   Matched to OpenMasjidKiosk's dialog so the two apps read alike. Appended after the
-   base .modal rules on purpose: .modal--window has to win the cascade, because the
-   base .modal scrolls as a whole while this one is a fixed-height window whose BODY
-   scrolls under a pinned header. */
-.modal--window {
-  width: min(52rem, 94vw);
-  /* max-height, NOT height. A fixed height leaves a window with short content standing in a pool of
-     its own empty background below the footer — which is what the Pi settings window did, since its
-     content is about half of 78vh. As a maximum it hugs short content and still becomes a fixed
-     frame with a scrolling body once there is more than fits, which is what the long "What's new"
-     release notes need. Both callers get what they want from the same rule. */
-  height: auto; max-height: min(78vh, 46rem);
-  display: flex; flex-direction: column; overflow: hidden;
-  /* Opaque, and this overrides .glass-raised deliberately — see --window-bg. Both the image
-     AND the colour have to be reset, because .glass-raised paints a gradient on top of its
-     background-color, and the blur has to go or the surface still samples what is behind it. */
-  background-image: none;
-  background-color: var(--window-bg);
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-  border: 1px solid var(--window-edge);
-  border-radius: 12px;
-  /* A window sits above the page rather than in it, and the shadow is what says so once the
-     translucency is gone. */
-  box-shadow: 0 26px 70px rgba(0, 0, 0, 0.5), 0 3px 10px rgba(0, 0, 0, 0.3);
-  padding: 0;
-}
-/* Title bar: its own band, like a real window, rather than text floating on the body. */
-/* Scoped to modal-head--win, which only the Modal component emits. whatsnew.tsx builds its own
-   head with a separate traffic-light row above it, and giving THAT a padded band would leave
-   the lights floating outside it. */
-.modal--window .modal-head--win { margin: 0; padding: 0.7rem 0.95rem 0.65rem; background: var(--window-head); border-block-end: 1px solid var(--window-edge); }
-.modal--window .modal-body { padding: 1.1rem 1.2rem 1.2rem; }
-.modal--window .modal-foot { margin: 0; padding: 0.8rem 1.2rem; border-block-start: 1px solid var(--window-edge); background: var(--window-head); }
-.modal--window .modal-head { display: flex; align-items: flex-start; gap: 0.6rem; margin-block-end: 0.8rem; }
-.modal--window .modal-body { overflow-y: auto; min-height: 0; }
-/* A floor for the release notes ONLY, and it has to carry the .modal--window ancestor to outrank
-   the min-height: 0 above it. Their loaded content always overflows, but "Loading…" is one line —
-   and with the window now sized to its content that rendered a stub which jumped to full height the
-   moment the fetch resolved. The floor does NOT belong on .modal--window, because the Pi settings
-   window is a caller that is legitimately short: a screen with no Wi-Fi hardware renders one line,
-   and a shared floor would put that back in a pool of empty background. */
-.modal--window .wn-body { min-height: min(18rem, 40vh); }
-
-/* ── Floating windows ───────────────────────────────────────────────────────
-   A window that is not a modal sheet: nothing dimmed behind it, dragged by its title bar, and the
-   page still there beside it. The geometry is OpenMasjidOS's (packages/ui/src/styles/app.css
-   .win-pos / .win-pos--center), because these two apps are one family and its windows already
-   behave the way a window should — centred until you move it, and never draggable off an edge.
-
-   Above .modal-backdrop's z-index (100) on purpose: this window opens FROM the settings window and
-   has to sit over it, while leaving it reachable underneath. */
-.win-pos { position: fixed; top: 0; left: 0; z-index: 120; }
-.win-pos--center { left: 50%; top: 7vh; transform: translateX(-50%); }
-.modal-head--drag { cursor: grab; user-select: none; -webkit-user-select: none; }
-.modal-head--drag:active { cursor: grabbing; }
-
-/* Fullscreen, for a WINDOWED dialog.
-   These two lines are not redundant with .modal--max. Both classes are always present together, and
-   .modal--window is defined later in this file — so its `height: auto` and its `max-height` were
-   overriding .modal--max's, and a maximized window came out 78vh tall with the page showing above
-   and below it. It looked like fullscreen not working rather than like a cascade problem, which is
-   why it survived being "fixed" once already. Named with both classes so it outranks either. */
-.modal--window.modal--max { height: 100vh; height: 100dvh; max-height: none; }
-
-/* Minimized: the title bar and nothing else, still draggable, still on top. OpenMasjidOS sends a
-   minimized window to its dock; there is no dock here, so it collapses in place — which is the only
-   version of "minimize" that cannot lose the window. */
-/* Two classes, so this cannot lose a specificity tie to .modal--term .modal-body below —
-   which it did: both were 0,2,0 and the terminal rule came later, so a minimized console kept
-   its body and simply looked like the button had missed. */
-.modal--window.modal--collapsed .modal-body,
-.modal--window.modal--collapsed .modal-foot { display: none; }
-.modal--collapsed { height: auto !important; max-height: none; }
-
-/* A terminal window is sized by the window, not by its transcript: the pane fills whatever height
-   there is and scrolls inside it, so dragging the window bigger or going fullscreen gives you more
-   scrollback rather than more empty space. `:not(.modal--max)` so fullscreen still wins. */
-.modal--window.modal--term:not(.modal--max):not(.modal--collapsed) { height: min(76vh, 42rem); }
-/* The body has to STRETCH, not just be a column. .modal--window is a flex column with a fixed
-   height here, and .modal-body has no flex-grow of its own — so the body sized itself to its
-   content and left the rest of the window as empty background below the note. Measured in a real
-   browser: a 672px window with a 280px body. */
-.modal--term .modal-body { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
-.modal--term .pi-log--term { flex: 1 1 auto; max-height: none; min-height: 7rem; margin-block: 0; }
-/* The terminal canvas fills the window the same way the transcript pane does, so going fullscreen
-   gives you more rows rather than more empty space. min-height keeps xterm measurable on open —
-   fit() on a zero-height element gives a 1x1 terminal and the session opens at the wrong size. */
-.pi-term { flex: 1 1 auto; min-height: 8rem; overflow: hidden; border-radius: var(--radius-input); }
-.pi-term .xterm { height: 100%; padding: 0.5rem; }
-.modal--term .pi-console { margin-block-start: 0.6rem; }
-/* The window is wide enough that a command's output does not wrap every other line. Matches
-   OpenMasjidOS's .win--wide. */
-.modal--window.modal--wide { width: min(60rem, 96vw); }
-.card-head__main { min-width: 0; flex: 1; }
-.section-title-inline { font-family: var(--font-display); font-size: 1.05rem; font-weight: 600; }
-
-/* macOS-style window chrome on its own row above the title; the red one closes. */
-.tl-bar { display: flex; align-items: center; gap: 0.5rem; margin-block-end: 0.7rem; user-select: none; }
-.tl--red { background: #ff5f57; cursor: pointer; }
-.tl--amber { background: #febc2e; }
-.tl--red:active { transform: scale(0.9); }
-
-.pill {
-  display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.78rem; font-weight: 600;
-  padding: 0.2rem 0.6rem; border-radius: 999px; color: var(--color-ink-muted);
-  background: var(--glass-bg-inset); box-shadow: inset 0 0 0 1px var(--color-border);
-}
-.pill--ok { color: var(--color-success-ink); }
-
-.wn-release { padding-block: 0.7rem; border-block-end: 1px solid var(--color-border); }
-.wn-release:last-child { border-block-end: 0; }
-.wn-version {
-  display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;
-  margin: 0 0 0.4rem; font-size: 1.05rem; font-weight: 700; color: var(--color-ink);
-}
-.wn-list { margin: 0; padding-inline-start: 1.1rem; display: flex; flex-direction: column; gap: 0.45rem; }
-.wn-list li { font-size: 0.92rem; line-height: 1.6; color: var(--color-ink-muted); }
-.wn-list strong { color: var(--color-ink); font-weight: 650; }
-.wn-list code {
-  font-size: 0.86em; padding: 0.05rem 0.3rem; border-radius: 5px;
-  background: var(--glass-bg-inset); color: var(--color-ink);
-}
-
-/* A small field, for the settings that sit inline in a .pi-row next to their own label. The full
-   .input is sized for a form column and looks wrong beside a 2rem button — it made every row in the
-   Pi window a different height, which is the same untidiness .pi-sec set out to fix. */
-.input--sm {
-  min-height: 2rem;
-  padding-block: 0.2rem;
-  padding-inline: 0.45rem;
-  font-size: 0.85rem;
-}
 /* A picture the screen sent of itself. Full width and its own aspect ratio: the point of it is to
    read the times off it, so it must not be a thumbnail. Bordered because it is a photograph of a
    dark screen sitting on a dark panel, and without one the edges are invisible. */
@@ -863,8 +455,8 @@ span.tl--min:hover { filter: none; transform: none; }
   width: 100%;
   height: auto;
   margin-block-start: 0.6rem;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-button);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
   background: #000;
 }
 
@@ -895,9 +487,9 @@ span.tl--min:hover { filter: none; transform: none; }
 
 /* A fold: a header that is always visible, and a body that is not. */
 .pi-fold {
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-button);
-  background: color-mix(in srgb, var(--color-surface) 60%, transparent);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: color-mix(in srgb, var(--surface-1) 60%, transparent);
 }
 .pi-fold__head {
   display: flex;
@@ -913,8 +505,8 @@ span.tl--min:hover { filter: none; transform: none; }
   cursor: pointer;
   border-radius: inherit;
 }
-.pi-fold__head:hover { background: color-mix(in srgb, var(--color-ink) 6%, transparent); }
-.pi-fold__head:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; }
+.pi-fold__head:hover { background: color-mix(in srgb, var(--text-1) 6%, transparent); }
+.pi-fold__head:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .pi-fold__title { font-weight: 600; font-size: 0.9rem; }
 /* Drawn rather than an icon import: it is two borders, and it has to rotate. */
 .pi-fold__chev {
@@ -936,7 +528,7 @@ span.tl--min:hover { filter: none; transform: none; }
   gap: 0.3rem;
   margin-inline-start: auto;
   font-size: 0.82rem;
-  color: var(--color-success-ink);
+  color: var(--ok);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -951,12 +543,12 @@ span.tl--min:hover { filter: none; transform: none; }
   border-radius: 999px;
   font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
-  background: color-mix(in srgb, var(--color-ink) 10%, transparent);
-  color: var(--color-ink-faint);
+  background: color-mix(in srgb, var(--text-1) 10%, transparent);
+  color: var(--text-3);
 }
 .pi-fold__body {
   padding: 0 0.7rem 0.7rem;
-  border-block-start: 1px solid var(--color-border);
+  border-block-start: 1px solid var(--line);
   padding-block-start: 0.6rem;
 }
 
@@ -967,7 +559,7 @@ span.tl--min:hover { filter: none; transform: none; }
   gap: 1px;
   max-height: 16rem;
   overflow-y: auto;
-  border-radius: var(--radius-input);
+  border-radius: var(--r-sm);
 }
 .pi-net {
   display: flex;
@@ -975,7 +567,7 @@ span.tl--min:hover { filter: none; transform: none; }
   gap: 0.5rem;
   width: 100%;
   padding: 0.42rem 0.55rem;
-  background: color-mix(in srgb, var(--color-ink) 4%, transparent);
+  background: color-mix(in srgb, var(--text-1) 4%, transparent);
   border: 0;
   color: inherit;
   font: inherit;
@@ -983,11 +575,11 @@ span.tl--min:hover { filter: none; transform: none; }
   text-align: start;
   cursor: pointer;
 }
-.pi-net:hover { background: color-mix(in srgb, var(--color-ink) 10%, transparent); }
-.pi-net:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; }
+.pi-net:hover { background: color-mix(in srgb, var(--text-1) 10%, transparent); }
+.pi-net:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .pi-net.is-chosen {
-  background: color-mix(in srgb, var(--color-primary) 22%, transparent);
-  box-shadow: inset 2px 0 0 var(--color-primary);
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  box-shadow: inset 2px 0 0 var(--accent);
 }
 .pi-net__ssid { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pi-net__tag {
@@ -995,9 +587,9 @@ span.tl--min:hover { filter: none; transform: none; }
   font-size: 0.72rem;
   letter-spacing: 0.02em;
   text-transform: uppercase;
-  color: var(--color-ink-faint);
+  color: var(--text-3);
 }
-.pi-net__tag--on { color: var(--color-success-ink); }
+.pi-net__tag--on { color: var(--ok); }
 
-/* The card a link from the dashboard pointed at. */
-[data-jump], [data-jump]:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 4px; }
+/* What a link from the dashboard pointed at. */
+[data-jump], [data-jump]:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }

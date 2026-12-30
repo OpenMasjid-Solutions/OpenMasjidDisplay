@@ -12,8 +12,9 @@
  * cover it). This file only formats the inline markers into React nodes — there is no
  * dangerouslySetInnerHTML anywhere, so no wording in a release note can inject markup.
  */
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { api } from './api';
+import { Modal } from './ui';
 import type { Release } from './types';
 
 declare const __APP_VERSION__: string;
@@ -42,7 +43,6 @@ const normalise = (v: string) => v.trim().replace(/^v/i, '').split(/\s+/)[0];
 export function WhatsNewModal({ onClose }: { onClose: () => void }) {
   const [releases, setReleases] = useState<Release[] | null>(null);
   const [err, setErr] = useState('');
-  const closeRef = useRef<HTMLButtonElement>(null);
   const version = __APP_VERSION__;
 
   useEffect(() => {
@@ -56,39 +56,12 @@ export function WhatsNewModal({ onClose }: { onClose: () => void }) {
     };
   }, []);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    document.addEventListener('keydown', onKey);
-    closeRef.current?.focus();
-    return () => document.removeEventListener('keydown', onKey);
-  }, [onClose]);
-
   return (
-    <div
-      className="modal-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-label="What’s new"
-      onClick={onClose}
-    >
-      <div className="modal glass-raised modal--window" onClick={(e) => e.stopPropagation()}>
-        <div className="tl-bar">
-          <button ref={closeRef} className="tl tl--red" onClick={onClose} aria-label="Close" title="Close" />
-          <span className="tl tl--amber" aria-hidden="true" />
-        </div>
-
-        <div className="modal-head">
-          <div className="card-head__main">
-            <h3 className="section-title-inline">What’s new</h3>
-            <p className="muted">
-              Release notes for OpenMasjid Display{version ? `, up to the v${version} you’re running` : ''}.
-            </p>
-          </div>
-        </div>
-
-        <div className="modal-body wn-body">
+    <Modal open windowed onClose={onClose} title="What’s new">
+      <div className="wn-body">
+        <p className="muted">
+          Release notes for OpenMasjid Display{version ? `, up to the v${version} you’re running` : ''}.
+        </p>
           {err && <p className="form-error">{err}</p>}
           {!releases && !err && <p className="muted">Loading…</p>}
           {releases?.length === 0 && <p className="muted">No release notes shipped with this build.</p>}
@@ -108,8 +81,7 @@ export function WhatsNewModal({ onClose }: { onClose: () => void }) {
               </section>
             );
           })}
-        </div>
       </div>
-    </div>
+    </Modal>
   );
 }

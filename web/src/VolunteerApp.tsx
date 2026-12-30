@@ -3,7 +3,7 @@
 /**
  * VolunteerApp — the bone-simple, PIN-gated mobile page served on the volunteer
  * port. A volunteer unlocks with the PIN, sees every screen, and taps to switch
- * what each one shows. Same liquid-glass look as the dashboard.
+ * what each one shows.
  */
 import { useEffect, useState } from 'react';
 import { volApi, setUnauthHandler, type VolunteerData, type VolunteerReport } from './api';
@@ -69,8 +69,8 @@ function VolunteerRoot() {
 function VolMessage({ title, body }: { title: string; body: string }) {
   return (
     <div className="vol-center">
-      <div className="vol-card glass-raised" style={{ textAlign: 'center', maxWidth: '22rem' }}>
-        <div style={{ color: 'var(--color-primary)', display: 'flex', justifyContent: 'center', marginBlockEnd: '0.75rem' }}>
+      <div className="vol-card" style={{ textAlign: 'center', maxWidth: '22rem' }}>
+        <div style={{ color: 'var(--accent)', display: 'flex', justifyContent: 'center', marginBlockEnd: '0.75rem' }}>
           <MasjidMark size={40} />
         </div>
         <h2 className="page-title" style={{ fontSize: '1.3rem' }}>{title}</h2>
@@ -102,8 +102,8 @@ function PinLogin({ onDone }: { onDone: () => void }) {
 
   return (
     <div className="vol-center">
-      <div className="vol-card glass-raised" style={{ width: 'min(20rem, 100%)', textAlign: 'center' }}>
-        <div style={{ color: 'var(--color-primary)', display: 'flex', justifyContent: 'center', marginBlockEnd: '0.5rem' }}>
+      <div className="vol-card" style={{ width: 'min(20rem, 100%)', textAlign: 'center' }}>
+        <div style={{ color: 'var(--accent)', display: 'flex', justifyContent: 'center', marginBlockEnd: '0.5rem' }}>
           <MasjidMark size={40} />
         </div>
         <h2 className="page-title" style={{ fontSize: '1.25rem' }}>Volunteer access</h2>
@@ -115,10 +115,10 @@ function PinLogin({ onDone }: { onDone: () => void }) {
         </div>
         <div className="pin-pad">
           {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((d) => (
-            <button key={d} type="button" className="pin-key glass" onClick={() => press(d)}>{d}</button>
+            <button key={d} type="button" className="pin-key" onClick={() => press(d)}>{d}</button>
           ))}
           <button type="button" className="pin-key pin-key--ghost" onClick={back} aria-label="Delete">⌫</button>
-          <button type="button" className="pin-key glass" onClick={() => press('0')}>0</button>
+          <button type="button" className="pin-key" onClick={() => press('0')}>0</button>
           <button type="button" className="pin-key pin-key--ok" onClick={submit} disabled={pin.length < 4 || busy} aria-label="Unlock">
             {busy ? <Spinner /> : <IconCheck size={20} />}
           </button>
@@ -200,7 +200,7 @@ function VolScreens() {
       )}
       <div className="vol-list">
         {data?.tvs.map((tv) => (
-          <div key={tv.id} className="vol-tv glass-raised">
+          <div key={tv.id} className="vol-tv">
             <button className="vol-tv__head" onClick={() => setOpen(open === tv.id ? null : tv.id)}>
               <span className={`vol-dot${tv.ready ? ' is-live' : ''}`} aria-hidden="true" />
               <span className="vol-tv__info">
@@ -322,7 +322,7 @@ function VolReport() {
 
   return (
     <div className="vol-list">
-      <div className="vol-card glass-raised">
+      <div className="vol-card">
         <h2 className="page-title" style={{ fontSize: '1.15rem', marginBlockEnd: '0.6rem' }}>Report incorrect parking</h2>
 
         <label className="muted" style={{ display: 'block', marginBlockEnd: '0.25rem' }}>Show on</label>
@@ -377,7 +377,7 @@ function VolReport() {
       <h3 className="muted" style={{ margin: '0.4rem 0.2rem' }}>On the screens now</h3>
       {reports.length === 0 && <p className="muted" style={{ padding: '0 0.2rem' }}>Nothing reported right now.</p>}
       {reports.map((r) => (
-        <div key={r.id} className="vol-tv glass-raised" style={{ padding: '0.7rem 0.85rem', display: 'flex', gap: '0.7rem', alignItems: 'center' }}>
+        <div key={r.id} className="vol-tv" style={{ padding: '0.7rem 0.85rem', display: 'flex', gap: '0.7rem', alignItems: 'center' }}>
           {r.imageCount > 0 && <img src={volApi.reportImageUrl(r.id)} alt="" style={{ width: '3.2rem', height: '3.2rem', objectFit: 'cover', borderRadius: '0.5rem', flex: '0 0 auto' }} />}
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontWeight: 600 }}>{r.plate || r.description || 'Vehicle'}{r.imageCount > 1 ? ` · ${r.imageCount} photos` : ''}</div>

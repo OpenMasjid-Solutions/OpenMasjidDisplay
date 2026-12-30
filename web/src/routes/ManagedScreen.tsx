@@ -81,7 +81,7 @@ export function ManagedScreen() {
 
   if (!st) {
     return (
-      <div className="panel glass" style={{ maxWidth: '46rem', margin: '2rem auto' }}>
+      <div className="panel" style={{ maxWidth: '46rem', margin: '2rem auto' }}>
         {failed ? (
           <p className="hint">
             This screen’s software is not answering. It may be restarting — this page will keep
@@ -106,9 +106,9 @@ export function ManagedScreen() {
   ];
 
   return (
-    <div style={{ maxWidth: '46rem', margin: '2rem auto', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+    <div style={{ maxWidth: '46rem', margin: '0 auto', padding: '1.5rem 1rem', display: 'flex', flexDirection: 'column', gap: 'var(--pad)' }}>
       {/* The headline: who owns this screen, and can it be reached. Everything else is detail. */}
-      <div className="panel glass">
+      <div className="panel">
         <h2 className="section-title" style={{ marginTop: 0 }}>
           {st.screenName || 'This screen'}
         </h2>
@@ -120,7 +120,7 @@ export function ManagedScreen() {
           {st.server ? (
             <>
               Manage it at{' '}
-              <a href={st.server} target="_blank" rel="noreferrer noopener">
+              <a className="text-link" href={st.server}>
                 {st.server}
               </a>
               , under <b>Screens</b>.
@@ -133,7 +133,7 @@ export function ManagedScreen() {
         {/* The one thing worth a colour. A screen whose server has gone quiet may be showing a
             decision that was changed hours ago, and that is exactly what somebody opening this
             page is trying to find out. */}
-        <p className="pill" style={st.serverReachable ? undefined : { color: 'var(--color-warning-ink)' }}>
+        <p className="pill" style={st.serverReachable ? undefined : { color: 'var(--warn)' }}>
           {st.serverReachable ? (
             <>
               <IconCheck size={14} /> In contact with the server
@@ -152,7 +152,7 @@ export function ManagedScreen() {
       </div>
 
       {st.clockSuspect && (
-        <div className="panel glass">
+        <div className="panel">
           <h3 className="section-title" style={{ marginTop: 0 }}>This screen does not know the date</h3>
           <p className="hint" style={{ margin: 0 }}>
             A Raspberry Pi has no battery-backed clock, so after a power cut it does not know the
@@ -163,7 +163,7 @@ export function ManagedScreen() {
         </div>
       )}
 
-      <div className="panel glass">
+      <div className="panel">
         <h3 className="section-title" style={{ marginTop: 0 }}>About this screen</h3>
         <dl style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '0.45rem 1.2rem', margin: 0 }}>
           {rows.map(([k, v]) => (

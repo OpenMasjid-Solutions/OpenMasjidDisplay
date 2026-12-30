@@ -279,10 +279,10 @@ didn't arrive (notifications not turned on, permission not granted, platform add
 
 ### ⚙️ The control panel itself
 
-- **Light and dark**, matching the OpenMasjidOS look, with a theme toggle in the account menu; a live wall clock
-  in the header; and a bottom dock so it works properly on a phone.
-- **Appearance matching** — pull the theme and wallpaper straight from your OpenMasjidOS dashboard, or set them
-  here, including a **custom wallpaper image URL**.
+- **The same layout as OpenMasjidOS** — the masjid's name and a live clock along the top, the pages down the side
+  (along the bottom on a phone), light and dark. Under OpenMasjidOS the top bar also has Home and your other apps.
+- **Appearance matching** — pull the theme and accent colour straight from your OpenMasjidOS dashboard, or choose
+  light or dark here.
 - **Defaults** for new timetables (picture quality) and the **time zone schedules run in**.
 - Step-by-step *"Connecting a TV player"* (a decoder box) help in Settings → Advanced.
 - **"What's new"** in the account menu — the release notes for the version you're actually running, every
@@ -387,7 +387,7 @@ and lets you change anything later without reinstalling.
 ## After installing
 
 1. Click **Open** (the control panel, default host port `7860`). Installed through OpenMasjidOS you're
-   signed in automatically over HTTPS, and it matches your dashboard's light/dark theme and wallpaper; on a
+   signed in automatically over HTTPS, and it matches your dashboard's light/dark theme and accent colour; on a
    standalone install you create a control-panel password the first time.
 2. On the **Screens** page, add a screen and **copy its link** — it already points at this server (the
    address you opened the panel with), so there's no IP to look up.

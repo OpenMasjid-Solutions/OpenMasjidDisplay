@@ -48,15 +48,14 @@ Two things there are load-bearing and must not be simplified away:
 
 ### 2. Appearance (implemented — keep it)
 
-Match the dashboard's theme/wallpaper via the `#omos=` hash (`web/src/prefs.ts`) and our own
+Match the dashboard's theme, accent and text direction via the `#omos=` hash (`web/src/prefs.ts`) and our own
 `GET /api/appearance`, which is `GET ${OPENMASJID_BASE_URL}/api/public/appearance` fetched by the SERVER
 (`platformAppearance()` in `server/src/fabric.ts`, cached 20 s). The browser must not ask the platform
 itself: the panel is https and that address is http, so it is blocked as mixed content. The route answers
 without a session because the sign-in page uses it; it passes on five presentation fields and nothing else.
 
-`wallpaper: "none"` with `wallpaperImage: ""` is a plain background: one flat colour, and any saved picture is
-cleared. An answer that has a `theme` but no `wallpaper` means the same. `{}` means the platform could not be
-reached, and changes nothing. Without OpenMasjidOS plain is the default too.
+The panel has no background picture, so `wallpaper` and `wallpaperImage` are not used. `{}` means the platform
+could not be reached, and changes nothing.
 This is the control panel only: no screen reads it.
 
 ### 3. Notifications (implemented — keep it)
@@ -571,7 +570,7 @@ panel's root address so they work on the LAN and under the tunnel's path (`web/s
 |---|---|
 | `/?page=screens`, `timetables`, `media`, `schedule`, `settings` | that page |
 | `/?page=settings&section=appearance`, `volunteers`, `notifications`, `advanced` | that part of Settings |
-| `/?screen=<id>`, `/?source=<id>`, `/?timetable=<id>` | the page, with that card in view and outlined |
+| `/?screen=<id>`, `/?source=<id>`, `/?timetable=<id>` | the page, with its details open and outlined (a Raspberry Pi's own panel outlines its one screen) |
 | `/?screen=<id>&open=change` | the dialog that changes what the screen shows |
 | `/?source=<id>&open=show` | the dialog that shows the camera or encoder on a screen |
 | `/?page=media&open=add` | the empty "add" form |
@@ -600,6 +599,20 @@ through our own `GET /api/masjid-profile`, behind the sign-in.
   this, then the built-in placeholders.
 - **A timetable already in use is never filled in**, not even an empty field: its coordinates and time zone
   decide the prayer times on the screens. It gets a "Use this" beside each field that differs.
+
+### 13. The dashboard's top bar (implemented — keep it)
+
+`GET ${OPENMASJID_BASE_URL}/api/fabric/shell` with our secret (`platformShell()` in `server/src/fabric.ts`) gives
+`{ v: 1, masjidName, timezone, apps: [{ id, name, running }] }`, which the panel's own top bar repeats
+(`web/src/shell.tsx`). The panel reads it through our `GET /api/shell`, behind the sign-in, about every 30
+seconds; the server keeps an answer for 15. It is separate from `/api/state`, which must never wait for the platform.
+
+- **A 404 is an older OpenMasjidOS**, and the bar then has Home and our own tab. An outage keeps the last answer.
+- **An app is only ever reached through `/open/<id>`**, running or not: the dashboard decides where that goes, and
+  offers to start one that is stopped. Ids that are not plain app ids are dropped, because they go into links.
+- **Every link to the dashboard or another app stays in the same tab.** `panelSpec.test.ts` checks it. Anything a
+  person can type without saving calls `useUnsaved`, so the browser asks before it is lost.
+- Without OpenMasjidOS nothing is asked for and the bar has this app's own name.
 
 ## What Display does NOT need — but exists
 

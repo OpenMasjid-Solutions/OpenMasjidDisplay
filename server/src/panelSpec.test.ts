@@ -20,7 +20,7 @@ import path from 'node:path';
 const ROOT = path.resolve(__dirname, '..', '..');
 const read = (p: string) => fs.readFileSync(path.join(ROOT, p), 'utf8');
 
-const CSS_FILES = ['web/src/styles/tokens.css', 'web/src/styles/glass.css', 'web/src/styles/app.css'];
+const CSS_FILES = ['web/src/styles/tokens.css', 'web/src/styles/app.css', 'web/src/styles/shell.css'];
 const CSS = CSS_FILES.map((f) => ({ file: f, text: read(f) }));
 
 test('the files this reads are the ones it thinks they are', () => {
@@ -87,19 +87,27 @@ test('Arabic and Urdu are in the right-to-left set', () => {
   assert.ok(!tags.includes('en'), 'English is not right-to-left');
 });
 
-test('the accent is looked up through a Map, not by indexing the table', () => {
-  /**
-   * The id comes off a URL fragment and off the platform, so it is a string this app does not
-   * control — and `ACCENTS['toString']` on a plain object literal returns a function, which is
-   * truthy, so a `?? DEFAULT_ACCENT` fallback never fires. The first `.primary` read off it is
-   * `undefined`, that throws inside `hydrate()` before React mounts, and the bad value is already
-   * in localStorage by then: a blank panel on every reload until site data is cleared.
-   */
-  const src = read('web/src/omosAccents.ts');
-  assert.match(src, /new Map\(Object\.entries\(ACCENTS\)\)/, 'the lookup should go through a Map');
-  // Comments stripped first — the explanation above this very rule names `ACCENTS['toString']`.
-  const code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/Object\.entries\(ACCENTS\)/g, '');
-  assert.ok(!/ACCENTS\[/.test(code), 'no direct indexing of the accent table');
+test('every accent there are colours for is one the panel accepts, and no other', () => {
+  const accepted = /const ACCENTS = new Set\(\[([^\]]*)\]\)/.exec(read('web/src/prefs.ts'))?.[1].match(/\w+/g) ?? [];
+  const drawn = new Set([...read('web/src/styles/tokens.css').matchAll(/^\[data-accent="(\w+)"\]/gm)].map((m) => m[1]));
+  assert.ok(accepted.length >= 5);
+  assert.deepEqual([...accepted].sort(), [...drawn].sort());
+});
+
+test('a link to OpenMasjidOS or another app never opens a new tab', () => {
+  // The dashboard's own links stay in the tab, so ours do. Only what is somewhere else entirely, a
+  // print page and a preview may open one.
+  const web = path.join(ROOT, 'web/src');
+  const files = (fs.readdirSync(web, { recursive: true }) as string[]).filter((f) => f.endsWith('.tsx'));
+  assert.ok(files.length > 10);
+  const odd: string[] = [];
+  for (const f of files) {
+    for (const line of fs.readFileSync(path.join(web, f), 'utf8').split('\n')) {
+      if (line.includes('_blank') && !/latlong\.net|PrintUrl|window\.open\(url,/.test(line) && !(f === 'shell.tsx' && line.trim() === 'target="_blank"')) odd.push(`${f}: ${line.trim()}`);
+    }
+  }
+  assert.deepEqual(odd, []);
+  assert.match(read('web/src/shell.tsx'), /github\.com\/OpenMasjid-Solutions[^>]*target="_blank"/, 'the one bare target="_blank" is the source code');
 });
 
 // ── §8 no CDNs ───────────────────────────────────────────────────────────────
@@ -121,7 +129,8 @@ test('the panel asks the internet for nothing', () => {
     'web/src/main.tsx',
     'web/src/App.tsx',
     'web/src/prefs.ts',
-    'web/src/omosAccents.ts',
+    'web/src/shell.tsx',
+    'web/src/console.tsx',
   ].filter((p) => fs.existsSync(path.join(ROOT, p)));
   const hits: string[] = [];
   for (const file of SOURCES) {

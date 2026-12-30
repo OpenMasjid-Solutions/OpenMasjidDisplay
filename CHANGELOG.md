@@ -13,6 +13,18 @@ CLAUDE.md § *The changelog has two audiences*.
 ## Unreleased
 
 ### Added
+- **The control panel has the new OpenMasjidOS look.** The pages are in a slim column at the side (along the
+  bottom on a phone) with the masjid's name and the time at the top. Screens, Timetables, Media and Schedule
+  are now lists: press a row and its details open beside it. What your televisions show has not changed.
+- **Move between your OpenMasjid apps from the top bar.** Under OpenMasjidOS it shows Home and every app you
+  have, with a dot for the ones that are running. Until your OpenMasjidOS is updated it shows Home and Display.
+- **A Change button beside every screen**, to change what it shows without opening its details first. It asks
+  you to confirm.
+- **Find a screen quickly.** On Screens you can search by name or room, and show only the ones that are
+  working, need a look, are off, or are one kind of screen.
+- **Undo, and a warning before you lose something.** The volunteer PIN, WhatsApp and Advanced settings show
+  Undo and Save when you have changed something. Leaving the page, or a timetable you are editing, with
+  changes not saved now asks first.
 - **The dashboard can say what each screen shows next.** Along with what is on a screen now, OpenMasjidOS is
   told when it next changes within 7 days, and to what: a schedule starting or ending, or somebody's own
   choice running out. You see it once your OpenMasjidOS has the "On screens now" list.
@@ -24,10 +36,6 @@ CLAUDE.md § *The changelog has two audiences*.
 - **Your masjid's details can come from OpenMasjidOS.** If its Masjid profile has your name, address, time zone
   or coordinates, a new timetable is filled in from there, and each field says so. On a timetable you already
   have nothing changes by itself: where the two differ you are offered **Use this**, and it counts once you save.
-- **A plain background.** This control panel now has one flat colour behind it instead of a picture, with or
-  without OpenMasjidOS. If your OpenMasjidOS dashboard has no wallpaper, the panel matches it and drops any
-  picture it was still showing. If you had already changed how the panel looks on your device, it stays that
-  way: choose **Plain** under Settings → Appearance. The screens in your masjid keep their own look.
 - **Manage slideshow pictures by message.** From `!display` you can now see a timetable's slideshow
   pictures as a numbered list, and remove some or all of them. Adding a picture by message works too, once
   OpenMasjidOS can pass the picture on. A donation QR slide you remove this way does not come back.
@@ -135,11 +143,11 @@ CLAUDE.md § *The changelog has two audiences*.
 - The part of the app that keeps the panel up to date live was updated past a published warning.
 
 ### Changed
-- **Every tab along the bottom now shows its name**, not only an icon. On a phone the name sits under it.
+- **Links between OpenMasjidOS and its apps stay in the same browser tab**, and so does the timetable editor.
+- **The control panel no longer has background pictures.** It is one flat colour, light or dark, with your
+  dashboard's accent colour. A picture you had chosen is not used any more. Your screens keep their backgrounds.
 - **Sources is now called Media.** It is the same page, with the same cameras and HDMI devices in it.
-- **Pages end above the tab bar**, so the last button or box on a page is never stuck behind it, and
-  words scrolling past no longer show through the tabs or behind the logo and clock.
-- **Messages such as "Settings saved" appear at the top**, and never get in the way of a tap.
+- **Messages such as "Settings saved" never get in the way of a tap.**
 - **Plainer words** on Screens, Timetables, Media, Schedule and Settings, and a Timetables page with
   nothing in it now offers to make the first one. A decoder box is called a TV player in the panel.
 - **Offline, up-to-date and warning labels are easier to read in light mode.**
@@ -148,8 +156,7 @@ CLAUDE.md § *The changelog has two audiences*.
   you use day to day, and Advanced holds what you set once: the time zone for schedules, picture quality,
   Raspberry Pi and browser screens, decoder box help, and on a Raspberry Pi its Wi-Fi and display server.
   Each setting says what it does in one line. On a phone the sections are a strip across the top.
-- **Easier to read in light mode and over your own wallpaper picture**, and the background no longer runs
-  out on long pages.
+- **Easier to read in light mode.**
 - **On a phone, the Screens page no longer slides sideways** when a screen has a long link, and the date
   shows under the clock.
 - **On a phone, the time at the top stays on one line** whatever lettering the phone uses.

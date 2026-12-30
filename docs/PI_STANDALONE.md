@@ -104,7 +104,7 @@ serves, so anything you learn here carries over if you add a server later.
 | **Screens** | this screen: what it is showing right now, and which way the TV is hung |
 | **Media** | cameras (RTSP) and the HDMI input, if you have a capture device |
 | **Schedule** | what to show and when — the timetable in the day, a camera at Fajr, anything you like |
-| **Settings** | wallpaper, theme, Wi-Fi, the volunteer PIN, the schedule time zone, and a Display server to join |
+| **Settings** | light or dark, Wi-Fi, the volunteer PIN, the schedule time zone, and a Display server to join |
 
 ### The volunteer page
 
@@ -145,7 +145,7 @@ The panel is deliberately the same panel, so the list of differences is short an
    no remote access.** Those are features of OpenMasjidOS, the platform a Display server runs on,
    and a Pi on its own is not running it. If you want them, that is the reason to add a server.
 3. **Appearance is set here**, in **Settings → Appearance**. A server-managed screen inherits the
-   theme and wallpaper from the OpenMasjidOS dashboard instead.
+   theme and accent colour from the OpenMasjidOS dashboard instead.
 4. **The first-run screen asks for the setup code** as well as a password. A server has no code
    to ask for.
 5. **Wi-Fi lives in Settings**, not on a screen's card — a server manages many screens, so there

@@ -44,7 +44,7 @@ type IP = { size?: number };
 function Svg({ size = 18, children }: IP & { children: ReactNode }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
-      strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       {children}
     </svg>
   );
@@ -54,12 +54,7 @@ export const IconCamera = (p: IP) => <Svg {...p}><path d="M2 7a2 2 0 0 1 2-2h2l1
 export const IconCast = (p: IP) => <Svg {...p}><path d="M2 8V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6" /><path d="M2 12a6 6 0 0 1 6 6M2 16a2 2 0 0 1 2 2" /><circle cx="3" cy="19" r="0.6" fill="currentColor" /></Svg>;
 export const IconClock = (p: IP) => <Svg {...p}><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></Svg>;
 export const IconCalendar = (p: IP) => <Svg {...p}><rect x="3" y="4" width="18" height="17" rx="2" /><path d="M3 9h18M8 2v4M16 2v4M12 13v4l2.5 1.5" /></Svg>;
-// A clean, solid gear (Material-style) — crisp at small sizes, matches OpenMasjidOS.
-export const IconCog = ({ size = 18 }: IP) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-    <path d="M19.43 12.98c.04-.32.07-.64.07-.98s-.03-.66-.07-.98l2.11-1.65c.19-.15.24-.42.12-.64l-2-3.46a.5.5 0 0 0-.61-.22l-2.49 1c-.52-.4-1.08-.73-1.69-.98l-.38-2.65A.488.488 0 0 0 14.13 2h-4c-.24 0-.46.18-.49.42l-.38 2.65c-.61.25-1.17.59-1.69.98l-2.49-1a.5.5 0 0 0-.61.22l-2 3.46c-.12.22-.07.49.12.64l2.11 1.65c-.04.32-.07.65-.07.98s.03.66.07.98l-2.11 1.65c-.19.15-.24.42-.12.64l2 3.46c.12.22.39.3.61.22l2.49-1c.52.4 1.08.73 1.69.98l.38 2.65c.03.24.25.42.49.42h4c.24 0 .46-.18.49-.42l.38-2.65c.61-.25 1.17-.59 1.69-.98l2.49 1c.22.08.49 0 .61-.22l2-3.46c.12-.22.07-.49-.12-.64l-2.11-1.65zM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" />
-  </svg>
-);
+export const IconCog = (p: IP) => <Svg {...p}><path d="M10.1 5.2L10.4 2.5L13.6 2.5L13.9 5.2L15.5 5.8L17.5 4.2L19.8 6.5L18.2 8.5L18.8 10.1L21.5 10.4L21.5 13.6L18.8 13.9L18.2 15.5L19.8 17.5L17.5 19.8L15.5 18.2L13.9 18.8L13.6 21.5L10.4 21.5L10.1 18.8L8.5 18.2L6.5 19.8L4.2 17.5L5.8 15.5L5.2 13.9L2.5 13.6L2.5 10.4L5.2 10.1L5.8 8.5L4.2 6.5L6.5 4.2L8.5 5.8Z" /><circle cx="12" cy="12" r="3" /></Svg>;
 export const IconPlus = (p: IP) => <Svg {...p}><path d="M12 5v14M5 12h14" /></Svg>;
 export const IconTrash = (p: IP) => <Svg {...p}><path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M6 6l1 14a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-14" /></Svg>;
 export const IconEdit = (p: IP) => <Svg {...p}><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" /></Svg>;
@@ -74,6 +69,10 @@ export const IconRefresh = (p: IP) => <Svg {...p}><path d="M3 12a9 9 0 0 1 15-6.
 export const IconSparkle = (p: IP) => <Svg {...p}><path d="M12 3l1.8 4.9L18.7 9.7l-4.9 1.8L12 16.4l-1.8-4.9L5.3 9.7l4.9-1.8Z" /><path d="M18.5 16.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7Z" /></Svg>;
 export const IconTerminal = (p: IP) => <Svg {...p}><path d="M4 17l6-6-6-6" /><path d="M12 19h8" /></Svg>;
 export const IconBell = (p: IP) => <Svg {...p}><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7 2.5 7h-17S6 15 6 9M10 20a2.2 2.2 0 0 0 4 0" /></Svg>;
+export const IconSearch = (p: IP) => <Svg {...p}><circle cx="11" cy="11" r="7" /><path d="m20.5 20.5-4.5-4.5" /></Svg>;
+export const IconFilter = (p: IP) => <Svg {...p}><path d="M4 6h16M7 12h10M10 18h4" /></Svg>;
+export const IconMinus = (p: IP) => <Svg {...p}><path d="M5 12h14" /></Svg>;
+export const IconShrink = (p: IP) => <Svg {...p}><path d="M8 3v3a2 2 0 0 1-2 2H3M16 3v3a2 2 0 0 0 2 2h3M8 21v-3a2 2 0 0 0-2-2H3M16 21v-3a2 2 0 0 1 2-2h3" /></Svg>;
 export const IconSliders = (p: IP) => <Svg {...p}><path d="M4 7h9M19 7h1M4 17h1M11 17h9" /><circle cx="16" cy="7" r="2.5" /><circle cx="8" cy="17" r="2.5" /></Svg>;
 export const IconAlert = (p: IP) => <Svg {...p}><path d="M12 4 2.8 20h18.4L12 4ZM12 10v4.5M12 17.4v.1" /></Svg>;
 export const IconHome = (p: IP) => <Svg {...p}><path d="M3 11.5 12 4l9 7.5M5.5 9.5V20h13V9.5M10 20v-5.5h4V20" /></Svg>;
@@ -88,14 +87,6 @@ export const IconEthernet = (p: IP) => <Svg {...p}><rect x="6" y="10" width="12"
 export const IconNoLink = (p: IP) => <Svg {...p}><path d="M4 4l16 16" /><path d="M9 5h6M7 12h4M13 12h4" /></Svg>;
 
 /**
- * A glyph for a traffic light. Separate from `Svg` because the numbers are different and the
- * difference is the whole point: at 8–9px inside a 0.82rem circle, the shared 1.8 stroke weight is
- * invisible. OpenMasjidOS uses lucide at strokeWidth 3.5 here, so this does too.
- *
- * `currentColor` rather than a fixed fill, because the CSS sets the colour and the opacity on
- * `.tl svg` — that is what makes the glyphs appear only when the group is hovered.
- */
-/**
  * Which overlay is on top, so Escape closes one thing.
  *
  * Both handlers listen on `window`, so stopping propagation cannot separate them: opening a
@@ -106,7 +97,7 @@ export const IconNoLink = (p: IP) => <Svg {...p}><path d="M4 4l16 16" /><path d=
  */
 const overlayStack: symbol[] = [];
 
-function useTopOverlay(active: boolean): () => boolean {
+export function useTopOverlay(active: boolean): () => boolean {
   const idRef = useRef<symbol | null>(null);
   if (idRef.current === null) idRef.current = Symbol('overlay');
   const id = idRef.current;
@@ -119,24 +110,6 @@ function useTopOverlay(active: boolean): () => boolean {
     };
   }, [active, id]);
   return useCallback(() => overlayStack[overlayStack.length - 1] === id, [id]);
-}
-
-function TlGlyph({ size, d }: { size: number; d: string }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={3.5}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d={d} />
-    </svg>
-  );
 }
 
 /**
@@ -169,7 +142,7 @@ export function SignalBars({ percent, size = 14 }: { percent: number; size?: num
             width: Math.max(2, size * 0.16),
             height: size * (0.3 + i * 0.175),
             borderRadius: 1,
-            background: i <= level ? (weak ? 'var(--color-warning)' : 'currentColor') : 'currentColor',
+            background: i <= level ? (weak ? 'var(--warn)' : 'currentColor') : 'currentColor',
             // Unfilled bars stay visible but recede, so the scale is readable rather than implied.
             opacity: i <= level ? 1 : 0.22,
           }}
@@ -314,20 +287,29 @@ export function Field({ label, hint, inlineHint, children }: { label: string; hi
   );
 }
 
-/** What a card a link pointed at carries: App scrolls to it, and app.css draws a line round it. */
+/** What the thing a link pointed at carries: Shell scrolls to it, and app.css draws a line round it. */
 export const jumpTarget = (on: boolean) => (on ? { 'data-jump': '', tabIndex: -1 } : {});
 
-/** A link to one page of the OpenMasjidOS dashboard, or just the words without one. A new tab, to keep
- *  what is typed here. */
+/** A link to one page of the OpenMasjidOS dashboard, or just the words without one. In this tab, as every
+ *  link between OpenMasjid apps is; `useUnsaved` asks before anything typed here is lost. */
 export function OmosLink({ page, omosBase, children }: { page: string; omosBase: string; children: ReactNode }) {
   const href = dashboardPage(omosBase, page);
-  return href ? <a className="text-link" href={href} target="_blank" rel="noreferrer">{children}</a> : <b>{children}</b>;
+  return href ? <a className="text-link" href={href}>{children}</a> : <b>{children}</b>;
+}
+
+/** Ask before this tab leaves with something typed and not saved. */
+export function useUnsaved(dirty: boolean): void {
+  useEffect(() => {
+    if (!dirty) return;
+    const ask = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener('beforeunload', ask);
+    return () => window.removeEventListener('beforeunload', ask);
+  }, [dirty]);
 }
 
 /* ── Modal ───────────────────────────────────────────────────────────────── */
-// `windowed` dialogs (settings / editors) get macOS-style window controls and can
-// be maximized; plain dialogs (confirmations like "Remove screen?") get a simple
-// header with a close button. Nothing minimizes to the dock.
+// `windowed` dialogs (settings / editors) can be made full screen; plain ones (confirmations like
+// "Remove screen?") only closed.
 export function Modal({ open, onClose, title, children, footer, wide, windowed, floating, term }: {
   open: boolean;
   onClose: () => void;
@@ -337,15 +319,11 @@ export function Modal({ open, onClose, title, children, footer, wide, windowed, 
   wide?: boolean;
   windowed?: boolean;
   /**
-   * A floating window instead of a modal sheet: no dimming behind it, draggable by its title bar,
-   * and all three traffic lights do something. Implies `windowed`.
+   * A floating window instead of a modal sheet: no dimming behind it, draggable by its title bar and
+   * minimized to it. Implies `windowed`.
    *
-   * The behaviour is OpenMasjidOS's WindowManager, because these two apps are meant to feel like one
-   * family and it already got this right — centred until you move it, dragged from the header,
+   * The behaviour is OpenMasjidOS's WindowManager: centred until you move it, dragged from the header,
    * double-click the header for fullscreen, clamped so a window cannot be dragged off the screen.
-   * The one deliberate difference is minimize: OpenMasjidOS minimizes into its dock, and there is no
-   * dock here, so the amber light collapses the window to its title bar instead. That keeps it a
-   * real control rather than the inert decoration it is on the modal sheets.
    */
   floating?: boolean;
   /** Size the body for a terminal: it fills the window and scrolls, rather than the window
@@ -438,7 +416,7 @@ export function Modal({ open, onClose, title, children, footer, wide, windowed, 
    */
   function startDrag(e: ReactPointerEvent): void {
     if (!floating || maximized) return;
-    if ((e.target as HTMLElement).closest('.tl')) return; // not from the traffic lights
+    if ((e.target as HTMLElement).closest('button')) return;
     const rect = ref.current?.getBoundingClientRect();
     if (!rect) return;
     const start = pos ?? { x: rect.left, y: rect.top };
@@ -465,20 +443,9 @@ export function Modal({ open, onClose, title, children, footer, wide, windowed, 
 
   if (!open) return null;
 
-  /**
-   * `windowed` has to add `modal--window`, and it did not.
-   *
-   * The prop styled only the HEADER — it produced the macOS traffic lights — while the class that
-   * makes the thing a window was applied by hand in exactly one place, whatsnew.tsx. So any other
-   * caller passing `windowed` got a window's chrome with a sheet's geometry: the whole dialog
-   * scrolled as one piece instead of being a fixed frame with a scrolling body, and a long list
-   * (the Wi-Fi network list, which is what exposed this) ran past the bottom of it.
-   */
   const win = windowed || floating;
   const shellClass = [
     'modal',
-    'glass-raised',
-    win ? 'modal--window' : '',
     wide ? 'modal--wide' : '',
     maximized ? 'modal--max' : '',
     collapsed ? 'modal--collapsed' : '',
@@ -498,16 +465,8 @@ export function Modal({ open, onClose, title, children, footer, wide, windowed, 
   /**
    * Rendered into document.body, because `position: fixed` is not always fixed to the viewport.
    *
-   * An ancestor with `transform`, `filter` or `backdrop-filter` becomes the containing block for
-   * fixed-position descendants — so `.modal-backdrop`'s `inset: 0` resolves against THAT element
-   * instead of the screen. Every card in this app is `.glass-raised`, which has a backdrop-filter,
-   * so a modal opened from inside a card was laid out inside the card: the dimming covered only the
-   * card, the dialog centred itself on the card rather than the page, and the bottom of it ran off
-   * the viewport.
-   *
-   * It went unnoticed for as long as it did because every other dialog is rendered from a page
-   * root, where the bug cannot show. The Wi-Fi panel is opened from a screen card, and showed it
-   * immediately.
+   * An ancestor with a `transform`, a `filter` or a container query becomes what it is fixed to: a
+   * dialog opened from inside a card was once laid out inside that card.
    */
   const frame = (
       <div
@@ -523,70 +482,39 @@ export function Modal({ open, onClose, title, children, footer, wide, windowed, 
         aria-label={title}
       >
         <div
-          className={`modal-head${win ? ' modal-head--win' : ''}${floating ? ' modal-head--drag' : ''}`}
+          className={`modal-head${floating ? ' modal-head--drag' : ''}`}
           onPointerDown={startDrag}
-          // Double-clicking the title bar for fullscreen is what a window does, and it is how
-          // OpenMasjidOS's windows behave too.
           onDoubleClick={floating ? () => setMaximized((v) => !v) : undefined}
         >
-          {win ? (
-            <>
-              {/* The glyph geometry is OpenMasjidOS's too: lucide X and Minus at 9px, Maximize2 at
-                  8px, all at stroke-width 3.5. The heavy stroke at a tiny size is what makes them
-                  legible inside a 0.82rem circle — a normal 1.8 weight disappears. */}
-              <div className="traffic" role="group" aria-label="Window controls">
-                <button className="tl tl--close" onClick={onClose} aria-label="Close" title="Close">
-                  <TlGlyph size={9} d="M18 6 6 18M6 6l12 12" />
-                </button>
-                {/* Amber does something only in a floating window. On a modal sheet there is
-                    nowhere for it to go, and a button that does nothing is worse than a light that
-                    plainly is one — see the `floating` prop for the divergence from OpenMasjidOS,
-                    which minimizes into its dock. */}
-                {floating ? (
-                  <button
-                    className="tl tl--min"
-                    onClick={() => {
-                      setCollapsed((v) => !v);
-                      // A collapsed window that is also fullscreen is a title bar across the whole
-                      // screen, which reads as a fault. Coming down from fullscreen to collapse is
-                      // the only sensible reading of the two together.
-                      setMaximized(false);
-                    }}
-                    aria-label={collapsed ? 'Expand' : 'Minimize'}
-                    title={collapsed ? 'Expand' : 'Minimize'}
-                  >
-                    <TlGlyph size={9} d={collapsed ? 'M12 5v14M5 12h14' : 'M5 12h14'} />
-                  </button>
-                ) : (
-                  <span className="tl tl--min" aria-hidden="true">
-                    <TlGlyph size={9} d="M5 12h14" />
-                  </span>
-                )}
-                <button
-                  className="tl tl--max"
-                  onClick={() => setMaximized((v) => !v)}
-                  aria-label={maximized ? 'Restore size' : 'Fullscreen'}
-                  title={maximized ? 'Restore size' : 'Fullscreen'}
-                >
-                  <TlGlyph size={8} d={maximized ? 'M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7' : 'M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7'} />
-                </button>
-              </div>
-              <h2 className="modal-title">{title}</h2>
-              <span className="spacer" />
-            </>
-          ) : (
-            <>
-              <h2 className="modal-title">{title}</h2>
-              <span className="spacer" />
-              <button className="icon-btn" onClick={onClose} aria-label="Close" title="Close"><IconX size={18} /></button>
-            </>
+          <h2 className="modal-title">{title}</h2>
+          <span className="spacer" />
+          {floating && (
+            <button
+              className="icon-btn"
+              onClick={() => {
+                setCollapsed((v) => !v);
+                // Collapsed and fullscreen at once is a title bar across the whole screen, which reads as a fault.
+                setMaximized(false);
+              }}
+              aria-label={collapsed ? 'Expand' : 'Minimize'}
+              title={collapsed ? 'Expand' : 'Minimize'}
+            >
+              {collapsed ? <IconPlus size={16} /> : <IconMinus size={16} />}
+            </button>
           )}
+          {win && (
+            <button
+              className="icon-btn"
+              onClick={() => { setMaximized((v) => !v); setCollapsed(false); }}
+              aria-label={maximized ? 'Restore size' : 'Fullscreen'}
+              title={maximized ? 'Restore size' : 'Fullscreen'}
+            >
+              {maximized ? <IconShrink size={16} /> : <IconExpand size={16} />}
+            </button>
+          )}
+          <button className="icon-btn" onClick={onClose} aria-label="Close" title="Close"><IconX size={16} /></button>
         </div>
-        {/* A windowed dialog is a fixed frame whose BODY scrolls, so its content needs its own
-            element to scroll inside — without one, `overflow: hidden` on the frame simply clips a
-            long list and there is no way to reach the end of it. Every other modal keeps scrolling
-            as a single block, which is right for a short form. */}
-        {win ? <div className="modal-body">{children}</div> : children}
+        <div className="modal-body">{children}</div>
         {footer && <div className="modal-foot">{footer}</div>}
       </div>
   );
@@ -642,9 +570,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastCtx.Provider value={push}>
       {children}
-      <div className="toasts">
+      <div className="toasts" role="status">
         {items.map((t) => (
-          <div key={t.id} className={`toast glass-raised toast--${t.kind}`}>{t.msg}</div>
+          <div key={t.id} className={`toast toast--${t.kind}`}>{t.msg}</div>
         ))}
       </div>
     </ToastCtx.Provider>
