@@ -13,6 +13,8 @@ CLAUDE.md § *The changelog has two audiences*.
 ## Unreleased
 
 ### Added
+- **Easier on a phone.** The bar says Display, and under it is a row with Home and your other OpenMasjid apps. In the
+  timetable editor every button and section name is whole and easy to press, and so are the forms, lists and Settings.
 - **The control panel rests when nobody can see it.** In a browser tab that is not in front it stops fetching pictures
   and checking on your screens, and catches up as soon as you come back. Your televisions carry on as always.
 - **The control panel has the new OpenMasjidOS look.** The pages are in a slim column at the side (along the
@@ -28,8 +30,8 @@ CLAUDE.md § *The changelog has two audiences*.
 - **Opens inside your OpenMasjidOS dashboard**, once your OpenMasjidOS can do it. On the masjid's
   own network, Display appears under the dashboard's top bar without a second bar of its own. It opens at once, tells
   the dashboard when you have changes that are not saved, and its links for televisions and websites use Display's own
-  address. While another app is in front, Display rests: no pictures, no checking, no sound. It catches up when you come back, on the same page and with what you typed.
-  To set up a new Raspberry Pi with the command, open Display on its own. Opened any other way, it is as it was.
+  address. While another app is in front, Display rests: no pictures, no checking, no sound. It catches up when you come
+  back, on the same page and with what you typed. Opened any other way, it is as it was.
 - **Colour.** The control panel now has Display's own blue, with cards that stand out from the page, in light and
   dark. If you prefer it neutral, choose **Plain** in OpenMasjidOS under Settings → Appearance and every app
   follows. On its own, or not matching OpenMasjidOS, the choice is here under Settings → Appearance.

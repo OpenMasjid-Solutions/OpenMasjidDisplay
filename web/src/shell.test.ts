@@ -25,7 +25,8 @@ const show = async (omosBase: string, masjidName: string, shell: unknown) => {
   m = await mount(createElement(TopBar, { state: { omosBase, timetables: [{ masjidName }] } as unknown as AppState }));
   for (let i = 0; i < 5; i++) await m.settle();
 };
-const links = () => [...document.querySelectorAll('a')].map((a) => [a.getAttribute('aria-label') ?? a.textContent, a.getAttribute('href')]);
+/** The wide bar's links, and then a phone's: its own name and its row of apps. */
+const links = (phone = false) => [...document.querySelectorAll('a')].filter((a) => !!a.closest('.c-brand--phone, .c-phone-apps') === phone).map((a) => [a.getAttribute('aria-label') ?? a.textContent, a.getAttribute('href')]);
 const name = () => document.querySelector('.c-masjid')?.textContent;
 
 test('under OpenMasjidOS: its brand, Home and every app, all in this tab', async () => {
@@ -36,6 +37,7 @@ test('under OpenMasjidOS: its brand, Home and every app, all in this tab', async
     ['OpenMasjidOS', 'http://192.168.1.10'], ['Home', 'http://192.168.1.10'],
     ['Donations', 'http://192.168.1.10/open/donations'], ['Display', '/'], ['Kiosk (off)', 'http://192.168.1.10/open/a%20b%2Fc'],
   ]);
+  assert.deepEqual(links(true), [['Display', '/'], ...links().slice(1)], 'a phone has the same ones, under its own name');
   assert.equal(document.querySelectorAll('a[target]').length, 0);
   // Its own tab is as wide as the others, or they would all move along on the way in from the dashboard.
   assert.equal(document.querySelector('[aria-current="page"]')?.textContent, '');
@@ -55,6 +57,7 @@ test('under OpenMasjidOS the name is the dashboard’s, or none: never a timetab
 test('on its own: this app’s name, no links to anywhere else, and nothing asked for', async () => {
   await show('', 'Our Masjid', null);
   assert.deepEqual(links(), [['OpenMasjid Display', '/']]);
+  assert.deepEqual(links(true), [['Display', '/']]);
   assert.equal(name(), undefined, '"Our Masjid" is nobody’s name');
   assert.equal(asked, 0);
   await m.unmount();

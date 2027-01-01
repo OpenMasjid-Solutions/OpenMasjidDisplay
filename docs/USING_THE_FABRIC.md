@@ -664,7 +664,7 @@ Framed, the top bar is left out and the dashboard owns the history. Every messag
 - **A new form with a Save button must call `useUnsaved` or `useUnsavedForm`** (`web/src/ui.tsx`).
 - **The frame's port lets only the signed-in admin in, so no link for anybody else may use it.** `directAddress()` and
   `shareAddress()` (`web/src/embed.ts`) give the right one: `"directOrigin": "https://<same host>:<direct port>"` in
-  the `#omos=` JSON. OpenMasjidOS does not send it yet. Until it does, links for a web screen and the website widget use
+  the `#omos=` JSON. Where OpenMasjidOS does not say it, links for a web screen and the website widget use
   `http://<host>:7860`, and the Raspberry Pi installer and adopting by address are not offered in the frame.
 - `frame-ancestors 'self'` on our own responses stays. The dashboard's proxy sets its own on its port.
 

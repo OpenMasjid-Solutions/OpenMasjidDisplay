@@ -171,29 +171,35 @@ export function TopBar({ state, onGo, onWhatsNew }: { state: AppState | null; on
   // "Our Masjid" is the name a timetable has before anybody gives it one.
   const named = state?.timetables[0]?.masjidName?.trim();
   const masjid = home ? shell?.masjidName : named === 'Our Masjid' ? '' : named;
+  const links = tabs.map((a) => {
+    const mine = a.id === self;
+    // This page came from it, so this app is running whatever the last answer said.
+    const on = mine || a.running;
+    const name = mine ? 'Display' : on ? a.name : `${a.name} (off)`;
+    return (
+      <a key={a.id} className={`c-apptab${mine ? ' c-apptab--on' : ''}`} aria-current={mine ? 'page' : undefined} aria-label={name} title={name}
+        href={mine ? withBase('/') : dashboardPage(omosBase, `/open/${encodeURIComponent(a.id)}`)}>
+        <AppIcon id={mine ? 'display' : a.id} />
+        <i className={`c-dot c-dot--${on ? 'ok' : 'off'}`} aria-hidden="true" />
+      </a>
+    );
+  });
+  // More apps than fit: start with this one in view.
+  const strip = useRef<HTMLElement>(null);
+  useEffect(() => {
+    strip.current?.querySelector('[aria-current]')?.scrollIntoView?.({ inline: 'center', block: 'nearest' });
+  }, [links.length]);
 
   return (
+    <>
     <header className="c-topbar">
       <div className="c-topbar__start">
+        <a className="c-brand c-brand--phone" href={withBase('/')}><AppIcon id="display" size={22} />Display</a>
         {home ? (
           <>
             <a className="c-brand" href={home}><MasjidMark size={22} />OpenMasjidOS</a>
             <a className="c-apptab c-apptab--home" href={home}><IconHome size={20} />Home</a>
-            <nav className="c-apptabs" aria-label="Apps">
-              {tabs.map((a) => {
-                const mine = a.id === self;
-                // This page came from it, so this app is running whatever the last answer said.
-                const on = mine || a.running;
-                const name = mine ? 'Display' : on ? a.name : `${a.name} (off)`;
-                return (
-                  <a key={a.id} className={`c-apptab${mine ? ' c-apptab--on' : ''}`} aria-current={mine ? 'page' : undefined} aria-label={name} title={name}
-                    href={mine ? withBase('/') : dashboardPage(omosBase, `/open/${encodeURIComponent(a.id)}`)}>
-                    <AppIcon id={mine ? 'display' : a.id} />
-                    <i className={`c-dot c-dot--${on ? 'ok' : 'off'}`} aria-hidden="true" />
-                  </a>
-                );
-              })}
-            </nav>
+            <nav className="c-apptabs" aria-label="Apps">{links}</nav>
           </>
         ) : (
           <a className="c-brand" href={withBase('/')}><AppIcon id="display" size={22} />OpenMasjid Display</a>
@@ -209,6 +215,13 @@ export function TopBar({ state, onGo, onWhatsNew }: { state: AppState | null; on
         )}
       </div>
     </header>
+    {home && (
+      <nav className="c-phone-apps" aria-label="Apps" ref={strip}>
+        <a className="c-apptab" href={home} aria-label="Home" title="Home"><IconHome size={20} /></a>
+        {links}
+      </nav>
+    )}
+    </>
   );
 }
 
