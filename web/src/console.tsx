@@ -3,6 +3,7 @@
 /** What a list page is made of: filters, a table, and the panel a row opens. OpenMasjidOS's own
  *  (packages/ui/src/console), with only the parts this panel uses. */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { report } from './embed';
 import { addressOf, type Tab } from './jump';
 import { IconFilter, IconX, Spinner, jumpTarget, useTopOverlay } from './ui';
@@ -11,34 +12,38 @@ import { IconFilter, IconX, Spinner, jumpTarget, useTopOverlay } from './ui';
 export function Page({ title, sub, action, filters, panel, children }: {
   title: string; sub: string; action?: ReactNode; filters?: ReactNode; panel?: ReactNode; children: ReactNode;
 }) {
+  // On a phone they cover the list, so there they start closed.
+  const [open, setOpen] = useState(() => !window.matchMedia?.('(max-width: 899.98px)').matches);
+  const handle = useRef<HTMLButtonElement>(null);
+  const opener = useRef<HTMLButtonElement>(null);
+  // Of the two buttons a phone only ever shows one, so the keyboard moves to whichever that is.
+  const toggle = () => {
+    flushSync(() => setOpen(!open));
+    (open ? opener : handle).current?.focus();
+  };
   return (
     <div className="c-page">
-      {filters}
+      {filters && (
+        <aside className="c-filters" data-open={open} aria-label="Filters">
+          <div className="c-filters__body">{filters}</div>
+          <button ref={handle} type="button" className="c-filters__handle" aria-expanded={open} aria-label={open ? 'Hide filters' : 'Show filters'} onClick={toggle}>
+            {open ? <IconX size={14} /> : <IconFilter size={14} />}
+          </button>
+        </aside>
+      )}
       <div className="c-page__content">
         <div className="c-page__head">
           <div>
             <h1 className="page-title">{title}</h1>
             <p className="page-sub">{sub}</p>
           </div>
+          {filters && <button ref={opener} type="button" className="btn c-filters__open" aria-expanded={open} aria-label="Show filters" onClick={toggle}><IconFilter size={16} /></button>}
           {action}
         </div>
         {children}
       </div>
       {panel}
     </div>
-  );
-}
-
-export function FilterPanel({ children }: { children: ReactNode }) {
-  // On a phone it covers the list, so there it starts closed.
-  const [open, setOpen] = useState(() => !window.matchMedia?.('(max-width: 899.98px)').matches);
-  return (
-    <aside className="c-filters" data-open={open} aria-label="Filters">
-      <div className="c-filters__body">{children}</div>
-      <button type="button" className="c-filters__handle" aria-expanded={open} aria-label={open ? 'Hide filters' : 'Show filters'} onClick={() => setOpen(!open)}>
-        {open ? <IconX size={14} /> : <IconFilter size={14} />}
-      </button>
-    </aside>
   );
 }
 

@@ -10,7 +10,7 @@ import { contentOptions, ContentPicker, contentLabel, sameContent } from '../con
 import type { Jump } from '../jump';
 import { useCaps } from '../capabilities';
 import { PiSettings } from './PiSettings';
-import { Cards, DetailPanel, FilterChecks, FilterPanel, KeyValue, Page, useOpenRow } from '../console';
+import { Cards, DetailPanel, FilterChecks, KeyValue, Page, useOpenRow } from '../console';
 import { LivePicture, useRefresh } from '../preview';
 import {
   Modal,
@@ -157,11 +157,11 @@ export function Screens({ state, refetch, jump }: Props) {
         sub={fleet ? 'Choose what each screen shows. Changes happen within a few seconds.' : 'Choose what this screen shows. Changes happen within a few seconds.'}
         action={fleet && <button className="btn btn--primary" onClick={() => setEdit('new')}><IconPlus size={16} /> Add screen</button>}
         filters={fleet && state.tvs.length > 0 && (
-          <FilterPanel>
+          <>
             <input className="input" type="search" aria-label="Search screens" placeholder="Search" value={search} onChange={(e) => setSearch(e.target.value)} />
             <FilterChecks title="Status" options={HEALTH} value={health} onChange={setHealth} />
             {usedKinds.length > 1 && <FilterChecks title="Type" options={usedKinds.map((id) => ({ id, label: KIND[id] }))} value={kinds} onChange={setKinds} />}
-          </FilterPanel>
+          </>
         )}
         panel={shown && <DetailPanel key={shown.id} id={shown.id} title={shown.name} jumped={openRow.jumped} tabs={sections(shown)} onClose={openRow.close} />}
       >

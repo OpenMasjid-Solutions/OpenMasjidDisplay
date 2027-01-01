@@ -282,6 +282,7 @@
   .c-masjid { container-type: inline-size; text-align: center; }
   @container (max-width: 79.98px) { .c-masjid > bdi { display: none; } }
 }
+.c-filters__open { display: none; }
 @media (max-width: 899.98px) {
   .c-shell { grid-template: 'top' var(--topbar-h) 'apps' auto 'say' auto 'main' minmax(0, 1fr) 'rail' 56px / minmax(0, 1fr); }
   .c-shell--one { grid-template: 'top' var(--topbar-h) 'main' minmax(0, 1fr) / minmax(0, 1fr); }
@@ -300,18 +301,25 @@
   /* A finger has no hover to ask an icon its name with, so here the names stay. */
   .c-rail__item { flex: 1 1 auto; align-content: center; gap: 4px; min-inline-size: 0; }
   .c-rail__label { position: static; max-inline-size: 100%; padding: 0; background: none; box-shadow: none; color: inherit; font-size: var(--fs-micro); opacity: 1; }
+  /* Its background and colour say which page this is. */
+  [data-style='colorful'] .c-rail__item[aria-current='page']::after { content: none; }
   body:has(.c-shell) .toasts { inset-block-end: calc(64px + env(safe-area-inset-bottom, 0px)); }
 
   .c-page__content { padding-inline: var(--pad); }
   .c-table__wide { display: none; }
   .c-panel { inline-size: 100%; border: 0; }
-  /* The column becomes a sheet over the page, opened by a button at the bottom corner. */
-  .c-filters, .c-filters[data-open='false'] { position: static; inline-size: 0; margin: 0; border: 0; }
-  .c-filters__body { position: absolute; inset: 0; z-index: 15; }
-  .c-filters[data-open='false'] .c-filters__body { display: none; }
-  .c-filters__handle, .c-filters[data-open='false'] .c-filters__handle { inset-block: auto 12px; inset-inline: 12px auto; z-index: 16; inline-size: 44px; block-size: 44px; border-radius: var(--r-md); background: var(--surface-2); color: var(--text-1); }
-  /* Nothing may hide under that button. */
-  .c-filters ~ .c-page__content, .c-filters[data-open='false'] ~ .c-page__content { padding-inline-start: var(--pad); padding-block-end: 72px; }
+  /* The column becomes a sheet over the page, opened from the page's heading and closed from its own top. */
+  .c-filters { position: absolute; inset: 0; z-index: 15; display: flex; flex-direction: column; inline-size: auto; border: 0; background: var(--card-bg); }
+  .c-filters[data-open='false'] { display: none; }
+  .c-filters__body { flex: 1; min-block-size: 0; padding-block-start: 0; }
+  .c-filters__handle { order: -1; position: static; flex: none; align-self: flex-end; margin: 8px var(--pad); inline-size: 44px; block-size: 44px; border-radius: var(--r-md); background: var(--surface-2); color: var(--text-1); }
+  .c-filters__open { display: inline-flex; inline-size: 44px; padding: 0; justify-content: center; }
+  /* Two buttons beside the title leave no room for the line under it, so that has a row of its own. */
+  .c-page__head:has(.c-filters__open) { flex-wrap: wrap; gap: 8px; }
+  .c-page__head:has(.c-filters__open) > :first-child { display: contents; }
+  .c-page__head:has(.c-filters__open) .page-title { flex: 1; }
+  .c-page__head:has(.c-filters__open) .page-sub { order: 1; flex: 0 0 100%; }
+  .c-filters[data-open='false'] ~ .c-page__content { padding-inline-start: var(--pad); }
   /* What the sheet or the panel covers is out of reach of Tab too. */
   .c-filters[data-open='true'] ~ .c-page__content, .c-page > :has(~ .c-panel) { visibility: hidden; }
 
@@ -334,17 +342,18 @@
   :where(body:has(.c-shell, .editor-page)) :is(.help, .canvas-expand)::before { content: ''; position: absolute; inset: -13px; }
 
   /* The editor. Its name is the first thing to go: the page says what it is. */
-  .editor-bar { padding-inline: 12px; }
+  /* The whole page scrolls as one, under its buttons. */
+  .editor-page { block-size: auto; min-block-size: 100dvh; overflow: visible; }
+  .tt-editor { grid-template-rows: auto; }
+  .tt-editor__panel { overflow: visible; padding-inline-end: 0; }
+  html:has(.editor-page) { scroll-padding-block-start: calc(var(--topbar-h) + 16px); }
+  .editor-bar { padding-inline: 12px; padding-block-start: max(6px, env(safe-area-inset-top, 0px)); }
+  [data-style='colorful'] .editor-bar { background-color: var(--surface-2); }
   .editor-bar > .btn { padding-inline: 10px; }
   /* As many to a row as their own names leave room for, whatever the phone's letters are like. */
   .tt-editor__tabs { flex-wrap: wrap; overflow: visible; }
   .tt-tab { flex: 1 0 auto; min-inline-size: 104px; padding-inline: 4px; border: 1px solid var(--line); background: var(--card-bg); white-space: nowrap; }
   .tt-tab.is-active { border-color: var(--accent); }
-  .tt-editor__stage:has(.studio-canvas--portrait) { block-size: 34dvh; }
-}
-/* A short phone: the boxes being filled in matter more than the picture. */
-@media (max-width: 899.98px) and (max-height: 700px) and (min-height: 500.02px) {
-  .tt-editor__stage, .tt-editor__stage:has(.studio-canvas--portrait) { block-size: 22dvh; }
 }
 @media (max-width: 599.98px) {
   .editor-title { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }

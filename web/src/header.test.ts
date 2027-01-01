@@ -87,7 +87,7 @@ async function measured(frames: string[], script: string): Promise<unknown> {
   }
 }
 
-test('on a phone every button and section name of the timetable editor is whole, on one line and big enough', { skip: !BROWSER && !process.env.CI && 'no Chrome or Edge here' }, async () => {
+test('on a phone the timetable editor scrolls as one page under its buttons, and every button and section name is whole', { skip: !BROWSER && !process.env.CI && 'no Chrome or Edge here' }, async () => {
   assert.ok(BROWSER, 'no Chrome or Edge found');
   const html = await shell(ALL_CAPABILITIES, '', '/?edit=tt');
   const frames = [320, 360, 390, 600].flatMap((w) => ['ltr', 'rtl'].map((dir) => frame(`${w} ${dir}`, w, 780, dir, 'dark', dir === 'ltr' ? 'colorful' : 'plain', html)));
@@ -98,13 +98,19 @@ test('on a phone every button and section name of the timetable editor is whole,
         const r = b.getBoundingClientRect(), t = d.createRange(); t.selectNodeContents(b); const words = t.getBoundingClientRect();
         return r.left < 0 || r.right > f.clientWidth || r.height < 44 || words.height > 24 || words.left < r.left || words.right > r.right;
       }).map((b) => b.textContent);
-      return { id: f.id, n: d.querySelectorAll('.editor-bar .btn, .tt-tab').length, bad, over: Math.max(d.documentElement.scrollWidth - f.clientWidth, panel.scrollWidth - panel.clientWidth), panel: panel.clientHeight };
-    })); }`) as { id: string; n: number; bad: string[]; over: number; panel: number }[];
+      const view = f.contentWindow, bar = d.querySelector('.editor-bar');
+      // Anything that still scrolls by itself is a box inside the page.
+      const boxes = [...d.querySelectorAll('.editor-page, .tt-editor, .tt-editor *')].filter((e) => !e.matches('textarea') && /auto|scroll/.test(view.getComputedStyle(e).overflowY)).map((e) => e.className);
+      view.scrollTo(0, 1e6);
+      const scrolled = { boxes, moved: view.scrollY, top: bar.getBoundingClientRect().top, solid: !/^rgba|transparent/.test(view.getComputedStyle(bar).backgroundColor), line: parseFloat(view.getComputedStyle(bar).borderBottomWidth) };
+      return { id: f.id, n: d.querySelectorAll('.editor-bar .btn, .tt-tab').length, bad, over: Math.max(d.documentElement.scrollWidth - f.clientWidth, panel.scrollWidth - panel.clientWidth), ...scrolled };
+    })); }`) as { id: string; n: number; bad: string[]; over: number; boxes: string[]; moved: number; top: number; solid: boolean; line: number }[];
   assert.equal(got.length, frames.length);
   for (const g of got) {
     assert.equal(g.n, 9);
     assert.deepEqual(g.bad, [], g.id);
-    assert.ok(g.over <= 0 && g.panel >= 200, JSON.stringify(g));
+    assert.deepEqual(g.boxes, [], g.id);
+    assert.ok(g.over <= 0 && g.moved > 100 && g.top === 0 && g.solid && g.line >= 1, JSON.stringify(g));
   }
 });
 
@@ -127,10 +133,16 @@ test('at every width the clock is one line, the top bar and the rail fit, and no
       const d = f.contentDocument, box = (s) => d.querySelector(s).getBoundingClientRect(), bar = box('.c-topbar');
       const inside = (b, o) => b.left >= o.left - 1 && b.right <= o.right + 1 && b.top >= o.top - 1 && b.bottom <= o.bottom + 1;
       const seen = (e) => e.getClientRects().length > 0;
+      // The markup comes from a page with no width, so the filters are open in it. A phone starts with them closed.
+      const filters = d.querySelector('.c-filters');
+      if (filters && f.clientWidth < 900) filters.dataset.open = 'false';
+      const opener = d.querySelector('.c-filters__open');
       const page = d.querySelector('.c-page__content') || d.querySelector('.c-main');
       const start = box('.c-topbar__start'), tray = box('.c-tray');
       return {
-        id: f.id, wide: f.clientWidth >= 900, name: d.querySelector('.c-masjid') ? box('.c-masjid').width : null, tab: d.querySelector('.c-apptabs') ? box('.c-apptabs .c-apptab--on').width : null,
+        id: f.id, wide: f.clientWidth >= 900,
+        filter: !filters ? 'none' : !seen(opener) ? 'column' : !seen(filters) && inside(opener.getBoundingClientRect(), box('.c-page__head')) && opener.offsetWidth >= 44 && opener.offsetHeight >= 44 ? 'heading' : 'wrong',
+        mark: d.querySelector('.c-rail') ? f.contentWindow.getComputedStyle(d.querySelector('.c-rail__item[aria-current]'), '::after').content !== 'none' : null, name: d.querySelector('.c-masjid') ? box('.c-masjid').width : null, tab: d.querySelector('.c-apptabs') ? box('.c-apptabs .c-apptab--on').width : null,
         called: [...d.querySelectorAll('.c-brand')].filter(seen).map((e) => e.textContent).join(),
         strip: [...d.querySelectorAll('.c-phone-apps > a')].filter(seen).map((e) => Math.min(e.offsetWidth, e.offsetHeight)),
         off: d.querySelector('.c-masjid') ? Math.abs(box('.c-masjid').left + box('.c-masjid').width / 2 - f.clientWidth / 2) : 0,
@@ -146,7 +158,7 @@ test('at every width the clock is one line, the top bar and the rail fit, and no
       };
     })); }`;
   const got = await measured(frames, measure) as
-      { id: string; wide: boolean; called: string; strip: number[]; name: number | null; tab: number | null; off: number; beside: number; time: number; date: number; bar: number; over: number; fits: boolean; apart: boolean; rail: boolean }[];
+      { id: string; wide: boolean; filter: string; mark: boolean | null; called: string; strip: number[]; name: number | null; tab: number | null; off: number; beside: number; time: number; date: number; bar: number; over: number; fits: boolean; apart: boolean; rail: boolean }[];
     assert.equal(got.length, frames.length, 'every width was measured');
     for (const g of got) {
       const why = JSON.stringify(g);
@@ -161,6 +173,9 @@ test('at every width the clock is one line, the top bar and the rail fit, and no
       // Home and the six apps, under the bar of a phone whose panel belongs to an OpenMasjidOS.
       assert.equal(g.strip.length, !g.wide && g.id.startsWith('omos') ? 7 : 0, `the row of apps: ${why}`);
       assert.ok(g.strip.every((x) => x >= 43), `an app is too small to press: ${why}`);
+      assert.equal(g.filter, /^(pi|managed)/.test(g.id) ? 'none' : g.wide ? 'column' : 'heading', `the filter button: ${why}`);
+      // Colorful's line at the page that is open: beside the rail of a desk, never in the bar of a phone.
+      if (g.mark !== null) assert.equal(g.mark, g.wide && !(+g.id.split(' ')[1] % 20), `the open page's mark: ${why}`);
       assert.ok(g.bar <= 51, `the header grew: ${why}`);
       assert.ok(g.over <= 0, `something is wider than the page: ${why}`);
       assert.ok(g.fits && g.apart, `the top bar does not fit: ${why}`);

@@ -15,6 +15,8 @@ CLAUDE.md § *The changelog has two audiences*.
 ### Added
 - **Easier on a phone.** The bar says Display, and under it is a row with Home and your other OpenMasjid apps. In the
   timetable editor every button and section name is whole and easy to press, and so are the forms, lists and Settings.
+  The editor scrolls as one page, with Hide preview, Close and Save changes always at the top. On Screens the filter
+  button is beside the title, where it covers nothing, and the bar at the bottom marks your page by colour alone.
 - **The control panel rests when nobody can see it.** In a browser tab that is not in front it stops fetching pictures
   and checking on your screens, and catches up as soon as you come back. Your televisions carry on as always.
 - **The control panel has the new OpenMasjidOS look.** The pages are in a slim column at the side (along the
@@ -26,7 +28,8 @@ CLAUDE.md § *The changelog has two audiences*.
   a thin red strip along the bottom of it. **Change** and **Details** are on the card.
 - **Large live pictures of every timetable**, with Edit, Duplicate and Delete on each one.
 - **A much bigger preview while you edit a timetable.** It has most of the window and stays in view while the
-  settings scroll beside it, landscape or portrait. On a phone or tablet it stays at the top.
+  settings scroll beside it, landscape or portrait. On a tablet it stays at the top; on a phone it
+  scrolls with the page.
 - **Opens inside your OpenMasjidOS dashboard**, once your OpenMasjidOS can do it. On the masjid's
   own network, Display appears under the dashboard's top bar without a second bar of its own. It opens at once, tells
   the dashboard when you have changes that are not saved, and its links for televisions and websites use Display's own

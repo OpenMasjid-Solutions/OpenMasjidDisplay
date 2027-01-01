@@ -335,7 +335,8 @@ label:has(> .file-pick:focus-visible) { outline: 2px solid var(--accent); outlin
 @keyframes help-tip-in { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .help-tip { animation: none; } }
 
-/* Too narrow for two columns: the preview is on top and stays there, and the settings scroll under it. */
+/* Too narrow for two columns: the preview is on top and stays there, and the settings scroll under it.
+   Under 900px the whole page scrolls instead (shell.css). */
 @media (max-width: 1080px) {
   .tt-editor { grid-template: 'preview' auto 'tabs' auto 'panel' minmax(0, 1fr) / minmax(0, 1fr); gap: var(--gap); padding: var(--gap) var(--pad) 0; }
   .tt-editor--nopreview { grid-template: 'tabs' auto 'panel' minmax(0, 1fr) / minmax(0, 1fr); }
