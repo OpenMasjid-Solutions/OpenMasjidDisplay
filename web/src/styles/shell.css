@@ -207,11 +207,11 @@
 .c-live__behind:not([hidden]) { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--pad); padding: 16px; font-size: 18px; font-weight: 600; text-align: center; }
 .c-live__behind small { display: block; font-size: var(--fs-small); font-weight: 400; }
 .c-live__alert {
-  position: absolute; inset-inline: 0; inset-block-end: 0; display: flex; align-items: center; gap: 10px; padding: 10px 16px;
-  background: #a11d23; color: #fff;
+  position: absolute; inset-inline: 0; inset-block-end: 0; display: flex; align-items: center; gap: 6px; block-size: 26px; padding-inline: 10px;
+  background: #a11d23; color: #fff; font-size: 12px; white-space: nowrap;
 }
 .c-live__alert svg { flex: none; }
-.c-live__alert b { display: block; font-size: 16px; }
+.c-live__alert span { overflow: hidden; text-overflow: ellipsis; }
 .c-page__narrow > .c-live { border-radius: var(--r-card); }
 
 /* Detail panel. Not a modal: the list beside it stays usable. */

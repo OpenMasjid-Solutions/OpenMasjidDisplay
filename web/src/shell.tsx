@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { api } from './api';
 import { dashboardPage, dashboardUrl, withBase } from './base';
 import { useCaps } from './capabilities';
+import { whileVisible } from './embed';
 import { Search } from './find';
 import type { Jump, Tab } from './jump';
 import { adoptShell, prefsStore, resolveTheme, usePrefs } from './prefs';
@@ -127,8 +128,7 @@ function Clock() {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     if (!show) return;
-    const iv = setInterval(() => setNow(new Date()), 1000);
-    return () => clearInterval(iv);
+    return whileVisible(() => setNow(new Date()), 1000);
   }, [show]);
   if (!show) return null;
   const { time, date } = clockText(now, hour24, timezone);
@@ -150,11 +150,10 @@ function usePlatformShell(omosBase: string) {
       if (r.shell) adoptShell(r.shell);
       setGot({ shell: r.shell ?? null, self: r.self || 'display' });
     }, () => {});
-    ask();
-    const iv = setInterval(ask, 30_000);
+    const stop = whileVisible(ask, 30_000);
     window.addEventListener('focus', ask);
     return () => {
-      clearInterval(iv);
+      stop();
       window.removeEventListener('focus', ask);
     };
   }, [omosBase]);

@@ -16,7 +16,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../api';
-import { directAddress } from '../embed';
+import { directAddress, useVisible, whileVisible } from '../embed';
 import type { PiDeviceInfo } from '../types';
 import { Modal, ConfirmModal, Spinner, IconDownload, IconPower, IconCheck, IconSparkle, IconCopy, IconTerminal, copyText, useToast } from '../ui';
 import { WifiSection } from './WifiPanel';
@@ -106,11 +106,10 @@ function useLiveDevice(initial: PiDeviceInfo, everyMs: number): PiDeviceInfo {
           if (alive && d) setFresh(d);
         })
         .catch(() => {});
-    void load();
-    const t = setInterval(() => void load(), everyMs);
+    const stop = whileVisible(load, everyMs);
     return () => {
       alive = false;
-      clearInterval(t);
+      stop();
     };
   }, [initial.id, everyMs]);
   return fresh ?? initial;
@@ -238,13 +237,12 @@ export function PiSettings({
    */
   useEffect(() => {
     if (!live) return;
-    const t = setInterval(() => {
+    return whileVisible(() => {
       setAskedAt(Date.now());
       void api.piCommand(device.id, 'logs').catch(() => {
         /* a missed tick is not worth a toast every six seconds */
       });
-    }, 6000);
-    return () => clearInterval(t);
+    }, 6000, false);
   }, [live, device.id]);
 
   /** Follow the tail, the way a terminal does — but only when already at the bottom, so reading
@@ -269,14 +267,15 @@ export function PiSettings({
 
   /** Say so when nothing comes back, rather than spinning for ever. A screen that is unplugged, or
    *  one whose agent is too old to know what a console command is, both look like this. */
+  const visible = useVisible(); // nothing is asked while hidden, so that is not the screen being silent
   useEffect(() => {
-    if (!running) return;
+    if (!running || !visible) return;
     const t = setTimeout(() => {
       setRunning(false);
       setTerm((prev) => [...prev, 'No answer from the screen. It may be offline, or running an agent too old for this.']);
     }, CONSOLE_WAIT_MS);
     return () => clearTimeout(t);
-  }, [running]);
+  }, [running, visible]);
 
   useEffect(() => {
     const el = termRef.current;

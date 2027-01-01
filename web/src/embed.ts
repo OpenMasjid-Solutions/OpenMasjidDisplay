@@ -9,7 +9,7 @@
  * SERVER named the same dashboard, and each message is checked again as it comes. Nothing a message says
  * is ever loaded as an address: `navigate` only picks one of this panel's own pages.
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { BASE } from './base';
 import { plainAddress } from './jump';
 import { opensSearch } from './search';
@@ -43,7 +43,7 @@ export function trustedParent(claimed: string | null, omosBase: string, here: { 
 }
 
 export interface Appearance { theme?: string; accent?: string; style?: string; lang?: string }
-export type FromDashboard = { type: 'navigate'; path: string } | ({ type: 'appearance' } & Appearance);
+export type FromDashboard = { type: 'navigate'; path: string } | { type: 'visibility'; visible: boolean } | ({ type: 'appearance' } & Appearance);
 
 /** One of our own pages, as a path, or '' for anything that could name another site. */
 export function ownPath(path: unknown): string {
@@ -65,9 +65,50 @@ export function readMessage(e: { origin: string; source: unknown; data: unknown 
     const path = ownPath(m.path);
     return path ? { type: 'navigate', path } : null;
   }
+  if (m.type === 'visibility') return typeof m.visible === 'boolean' ? { type: 'visibility', visible: m.visible } : null;
   if (m.type !== 'appearance') return null;
   const word = (v: unknown) => (typeof v === 'string' && v.length <= 40 ? v : undefined);
   return { type: 'appearance', theme: word(m.theme), accent: word(m.accent), style: word(m.style), lang: word(m.lang) };
+}
+
+/* ── Whether anybody can see the panel: the tab is in front, and the dashboard has not put another app there. ── */
+
+let shown = true; // what the dashboard last said
+const watchers = new Set<() => void>();
+const tellWatchers = () => watchers.forEach((w) => w());
+const setShown = (visible: boolean) => {
+  shown = visible;
+  tellWatchers();
+};
+export const isVisible = (): boolean => shown && document.visibilityState !== 'hidden';
+function watchVisible(w: () => void): () => void {
+  if (!watchers.size) document.addEventListener('visibilitychange', tellWatchers);
+  watchers.add(w);
+  return () => {
+    watchers.delete(w);
+    if (!watchers.size) document.removeEventListener('visibilitychange', tellWatchers);
+  };
+}
+export const useVisible = (): boolean => useSyncExternalStore(watchVisible, isVisible, () => true);
+
+/** Runs `fn` now and every `ms`, only while somebody can see the panel, and at once when they can again.
+ *  `now: false` leaves out the run at the start. Returns what stops it. Every repeating timer in the panel is this. */
+export function whileVisible(fn: () => unknown, ms: number, now = true): () => void {
+  let timer: ReturnType<typeof setInterval> | undefined;
+  const sync = (run: boolean) => {
+    if (isVisible() === (timer !== undefined)) return;
+    clearInterval(timer);
+    timer = undefined;
+    if (!isVisible()) return;
+    timer = setInterval(fn, ms);
+    if (run) fn();
+  };
+  const stop = watchVisible(() => sync(true));
+  sync(now);
+  return () => {
+    stop();
+    clearInterval(timer);
+  };
 }
 
 /* ── What the rest of the panel uses. Not framed, `visit` is an ordinary link and the others do nothing. ── */
@@ -181,6 +222,7 @@ export function useFrame(sessionBase: string, onAppearance: (a: Appearance) => v
     const onMessage = (e: MessageEvent) => {
       const m = readMessage(e, osOrigin, parent);
       if (m?.type === 'appearance') look.current(m);
+      if (m?.type === 'visibility') setShown(m.visible);
       if (m?.type === 'navigate' && m.path !== here()) {
         ask(() => {
           said = plainAddress(m.path);
@@ -213,6 +255,7 @@ export function useFrame(sessionBase: string, onAppearance: (a: Appearance) => v
     tellUnsaved();
     return () => {
       onHide();
+      setShown(true);
       window.removeEventListener('pagehide', onHide);
       frame = null;
       window.removeEventListener('message', onMessage);

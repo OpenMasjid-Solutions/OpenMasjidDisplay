@@ -623,7 +623,7 @@ seconds; the server keeps an answer for 15. It is separate from `/api/state`, wh
   person can type without saving calls `useUnsaved`, so the browser asks before it is lost.
 - Without OpenMasjidOS nothing is asked for and the bar has this app's own name.
 
-### 14. Inside the dashboard's own page (a trial: the LAN only, off unless OpenMasjidOS turns it on)
+### 14. Inside the dashboard's own page (the LAN only)
 
 OpenMasjidOS can show the panel in a frame under its own top bar, from a separate HTTPS port. The frame is another
 site to the dashboard: neither page can read the other, and they talk only through `web/src/embed.ts`.
@@ -649,6 +649,7 @@ Framed, the top bar is left out and the dashboard owns the history. Every messag
 | `search` → | `/` or Ctrl+K, outside a text box |
 | → `navigate` `{ path }` | goes there without a reload, and sends no `route` back. `/screens?screen=<id>&action=change`, `/timetables/<id>`, `/media/<id>` and `/settings/<section>` work here as well |
 | → `appearance` `{ theme, accent, style, lang }` | takes the look at once |
+| → `visibility` `{ visible }` | another app is in front (`false`), or this one is again (`true`) |
 
 - **The frame's own address must be one of §11's**, with nothing but `/` before the `?`. The server takes a first path
   segment for the tunnel's path, so a frame opened at `/timetables/<id>` is refused as framed and never says `ready`.
@@ -656,6 +657,10 @@ Framed, the top bar is left out and the dashboard owns the history. Every messag
 - Leaving a page with something not saved asks first, in the page: a browser does not ask when a frame is moved. The
   dashboard taking the frame away cannot be caught from in here, so it has to ask, using `unsaved`. When the admin has
   already answered here, `unsaved` goes to `false` before the `open-os`, so they are not asked twice.
+- **Hidden, the panel stops everything that repeats**: previews, camera and HDMI stills, polling, the live socket, and a
+  sound being tried. That is `visible: false` or a browser tab not in front, whichever comes. Shown again, it catches up
+  once. A new timer must use `whileVisible`, and anything else `useVisible` (`web/src/embed.ts`). Only an open Raspberry
+  Pi terminal stays connected, because closing it would end the admin's session.
 - **A new form with a Save button must call `useUnsaved` or `useUnsavedForm`** (`web/src/ui.tsx`).
 - **The frame's port lets only the signed-in admin in, so no link for anybody else may use it.** `directAddress()` and
   `shareAddress()` (`web/src/embed.ts`) give the right one: `"directOrigin": "https://<same host>:<direct port>"` in

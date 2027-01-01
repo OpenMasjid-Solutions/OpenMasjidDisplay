@@ -11,7 +11,7 @@ import { useCaps } from '../capabilities';
 import { QrSlides } from './QrSlides';
 import { forgetParam, type Jump } from '../jump';
 import { Cards, Page } from '../console';
-import { shareAddress, visit } from '../embed';
+import { isVisible, shareAddress, useVisible, visit } from '../embed';
 import { LivePicture, useRefresh } from '../preview';
 
 interface Props {
@@ -397,6 +397,11 @@ export function TimetableEditor({ state, tt, onClose, onSaved }: { state: AppSta
     setPlaying(null);
   };
   useEffect(() => () => audioRef.current?.pause(), []); // leaving the editor stops it
+  const visible = useVisible();
+  useEffect(() => {
+    if (visible) audioRef.current?.play().catch(() => {});
+    else audioRef.current?.pause();
+  }, [visible]);
   const preview = (slot: 'adhan' | 'iqamah') => {
     if (!tt) return;
     const was = playing;
@@ -412,7 +417,7 @@ export function TimetableEditor({ state, tt, onClose, onSaved }: { state: AppSta
     a.onerror = failed;
     audioRef.current = a;
     setPlaying(slot);
-    a.play().catch(failed);
+    a.play().catch(() => isVisible() && failed()); // hidden, it was paused and goes on later
   };
 
   const clearLogo = async () => {
@@ -1527,7 +1532,9 @@ function LivePreview({ body, portrait, onEditCommit, onPopout, previewDate }: { 
   const reqBody = previewDate ? { ...body, previewDate } : body;
   const key = JSON.stringify(reqBody);
 
+  const visible = useVisible();
   useEffect(() => {
+    if (!visible) return; // drawn again, as it is then, when somebody can see it
     let alive = true;
     const t = setTimeout(() => {
       api
@@ -1555,7 +1562,7 @@ function LivePreview({ body, portrait, onEditCommit, onPopout, previewDate }: { 
       clearTimeout(t);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
+  }, [key, visible]);
 
   useEffect(() => () => { if (urlRef.current) URL.revokeObjectURL(urlRef.current); }, []);
 

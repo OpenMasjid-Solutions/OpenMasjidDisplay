@@ -7,7 +7,7 @@
  */
 import { useEffect, useSyncExternalStore } from 'react';
 import { withBase } from './base';
-import { keepClaim } from './embed';
+import { keepClaim, whileVisible } from './embed';
 import type { ClockLook, PlatformShell } from './types';
 
 export interface Prefs {
@@ -236,12 +236,11 @@ export function useOmosAppearanceSync(active: boolean): void {
   const { followOmos } = usePrefs();
   useEffect(() => {
     if (!active || !followOmos) return;
-    void fetchOmosAppearance();
-    const iv = window.setInterval(() => void fetchOmosAppearance(), 45_000);
+    const stop = whileVisible(fetchOmosAppearance, 45_000);
     const onFocus = () => void fetchOmosAppearance();
     window.addEventListener('focus', onFocus);
     return () => {
-      window.clearInterval(iv);
+      stop();
       window.removeEventListener('focus', onFocus);
     };
   }, [active, followOmos]);

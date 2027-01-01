@@ -22,6 +22,7 @@
  * in the box below rather than with a keyboard plugged into the Pi.
  */
 import { useEffect, useState } from 'react';
+import { whileVisible } from '../embed';
 import { api } from '../api';
 import { Field, Spinner, useToast, useUnsaved, IconCheck } from '../ui';
 
@@ -68,11 +69,10 @@ export function ServerLinkSection() {
         .piLinkStatus()
         .then((r) => void (live && setSt(r)))
         .catch(() => {});
-    void load();
-    const t = setInterval(() => void load(), 3000);
+    const stop = whileVisible(load, 3000);
     return () => {
       live = false;
-      clearInterval(t);
+      stop();
     };
   }, []);
 

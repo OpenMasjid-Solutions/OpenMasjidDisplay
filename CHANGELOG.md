@@ -13,19 +13,23 @@ CLAUDE.md § *The changelog has two audiences*.
 ## Unreleased
 
 ### Added
+- **The control panel rests when nobody can see it.** In a browser tab that is not in front it stops fetching pictures
+  and checking on your screens, and catches up as soon as you come back. Your televisions carry on as always.
 - **The control panel has the new OpenMasjidOS look.** The pages are in a slim column at the side (along the
   bottom on a phone) with the masjid's name and the time at the top. Media and Schedule are now lists: press a
   row and its details open beside it. What your televisions show has not changed.
-- **Large live pictures of every screen**, two or more side by side, the same size as your timetables. Each screen is a card with a big picture of what it is set to show: its
-  timetable as it looks now, or the latest picture from its camera or HDMI device. A screen that is off or offline
-  says so in large letters on the picture. **Change** and **Details** are on the card.
+- **Large live pictures of every screen**, two or more side by side, the same size as your timetables. Each screen
+  is a card with a big picture of what it is set to show: its timetable as it looks now, or the latest picture from its
+  camera or HDMI device. A screen that is off says so on the picture, and one that is offline or has the wrong time has
+  a thin red strip along the bottom of it. **Change** and **Details** are on the card.
 - **Large live pictures of every timetable**, with Edit, Duplicate and Delete on each one.
 - **A much bigger preview while you edit a timetable.** It has most of the window and stays in view while the
   settings scroll beside it, landscape or portrait. On a phone or tablet it stays at the top.
-- **Ready to open inside your OpenMasjidOS dashboard (a trial, off unless OpenMasjidOS turns it on).** On the masjid's
-  own network, Display can appear under the dashboard's top bar without a second bar of its own. It opens at once, tells
+- **Opens inside your OpenMasjidOS dashboard**, once your OpenMasjidOS can do it. On the masjid's
+  own network, Display appears under the dashboard's top bar without a second bar of its own. It opens at once, tells
   the dashboard when you have changes that are not saved, and its links for televisions and websites use Display's own
-  address. To set up a new Raspberry Pi with the command, open Display on its own. Opened any other way, it is as it was.
+  address. While another app is in front, Display rests: no pictures, no checking, no sound. It catches up when you come back, on the same page and with what you typed.
+  To set up a new Raspberry Pi with the command, open Display on its own. Opened any other way, it is as it was.
 - **Colour.** The control panel now has Display's own blue, with cards that stand out from the page, in light and
   dark. If you prefer it neutral, choose **Plain** in OpenMasjidOS under Settings → Appearance and every app
   follows. On its own, or not matching OpenMasjidOS, the choice is here under Settings → Appearance.

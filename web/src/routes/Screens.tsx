@@ -2,7 +2,7 @@
 // Copyright (C) 2026 OpenMasjid-Solutions
 import { Fragment, useState, useEffect } from 'react';
 import { api } from '../api';
-import { directAddress, shareAddress } from '../embed';
+import { directAddress, shareAddress, whileVisible } from '../embed';
 import type { AppState, Tv, TvKind, ContentRef, TvStatus, PiDeviceInfo, PiDeviceNet } from '../types';
 // The same helper the server tests, rather than a second copy of the rule living in the panel.
 import { installCommand } from '../../../server/src/pi/lanHost';
@@ -123,9 +123,14 @@ export function Screens({ state, refetch, jump }: Props) {
   const picture = (tv: Tv) => {
     const status = statusById.get(tv.id);
     const h = healthOf(tv, status);
+    const content = status?.effective ?? tv.defaultContent;
     return (
-      <LivePicture content={status?.effective ?? tv.defaultContent} state={state} tick={tick}>
-        {h.is === 'look' && <div className="c-live__alert"><IconAlert size={20} /><span><b>{h.word}</b>{h.short}</span></div>}
+      <LivePicture content={content} state={state} tick={tick}>
+        {h.is === 'look' && (
+          <div className="c-live__alert">
+            <IconAlert size={14} /><span><b>{h.word}</b> · {h.short ?? `preview of assigned ${content.kind === 'timetable' ? 'timetable' : 'video'}`}</span>
+          </div>
+        )}
       </LivePicture>
     );
   };
@@ -316,16 +321,16 @@ function healthOf(tv: Tv, status?: TvStatus): { is: Health; word: string; short?
   // than a dark screen, so it comes first.
   if (status?.contentStale) {
     if (status.staleReason === 'clock') {
-      return { is: 'look', word: 'Clock is wrong', short: 'Every prayer time on it is wrong.', why: 'This machine’s clock is clearly wrong, so every prayer time on this screen is wrong. Set the clock (or fix its time sync) and the screen corrects itself. It is marked on the screen too.' };
+      return { is: 'look', word: 'Clock is wrong', short: 'all times on it are wrong', why: 'This machine’s clock is clearly wrong, so every prayer time on this screen is wrong. Set the clock (or fix its time sync) and the screen corrects itself. It is marked on the screen too.' };
     }
     // Only a FROZEN screen has an age worth saying. Under a wrong clock the renderer is fine and it would read "0 min ago".
     const since = status.frameAgeMs && status.frameAgeMs >= 60000 ? ` about ${Math.round(status.frameAgeMs / 60000)} min ago` : '';
-    return { is: 'look', word: 'Times out of date', short: 'The prayer times on it are not current.', why: `This screen’s timetable stopped updating${since}, so the prayer times on it are NOT current. It is marked on the screen itself too. Check the app log.` };
+    return { is: 'look', word: 'Times out of date', short: 'it stopped updating', why: `This screen’s timetable stopped updating${since}, so the prayer times on it are NOT current. It is marked on the screen itself too. Check the app log.` };
   }
   if ((status?.effective ?? tv.defaultContent).kind === 'off') return { is: 'off', word: 'Off' };
   if (status?.streamReady) return { is: 'working', word: 'Working' };
   return {
-    is: 'look', word: 'Offline', short: 'It may be off or disconnected. This is what it is set to show.',
+    is: 'look', word: 'Offline',
     why: kindOf(tv) === 'rtsp'
       ? 'This screen isn’t playing its link. The TV or its player may be off or disconnected.'
       : `This screen’s ${tv.kind === 'web' ? 'browser' : 'Raspberry Pi'} hasn’t checked in. The screen may be off${tv.kind === 'web' ? ', or the page was closed' : ' or disconnected'}.`,
@@ -584,12 +589,11 @@ function PiDeviceFacts({ tvs, onLoaded }: { tvs: Tv[]; onLoaded: (m: Map<string,
           if (live) onLoaded(new Map(r.devices.map((d) => [d.id, d])));
         })
         .catch(() => {});
-    void load();
     // Same cadence the device checks in at, so online here means what it says.
-    const t = setInterval(() => void load(), 10_000);
+    const stop = whileVisible(load, 10_000);
     return () => {
       live = false;
-      clearInterval(t);
+      stop();
     };
   }, [anyPi]);
   return null;
@@ -637,11 +641,9 @@ function PiSetup({ refetch, onAdopted }: { refetch: () => Promise<void>; onAdopt
   // put a fresh empty one back. It read as the cursor jumping out of the box while you typed.
   const load = () => api.piDevices().then((r) => setDevices(r.devices)).catch(() => {});
   useEffect(() => {
-    void load();
     // A Pi that is plugged in while this page is open should appear without a refresh — that
     // is exactly when someone is watching for it.
-    const t = setInterval(() => void load(), 5000);
-    return () => clearInterval(t);
+    return whileVisible(load, 5000);
   }, []);
 
   const pending = devices.filter((d) => !d.adopted);

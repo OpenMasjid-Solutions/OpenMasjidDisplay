@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 OpenMasjid-Solutions
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, setUnauthHandler } from './api';
 import { wsUrl } from './base';
+import { useVisible } from './embed';
 import type { AppState, TvStatus, Capabilities } from './types';
 import { ALL_CAPABILITIES } from './types';
 
@@ -86,9 +87,17 @@ export function useAppState(): UseApp {
     void checkSession();
   }, [checkSession]);
 
-  // Live updates over WebSocket (only while signed in).
+  // Live updates over WebSocket, only while signed in and somebody can see the panel. Seen again, it catches up once.
+  const visible = useVisible();
+  const missed = useRef(false);
   useEffect(() => {
     if (!authed) return;
+    if (!visible) {
+      missed.current = true;
+      return;
+    }
+    if (missed.current) void refetch();
+    missed.current = false;
     let closed = false;
     let ws: WebSocket | null = null;
     let retry: ReturnType<typeof setTimeout> | undefined;
@@ -127,7 +136,7 @@ export function useAppState(): UseApp {
         /* ignore */
       }
     };
-  }, [authed, refetch]);
+  }, [authed, visible, refetch]);
 
   const onAuthed = useCallback(() => {
     setLoading(true);

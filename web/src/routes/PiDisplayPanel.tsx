@@ -19,6 +19,7 @@
  * lid and a dropped tunnel all safe: none of them has to send anything for the frames to stop.
  */
 import { useEffect, useRef, useState } from 'react';
+import { whileVisible } from '../embed';
 import { api } from '../api';
 import { withBase } from '../base';
 import type { PiDeviceInfo } from '../types';
@@ -89,13 +90,12 @@ function PreviewWindow({
         .catch((e: unknown) => {
           if (alive) setError(e instanceof Error ? e.message : 'Lost contact with the display server.');
         });
-    void beat();
-    const t = setInterval(beat, BEAT_MS);
+    const stop = whileVisible(beat, BEAT_MS);
     // Torn down with the window, which is the whole safety story: the deadline it was pushing simply
     // stops being pushed, and the screen stops sending frames within fifteen seconds.
     return () => {
       alive = false;
-      clearInterval(t);
+      stop();
     };
   }, [device.id]);
 

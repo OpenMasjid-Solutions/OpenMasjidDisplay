@@ -14,6 +14,7 @@
  * either do nothing or change a copy nothing reads.
  */
 import { useEffect, useState } from 'react';
+import { whileVisible } from '../embed';
 import { Spinner, IconCheck } from '../ui';
 import { withBase } from '../base';
 
@@ -69,13 +70,12 @@ export function ManagedScreen() {
         if (live) setFailed(true);
       }
     };
-    void load();
     // The page is read by somebody standing in front of the screen while something is wrong, so it
     // keeps itself current rather than needing a refresh.
-    const t = setInterval(() => void load(), 5000);
+    const stop = whileVisible(load, 5000);
     return () => {
       live = false;
-      clearInterval(t);
+      stop();
     };
   }, []);
 

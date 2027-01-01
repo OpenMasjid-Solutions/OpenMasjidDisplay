@@ -42,6 +42,11 @@ test('a message counts only from that window and origin, in this protocol, and n
   assert.equal(read(go, { source: {} }), null);
   assert.equal(readMessage({ origin: '', source: parent, data: go }, '', parent), null, 'nobody is trusted');
   for (const bad of [null, 'navigate', { ...go, ns: 'x' }, { ...go, v: 2 }, { ...go, v: '1' }, { ...go, type: 'open-os' }]) assert.equal(read(bad), null);
+  const hide = { ns: 'omos-embed', v: 1, type: 'visibility', visible: false };
+  assert.deepEqual(read(hide), { type: 'visibility', visible: false });
+  assert.equal(read(hide, { origin: 'https://evil.test' }), null);
+  assert.equal(read(hide, { source: {} }), null);
+  for (const visible of ['false', 0, null, undefined]) assert.equal(read({ ...hide, visible }), null);
   for (const path of ['https://evil.test', '//evil.test', '/\\evil.test', '/\t/evil.test', '\\\\evil.test', 'javascript:alert(1)', ' /x', '', 5, null, `/${'a'.repeat(3000)}`]) {
     assert.equal(ownPath(path), '', String(path));
     assert.equal(read({ ...go, path }), null);
@@ -64,17 +69,19 @@ test('the dashboard’s way of writing an address opens the same place as ours',
 
 const state = {
   tvs: [{ id: 'tv_1', name: 'Hall', kind: 'rtsp', defaultContent: { kind: 'timetable', id: 'tt_1' }, createdAt: '' }],
-  timetables: [{ id: 'tt_1', name: 'Main', masjidName: 'M', location: '', orientation: 'landscape', latitude: 1, longitude: 1, timezone: 'UTC', method: 'MWL', asrMadhab: 'Hanafi', jumuah: [], sound: {}, themeId: 'emerald',
+  timetables: [{ id: 'tt_1', name: 'Main', masjidName: 'M', location: '', orientation: 'landscape', latitude: 1, longitude: 1, timezone: 'UTC', method: 'MWL', asrMadhab: 'Hanafi', jumuah: [], sound: { adhan: true }, themeId: 'emerald',
     iqamah: Object.fromEntries(['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'].map((k) => [k, { mode: 'offset', offset: 5 }])) }],
   sources: [], schedules: [], statuses: [], omosBase: 'http://192.168.1.10', rtsp: { port: 8554 }, themes: [], hadithDefaults: [],
   settings: { webScreensBeta: false, defaultQuality: '720p', scheduleTimezone: 'UTC', volunteerEnabled: false, volunteerRemote: false, whatsapp: { iqamahChange: { enabled: false, groupId: '', groupName: '', daysBefore: 1 } } },
   volunteer: { pinSet: false, port: 8081 },
 };
 const real = { fetch: globalThis.fetch, socket: globalThis.WebSocket, window: globalThis.window, location: Object.getOwnPropertyDescriptor(globalThis, 'location')! };
-globalThis.WebSocket = class { close() {} } as unknown as typeof WebSocket;
-globalThis.fetch = (async (url: string) => new Response(JSON.stringify(
+let sockets = 0;
+globalThis.WebSocket = class { constructor() { sockets++; } close() { sockets--; } } as unknown as typeof WebSocket;
+const asked: string[] = [];
+globalThis.fetch = (async (url: string) => (asked.push(String(url)), new Response(JSON.stringify(
   String(url).endsWith('/api/session') ? { authed: true, hasPassword: true, sso: { enabled: true, dashboard: 'http://192.168.1.10' }, capabilities: ALL_CAPABILITIES }
-    : String(url).endsWith('/api/state') ? state : { hotspots: [] }))) as typeof fetch;
+    : String(url).endsWith('/api/state') ? state : { hotspots: [] })))) as typeof fetch;
 
 type Said = { ns: string; v: number; type: string; path?: string; dirty?: boolean };
 let said: { m: Said; to: string }[] = [];
@@ -240,6 +247,90 @@ test('an address for a television or a Pi is never the frame’s own', async () 
   for (const [directOrigin, told] of [['https://192.168.1.10:8443', true], ['https://evil.test:8443', false], ['https://192.168.1.10:8443/x', false], ['javascript:alert(1)', false], [5, false]] as const) {
     keepClaim({ embed: 1, parentOrigin: OS, directOrigin });
     assert.equal(directAddress(), told ? directOrigin : '', String(directOrigin));
+  }
+});
+
+test('out of sight it asks for nothing and draws nothing, and comes back where it was', async (t) => {
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  await open('/?page=screens');
+  const wait = (ms: number) => act(async () => t.mock.timers.tick(ms));
+  const picture = () => document.querySelector('.c-live img')?.getAttribute('src');
+  const first = picture();
+  await wait(20_000);
+  const second = picture();
+  assert.notEqual(second, first, 'it is live while it is shown');
+  assert.equal(sockets, 1);
+
+  await tell({ type: 'visibility', visible: false }, 'https://evil.test');
+  assert.equal(sockets, 1, 'nobody else may pause it');
+  await press('Add screen');
+  await type(document.querySelector<HTMLInputElement>('[role=dialog] input')!, 'Lobby');
+  await tell({ type: 'visibility', visible: false });
+  assert.equal(sockets, 0);
+  asked.length = 0;
+  await wait(600_000);
+  assert.deepEqual([...asked], []);
+  assert.equal(picture(), second);
+  await tell({ type: 'visibility', visible: true }, 'https://evil.test');
+  assert.equal(sockets, 0, 'nor wake it');
+
+  await tell({ type: 'visibility', visible: true });
+  await m!.settle();
+  assert.equal(sockets, 1);
+  assert.equal(asked.filter((x) => x.endsWith('/api/state')).length, 1, 'it catches up once');
+  const third = picture();
+  assert.notEqual(third, second);
+  assert.equal(document.querySelector<HTMLInputElement>('[role=dialog] input')!.value, 'Lobby');
+  await wait(20_000);
+  assert.notEqual(picture(), third, 'and goes on');
+
+  // The browser's own word counts as well: another tab in front.
+  const real_ = Object.getOwnPropertyDescriptor(document, 'visibilityState');
+  const tab = async (v: string) => {
+    Object.defineProperty(document, 'visibilityState', { value: v, configurable: true });
+    await act(async () => void document.dispatchEvent(new real.window.Event('visibilitychange')));
+  };
+  try {
+    await tab('hidden');
+    assert.equal(sockets, 0);
+    await tell({ type: 'visibility', visible: true });
+    assert.equal(sockets, 0, 'both must say so');
+    await tab('visible');
+    assert.equal(sockets, 1);
+  } finally {
+    if (real_) Object.defineProperty(document, 'visibilityState', real_);
+    else delete (document as { visibilityState?: string }).visibilityState;
+  }
+});
+
+test('the editor’s preview and a sound being tried stop out of sight, and go on after', async () => {
+  const drawn = () => asked.filter((x) => x.endsWith('/api/preview')).length;
+  const later = () => act(async () => new Promise<void>((done) => void setTimeout(done, 450)));
+  const did: string[] = [];
+  const realAudio = globalThis.Audio;
+  const url = { make: URL.createObjectURL, drop: URL.revokeObjectURL };
+  URL.createObjectURL = () => 'blob:x';
+  URL.revokeObjectURL = () => {};
+  globalThis.Audio = class { play() { did.push('play'); return Promise.resolve(); } pause() { did.push('pause'); } } as unknown as typeof Audio;
+  try {
+    await open('/?edit=tt_1');
+    await later();
+    await tell({ type: 'visibility', visible: false });
+    asked.length = 0;
+    await later();
+    assert.equal(drawn(), 0);
+    await tell({ type: 'visibility', visible: true });
+    await later();
+    assert.equal(drawn(), 1);
+    await press('During prayer');
+    await press('Play the Adhan sound');
+    await tell({ type: 'visibility', visible: false });
+    await tell({ type: 'visibility', visible: true });
+    assert.deepEqual(did, ['play', 'pause', 'play']);
+  } finally {
+    globalThis.Audio = realAudio;
+    URL.createObjectURL = url.make;
+    URL.revokeObjectURL = url.drop;
   }
 });
 

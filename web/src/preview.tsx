@@ -3,16 +3,14 @@
 /** The large live picture on a card: a timetable as it is drawn now, or a camera's latest still. */
 import { useEffect, useState, type ReactNode } from 'react';
 import { withBase } from './base';
+import { whileVisible } from './embed';
 import type { AppState, ContentRef } from './types';
 import { IconCamera, IconCast, IconClock, IconPower } from './ui';
 
-/** Counts up every 20 seconds while somebody can see the page, to ask for new pictures. */
+/** Counts up every 20 seconds while somebody can see the page, and when they can again, to ask for new pictures. */
 export function useRefresh(): number {
   const [tick, setTick] = useState(0);
-  useEffect(() => {
-    const t = setInterval(() => { if (!document.hidden) setTick((n) => n + 1); }, 20_000);
-    return () => clearInterval(t);
-  }, []);
+  useEffect(() => whileVisible(() => setTick((n) => n + 1), 20_000, false), []);
   return tick;
 }
 
