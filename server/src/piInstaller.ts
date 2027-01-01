@@ -68,6 +68,17 @@ export function originFor(req: IncomingMessage, pathname: string, route = '/pi.s
   return `${scheme}://${host}${prefix}`;
 }
 
+/** Another port of the host this request reached us on, spelled as a bare origin, or null. */
+export function sameHostOrigin(value: unknown, reached: string | null): string | null {
+  if (typeof value !== 'string' || !reached) return null;
+  try {
+    const url = new URL(value);
+    return /^https?:$/.test(url.protocol) && url.origin === value && url.hostname === new URL(reached).hostname ? value : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Put the address, the renderer version and the agent version into the script.
  *

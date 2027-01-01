@@ -642,9 +642,10 @@ Framed, the top bar is left out and the dashboard owns the history. Every messag
 
 | | |
 |---|---|
-| `ready` `{ path }` → | once our server has said who the dashboard is, on the sign-in page too |
+| `ready` `{ path }` → | as soon as the page is drawn, on the sign-in page too. Our server writes the dashboard's address into the page (`window.__OMD_OS__`), so nothing is fetched first |
 | `route` `{ path }` → | the panel moved by itself. Always one of §11's addresses, such as `/?screen=<id>` |
 | `open-os` `{ path }` → | a link to the dashboard was pressed |
+| `unsaved` `{ dirty }` → | something typed is not saved (`true`), or it has been saved, undone, closed or left (`false`). Said only when it changes |
 | `search` → | `/` or Ctrl+K, outside a text box |
 | → `navigate` `{ path }` | goes there without a reload, and sends no `route` back. `/screens?screen=<id>&action=change`, `/timetables/<id>`, `/media/<id>` and `/settings/<section>` work here as well |
 | → `appearance` `{ theme, accent, style, lang }` | takes the look at once |
@@ -653,7 +654,13 @@ Framed, the top bar is left out and the dashboard owns the history. Every messag
   segment for the tunnel's path, so a frame opened at `/timetables/<id>` is refused as framed and never says `ready`.
 - **`navigate` is never loaded as an address.** It has to be a path of our own, and only picks a page.
 - Leaving a page with something not saved asks first, in the page: a browser does not ask when a frame is moved. The
-  dashboard taking the frame away cannot be caught from in here.
+  dashboard taking the frame away cannot be caught from in here, so it has to ask, using `unsaved`. When the admin has
+  already answered here, `unsaved` goes to `false` before the `open-os`, so they are not asked twice.
+- **A new form with a Save button must call `useUnsaved` or `useUnsavedForm`** (`web/src/ui.tsx`).
+- **The frame's port lets only the signed-in admin in, so no link for anybody else may use it.** `directAddress()` and
+  `shareAddress()` (`web/src/embed.ts`) give the right one: `"directOrigin": "https://<same host>:<direct port>"` in
+  the `#omos=` JSON. OpenMasjidOS does not send it yet. Until it does, links for a web screen and the website widget use
+  `http://<host>:7860`, and the Raspberry Pi installer and adopting by address are not offered in the frame.
 - `frame-ancestors 'self'` on our own responses stays. The dashboard's proxy sets its own on its port.
 
 ## What Display does NOT need — but exists

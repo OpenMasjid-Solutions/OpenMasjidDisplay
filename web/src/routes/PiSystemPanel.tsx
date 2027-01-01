@@ -19,7 +19,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import type { PiDeviceInfo } from '../types';
-import { Spinner, useToast } from '../ui';
+import { Spinner, useToast, useUnsaved } from '../ui';
 
 /**
  * The zones a masjid is actually in, offered by name.
@@ -68,6 +68,7 @@ export function PiSystemSection({ device }: { device: PiDeviceInfo }) {
   const reb = device.rebootSchedule;
   const [rebOn, setRebOn] = useState(reb ? reb.enabled : true);
   const [rebAt, setRebAt] = useState(reb?.at || DEFAULT_REBOOT_AT);
+  useUnsaved(tz !== (device.timezone || '') || rebOn !== (reb ? reb.enabled : true) || rebAt !== (reb?.at || DEFAULT_REBOOT_AT));
 
   // Follow the device: the timezone is something IT is authoritative about, and it can be changed
   // from a terminal too. Keyed on the incoming value, so typing here is not overwritten by a poll

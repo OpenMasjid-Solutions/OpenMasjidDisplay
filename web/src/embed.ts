@@ -15,12 +15,16 @@ import { plainAddress } from './jump';
 import { opensSearch } from './search';
 
 const KEY = 'omd-embed';
+const DIRECT = 'omd-direct';
 
 /** The frame's claim, out of the `#omos=` part of the address. Kept for this tab, because the address
  *  loses it and signing out reloads the page. Only a claim: `trustedParent` decides. */
-export function keepClaim(p: { embed?: unknown; parentOrigin?: unknown }): void {
+export function keepClaim(p: { embed?: unknown; parentOrigin?: unknown; directOrigin?: unknown }): void {
   if (p.embed !== 1 || typeof p.parentOrigin !== 'string') return;
-  try { sessionStorage.setItem(KEY, p.parentOrigin); } catch { /* storage refused: this load is not framed */ }
+  try {
+    sessionStorage.setItem(KEY, p.parentOrigin);
+    sessionStorage.setItem(DIRECT, typeof p.directOrigin === 'string' ? p.directOrigin : '');
+  } catch { /* storage refused: this load is not framed */ }
 }
 
 /** The dashboard's origin when `claimed` is exactly that, or ''. `omosBase` is what our own server says. */
@@ -68,15 +72,40 @@ export function readMessage(e: { origin: string; source: unknown; data: unknown 
 
 /* ── What the rest of the panel uses. Not framed, `visit` is an ordinary link and the others do nothing. ── */
 
-let frame: { report: (address: string) => void; visit: (address: string) => void } | null = null;
+let frame: { report: (address: string) => void; visit: (address: string) => void; leaving: (go: () => void) => void; tellUnsaved: () => void } | null = null;
 const unsaved = new Set<object>();
+let inFrame = false;
+
+/** This panel's address outside the dashboard, for a television, a Pi or a website: the frame's own port lets only
+ *  the signed-in admin in. '' when framed and the dashboard has not said it (`directOrigin`). */
+export function directAddress(): string {
+  if (!inFrame) return window.location.origin + BASE;
+  try {
+    const said = sessionStorage.getItem(DIRECT) ?? '';
+    const url = new URL(said);
+    return /^https?:$/.test(url.protocol) && url.origin === said && url.hostname === window.location.hostname ? said : '';
+  } catch {
+    return '';
+  }
+}
+
+/** The same, for a link somebody opens. Unsaid, it is the port docker-compose.yml publishes.
+ *  shortcut: wrong where OpenMasjidOS moved that port, until it sends `directOrigin`. */
+export const shareAddress = (): string => directAddress() || `http://${window.location.hostname}:7860`;
 
 /** Something typed and not saved, until the returned function is called. */
 export function holdUnsaved(): () => void {
   const it = {};
   unsaved.add(it);
-  return () => void unsaved.delete(it);
+  frame?.tellUnsaved();
+  return () => {
+    unsaved.delete(it);
+    frame?.tellUnsaved();
+  };
 }
+
+/** Straight away, or in the dashboard's page after asking when something typed would be lost. */
+export const leaving = (go: () => void): void => (frame ? frame.leaving(go) : go());
 
 /** The panel moved to this address by itself. */
 export const report = (address: string): void => frame?.report(address);
@@ -96,8 +125,10 @@ export interface Frame {
   asking: { leave: () => void; stay: () => void } | null;
 }
 
-/** Joins the dashboard's page when there is one. `ready` once our server has said who the dashboard is. */
-export function useFrame(omosBase: string, onAppearance: (a: Appearance) => void): Frame {
+/** Joins the dashboard's page when there is one. Our server writes who the dashboard is into the page, so `ready`
+ *  waits for nothing; `sessionBase` is the same answer, later, for a page without it. */
+export function useFrame(sessionBase: string, onAppearance: (a: Appearance) => void): Frame {
+  const omosBase = (window as { __OMD_OS__?: string }).__OMD_OS__ || sessionBase;
   const [visits, setVisits] = useState(0);
   const [pending, setPending] = useState<(() => void) | null>(null);
   const look = useRef(onAppearance);
@@ -105,9 +136,10 @@ export function useFrame(omosBase: string, onAppearance: (a: Appearance) => void
   let claimed: string | null = null;
   try { claimed = window.self !== window.top ? sessionStorage.getItem(KEY) : null; } catch { /* storage refused */ }
   const osOrigin = trustedParent(claimed, omosBase, window.location);
+  inFrame = !!osOrigin; // here, not in the effect: the page below is drawn first
 
   /** Straight away, or after asking when something typed would be lost. */
-  const leaving = useCallback((go: () => void) => {
+  const ask = useCallback((go: () => void) => {
     if (unsaved.size) setPending(() => go);
     else go();
   }, []);
@@ -120,6 +152,12 @@ export function useFrame(omosBase: string, onAppearance: (a: Appearance) => void
     // The dashboard keeps the history. A second one in here would make Back stop twice.
     const show = (path: string) => history.replaceState(null, '', path);
     let said = plainAddress(here());
+    let dirty = false;
+    const tellUnsaved = () => {
+      if (dirty === unsaved.size > 0) return;
+      dirty = !dirty;
+      parent.postMessage({ ns: 'omos-embed', v: 1, type: 'unsaved', dirty }, osOrigin);
+    };
 
     const goTo = (path: string) => {
       show(path);
@@ -132,7 +170,9 @@ export function useFrame(omosBase: string, onAppearance: (a: Appearance) => void
         show(address);
         post('route', address);
       },
-      visit: (address) => leaving(() => {
+      leaving: ask,
+      tellUnsaved,
+      visit: (address) => ask(() => {
         said = plainAddress(address);
         goTo(address);
         post('route', said);
@@ -142,7 +182,7 @@ export function useFrame(omosBase: string, onAppearance: (a: Appearance) => void
       const m = readMessage(e, osOrigin, parent);
       if (m?.type === 'appearance') look.current(m);
       if (m?.type === 'navigate' && m.path !== here()) {
-        leaving(() => {
+        ask(() => {
           said = plainAddress(m.path);
           goTo(m.path);
         });
@@ -153,7 +193,7 @@ export function useFrame(omosBase: string, onAppearance: (a: Appearance) => void
       if (!a || e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || (a.target && a.target !== '_self')) return;
       if (a.origin !== osOrigin && a.origin !== new URL(omosBase).origin) return;
       e.preventDefault();
-      leaving(() => post('open-os', a.pathname + a.search + a.hash));
+      ask(() => post('open-os', a.pathname + a.search + a.hash));
     };
     const onKey = (e: KeyboardEvent) => {
       const typing = e.target instanceof Element && !!e.target.closest('textarea, select, [contenteditable], input:not([type=checkbox], [type=radio])');
@@ -164,20 +204,35 @@ export function useFrame(omosBase: string, onAppearance: (a: Appearance) => void
     window.addEventListener('message', onMessage);
     document.addEventListener('click', onClick);
     window.addEventListener('keydown', onKey);
+    // This page going away takes what was typed with it.
+    const onHide = () => {
+      if (dirty) parent.postMessage({ ns: 'omos-embed', v: 1, type: 'unsaved', dirty: false }, osOrigin);
+    };
+    window.addEventListener('pagehide', onHide);
     post('ready', here());
+    tellUnsaved();
     return () => {
+      onHide();
+      window.removeEventListener('pagehide', onHide);
       frame = null;
       window.removeEventListener('message', onMessage);
       document.removeEventListener('click', onClick);
       window.removeEventListener('keydown', onKey);
     };
-  }, [osOrigin, omosBase, leaving]);
+  }, [osOrigin, omosBase, ask]);
 
   return {
     framed: !!osOrigin,
     visits,
     asking: pending && {
-      leave: () => { setPending(null); pending(); },
+      leave: () => {
+        // Said first, or the dashboard would ask the same question again. What was typed goes, as the question said.
+        unsaved.clear();
+        frame?.tellUnsaved();
+        setVisits((n) => n + 1);
+        setPending(null);
+        pending();
+      },
       // The dashboard may already say the other address: tell it where we still are.
       stay: () => {
         setPending(null);

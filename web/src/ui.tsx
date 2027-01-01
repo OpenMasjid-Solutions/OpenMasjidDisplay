@@ -22,7 +22,12 @@ import { holdUnsaved } from './embed';
  *  to a hidden <textarea> + execCommand('copy'). Rejects if both paths fail, so the
  *  caller can show an error. */
 export function copyText(text: string): Promise<void> {
-  if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
+  // Inside the dashboard's page the browser may refuse the first way and still allow the second.
+  if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text).catch(() => copyOldWay(text));
+  return copyOldWay(text);
+}
+
+function copyOldWay(text: string): Promise<void> {
   return new Promise((resolve, reject) => {
     try {
       const ta = document.createElement('textarea');
@@ -310,6 +315,13 @@ export function useUnsaved(dirty: boolean): void {
       release();
     };
   }, [dirty]);
+}
+
+/** The same, for a form that starts as what is saved and is gone once it is. */
+export function useUnsavedForm(...fields: unknown[]): void {
+  const now = JSON.stringify(fields);
+  const [first] = useState(now);
+  useUnsaved(now !== first);
 }
 
 /* ── Modal ───────────────────────────────────────────────────────────────── */

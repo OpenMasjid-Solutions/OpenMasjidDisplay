@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { api } from '../api';
 import type { AppState, ScheduleRule, ContentRef } from '../types';
 import { contentOptions, ContentPicker, contentLabel, DAYS } from '../content';
-import { Modal, Field, Toggle, IconPlus, IconEdit, IconTrash, IconCalendar, useToast } from '../ui';
+import { Modal, Field, Toggle, IconPlus, IconEdit, IconTrash, IconCalendar, useToast, useUnsavedForm } from '../ui';
 import { DataTable, DetailPanel, KeyValue, Page, useOpenRow } from '../console';
 
 interface Props {
@@ -142,6 +142,7 @@ function ScheduleModal({ state, rule, onClose, onSaved }: { state: AppState; rul
   const [start, setStart] = useState(rule?.start ?? '13:00');
   const [end, setEnd] = useState(rule?.end ?? '14:00');
   const [priority, setPriority] = useState(rule?.priority ?? 0);
+  useUnsavedForm(name, content, targets, days, start, end, priority);
   const [busy, setBusy] = useState(false);
 
   const allScreens = targets.includes('*');

@@ -5,7 +5,7 @@ import { api } from '../api';
 import type { AppState, Source } from '../types';
 import type { Jump } from '../jump';
 import { contentLabel } from '../content';
-import { Modal, Field, Toggle, Spinner, IconPlus, IconEdit, IconTrash, IconCamera, IconScreen, useToast } from '../ui';
+import { Modal, Field, Toggle, Spinner, IconPlus, IconEdit, IconTrash, IconCamera, IconScreen, useToast, useUnsavedForm } from '../ui';
 import { DataTable, DetailPanel, KeyValue, Page, useOpenRow } from '../console';
 
 interface Props {
@@ -134,6 +134,7 @@ export function Sources({ state, refetch, jump }: Props) {
 function ShowDialog({ source, state, refetch, onClose }: { source: Source; state: AppState; refetch: () => Promise<void>; onClose: () => void }) {
   const toast = useToast();
   const [tvId, setTvId] = useState('');
+  useUnsavedForm(tvId);
   const [busy, setBusy] = useState(false);
   const tv = state.tvs.find((t) => t.id === tvId);
   const confirm = async () => {
@@ -193,6 +194,7 @@ function SourceModal({ src, onClose, onSaved }: { src: Source | null; onClose: (
   const [mode, setMode] = useState<Source['mode']>(src?.mode ?? 'direct');
   const [quality, setQuality] = useState<Source['quality']>(src?.quality ?? '720p');
   const [enabled, setEnabled] = useState(src?.enabled ?? true);
+  useUnsavedForm(name, type, url, mode, quality, enabled);
   const [busy, setBusy] = useState(false);
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<{ ok: boolean; transport?: string; message: string } | null>(null);

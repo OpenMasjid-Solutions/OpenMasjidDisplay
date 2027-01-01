@@ -176,6 +176,8 @@
 
 /* Cards: a large live picture each, for what is best told apart by how it looks. */
 .c-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr)); align-items: start; gap: 16px; margin: 0; padding: 4px 0 0; list-style: none; }
+/* Beside an open filter column: the same number across as on a page without one. */
+.c-filters[data-open='true'] ~ .c-page__content .c-cards { grid-template-columns: repeat(auto-fill, minmax(min(100%, 310px), 1fr)); }
 .c-tile {
   display: flex; flex-direction: column; min-inline-size: 0; border: 1px solid var(--line); border-radius: var(--r-card);
   background: var(--card-bg); box-shadow: var(--card-shadow); overflow: clip; cursor: pointer; scroll-margin: 16px;

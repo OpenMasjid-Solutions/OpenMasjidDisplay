@@ -146,6 +146,7 @@ test('the panel asks the internet for nothing', () => {
       if (/^https?:\/\/(www\.)?w3\.org/.test(url)) continue; // an SVG/XML namespace, never fetched
       if (/github\.com\/OpenMasjid-Solutions/.test(url)) continue; // the AGPL §13 source link
       if (/^https:\/\/\$\{(os|here)\.hostname/.test(url)) continue; // embed.ts compares names with it, and never fetches it
+      if (/^http:\/\/\$\{window\.location\.hostname\}:7860$/.test(url)) continue; // embed.ts: this box's own address, for a link
       hits.push(`${file}: ${url}`);
     }
   }

@@ -32,7 +32,7 @@ import { useState } from 'react';
 import { api } from '../api';
 import { useCaps } from '../capabilities';
 import type { PiDeviceInfo } from '../types';
-import { ConfirmModal, Field, Spinner, SignalBars, IconWifi, IconRefresh, IconNoLink, IconTrash, IconCheck, useToast } from '../ui';
+import { ConfirmModal, Field, Spinner, SignalBars, IconWifi, IconRefresh, IconNoLink, IconTrash, IconCheck, useToast, useUnsaved } from '../ui';
 
 type WifiAction = 'wifi-on' | 'wifi-off' | 'wifi-join' | 'wifi-forget' | 'wifi-rescan';
 
@@ -89,6 +89,7 @@ export function WifiSection({ device, badge }: { device: WifiDevice; badge: Reac
   const standalone = useCaps().host === 'pi';
   const [chosen, setChosen] = useState('');
   const [psk, setPsk] = useState('');
+  useUnsaved(psk !== '');
   const [busy, setBusy] = useState<'' | WifiAction>('');
   /** Folded away until somebody is actually changing network — see the note at the top. */
   const [listOpen, setListOpen] = useState(false);

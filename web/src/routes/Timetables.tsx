@@ -2,7 +2,6 @@
 // Copyright (C) 2026 OpenMasjid-Solutions
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { api } from '../api';
-import { BASE } from '../base';
 import type { AppState, Timetable, IqamahRule, IqamahConfig, IqamahYear, IqamahScheduleEntry, Hotspot, Announcements, Ticker, TickerMessage, SalahHadith, SalahBlackout, HadithItem, ProhibitedNotice, IqamahCountdown, IqamahChangeNotice, AdhanOffsets, AdhanPopup, TimetableWidget, MasjidProfile } from '../types';
 import { Modal, OmosLink, useUnsaved, Field, Toggle, Spinner, IconPlus, IconEdit, IconTrash, IconCopy, IconClock, IconExpand, IconCalendar, IconCheck, IconDownload, copyText, useToast } from '../ui';
 import { browserZone, zoneProblem } from '../timezones';
@@ -12,7 +11,7 @@ import { useCaps } from '../capabilities';
 import { QrSlides } from './QrSlides';
 import { forgetParam, type Jump } from '../jump';
 import { Cards, Page } from '../console';
-import { visit } from '../embed';
+import { shareAddress, visit } from '../embed';
 import { LivePicture, useRefresh } from '../preview';
 
 interface Props {
@@ -1486,7 +1485,7 @@ function WidgetEmbed({ id, omosBase }: { id: string; omosBase: string }) {
   if (!info) return <p className="hint"><Spinner /> Preparing embed code…</p>;
   // Build the LAN link from the page's OWN origin so it uses the exact scheme + port
   // the admin is using right now (e.g. the HTTPS proxy port) — never a guessed http://.
-  const localUrl = `${window.location.origin}${BASE}/w/${id}`;
+  const localUrl = `${shareAddress()}/w/${id}`;
   const url = info.publicUrl || localUrl;
   const snippet = `<iframe src="${url}" title="Prayer times" loading="lazy" style="border:0;width:100%;max-width:420px;height:480px"></iframe>`;
   const copy = async (text: string, what: string) => {

@@ -15,7 +15,7 @@ import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import type { IncomingMessage } from 'node:http';
-import { originFor, renderInstaller, installerTemplate } from './piInstaller';
+import { originFor, sameHostOrigin, renderInstaller, installerTemplate } from './piInstaller';
 
 const req = (headers: Record<string, string>, encrypted = false): IncomingMessage =>
   ({ headers, socket: { encrypted } }) as unknown as IncomingMessage;
@@ -1190,6 +1190,16 @@ test('the adopt-by-address route gets the same origin the installer would bake i
     ),
     'https://masjid.example/display',
   );
+});
+
+test('a page inside the dashboard may name another port of this host, and nothing else', () => {
+  const at = 'https://192.168.1.10:8446';
+  assert.equal(sameHostOrigin('https://192.168.1.10:8443', at), 'https://192.168.1.10:8443');
+  assert.equal(sameHostOrigin('http://192.168.1.10:7860', at), 'http://192.168.1.10:7860');
+  for (const bad of ['https://evil.test:8443', 'https://192.168.1.10:8443/', 'https://192.168.1.10:8443/x', 'https://a@192.168.1.10', 'ftp://192.168.1.10', "https://192.168.1.10:1';id", '', null, 5]) {
+    assert.equal(sameHostOrigin(bad, at), null, String(bad));
+  }
+  assert.equal(sameHostOrigin('https://192.168.1.10', null), null);
 });
 
 test('a path that is not the route asking is refused rather than guessed at', () => {

@@ -2,7 +2,7 @@
 // Copyright (C) 2026 OpenMasjid-Solutions
 import { Fragment, useState, useEffect } from 'react';
 import { api } from '../api';
-import { BASE } from '../base';
+import { directAddress, shareAddress } from '../embed';
 import type { AppState, Tv, TvKind, ContentRef, TvStatus, PiDeviceInfo, PiDeviceNet } from '../types';
 // The same helper the server tests, rather than a second copy of the rule living in the panel.
 import { installCommand } from '../../../server/src/pi/lanHost';
@@ -33,6 +33,7 @@ import {
   Spinner,
   copyText,
   useToast,
+  useUnsavedForm,
 } from '../ui';
 
 interface Props {
@@ -269,6 +270,7 @@ function ChangeDialog({ tv, now, state, options, onClose, onConfirm }: {
   onConfirm: (c: ContentRef) => Promise<void>;
 }) {
   const [chosen, setChosen] = useState(now);
+  useUnsavedForm(chosen);
   const [busy, setBusy] = useState(false);
   return (
     <Modal
@@ -418,7 +420,7 @@ function ScreenConnection({ tv, device, showing, state, onCopy }: {
   // working if the line drops. A screen elsewhere (or a display hosted in the cloud) needs the
   // public one. Showing only whichever exists made the local address vanish the moment remote
   // access was turned on, which is exactly backwards for the screens that are on this network.
-  const localUrl = `${location.origin}${BASE}/s/${tv.webToken ?? ''}`;
+  const localUrl = `${shareAddress()}/s/${tv.webToken ?? ''}`;
   const url = isWeb ? localUrl : `rtsp://${location.hostname}:${state.rtsp.port}/${tv.id}`;
   const localHost = /^(localhost|127\.|0\.0\.0\.0|::1|\[)/.test(location.hostname);
 
@@ -593,6 +595,10 @@ function PiDeviceFacts({ tvs, onLoaded }: { tvs: Tv[]; onLoaded: (m: Map<string,
   return null;
 }
 
+function NoDirectAddress({ what }: { what: string }) {
+  return <>To use {what}, open Display on its own instead of inside the OpenMasjidOS page. A Raspberry Pi cannot use the address of this page.</>;
+}
+
 function PiSetup({ refetch, onAdopted }: { refetch: () => Promise<void>; onAdopted: () => void }) {
   const toast = useToast();
   const [devices, setDevices] = useState<PiDeviceInfo[]>([]);
@@ -608,6 +614,7 @@ function PiSetup({ refetch, onAdopted }: { refetch: () => Promise<void>; onAdopt
   const [linkName, setLinkName] = useState('');
   const [linkBusy, setLinkBusy] = useState(false);
   const [linkOpen, setLinkOpen] = useState(false);
+  useUnsavedForm(code, name, address, piPassword, linkName);
 
   // Built from the address this panel is open on, which is the address that just worked from a
   // browser on this network — so it is the one most likely to work from the Pi too. It is also
@@ -619,7 +626,10 @@ function PiSetup({ refetch, onAdopted }: { refetch: () => Promise<void>; onAdopt
   // will issue for 192.168.x.x — so `curl` refuses it and the command needs -k for that first
   // fetch. That is called out below rather than slipped in, because pasting an unverified script
   // into `sudo sh` is not something anybody should do without being told.
-  const { command: installCmd, insecureFirstHop } = installCommand(window.location.origin + BASE);
+  // In the dashboard's page this page's own address is no use to a Pi, and a wrong one gives a screen that never
+  // connects, so without the right one nothing is offered.
+  const server = directAddress();
+  const { command: installCmd, insecureFirstHop } = installCommand(server);
 
   // A failed poll must NOT clear the list. It used to, and the consequence was maddening rather
   // than subtle: the code and name inputs below were rendered only while a device was pending, so
@@ -657,7 +667,8 @@ function PiSetup({ refetch, onAdopted }: { refetch: () => Promise<void>; onAdopt
   const link = async () => {
     setLinkBusy(true);
     try {
-      await api.piLink(address.trim(), piPassword, linkName.trim());
+      // Only when it is not this page's own: that one the server works out itself, tunnel path and all.
+      await api.piLink(address.trim(), piPassword, linkName.trim(), new URL(server).origin === location.origin ? undefined : server);
       setAddress('');
       setPiPassword('');
       setLinkName('');
@@ -691,9 +702,9 @@ function PiSetup({ refetch, onAdopted }: { refetch: () => Promise<void>; onAdopt
         building.
       </p>
       <p className="hint" style={{ marginBlockEnd: '0.5rem' }}>
-        On a Raspberry Pi running Raspberry Pi OS Lite, run this once:
+        {server ? 'On a Raspberry Pi running Raspberry Pi OS Lite, run this once:' : <NoDirectAddress what="the command for a new Raspberry Pi" />}
       </p>
-      <div className="rtsp-box" style={{ marginBlockEnd: '0.5rem' }}>
+      {server && <div className="rtsp-box" style={{ marginBlockEnd: '0.5rem' }}>
         <span className="rtsp-url" title={installCmd} style={{ fontFamily: 'monospace' }}>{installCmd}</span>
         <button
           className="btn btn--ghost btn--sm"
@@ -710,8 +721,8 @@ function PiSetup({ refetch, onAdopted }: { refetch: () => Promise<void>; onAdopt
         >
           {copiedCmd ? <IconCheck size={14} /> : <IconCopy size={14} />} {copiedCmd ? 'Copied' : 'Copy command'}
         </button>
-      </div>
-      {insecureFirstHop && (
+      </div>}
+      {server && insecureFirstHop && (
         <p className="hint" style={{ marginBlockEnd: '0.5rem' }}>
           <b>Why <code>-k</code>?</b> You are on a local address, so this server&rsquo;s certificate is
           its own — no public authority can vouch for a name like this one, and <code>curl</code>
@@ -785,6 +796,7 @@ function PiSetup({ refetch, onAdopted }: { refetch: () => Promise<void>; onAdopt
         </button>
         {linkOpen && (
         <div className="pi-fold__body">
+        {!server && <p className="hint" style={{ margin: '0.6rem 0' }}><NoDirectAddress what="this" /></p>}
         <p className="hint" style={{ margin: '0.6rem 0' }}>
           A Raspberry Pi set up on its own has a panel of its own and a password you chose. Give
           its address and that password and it joins this server — no keyboard, and nothing to read
@@ -817,7 +829,7 @@ function PiSetup({ refetch, onAdopted }: { refetch: () => Promise<void>; onAdopt
         <button
           className="btn btn--primary btn--sm"
           onClick={link}
-          disabled={linkBusy || !address.trim() || !piPassword}
+          disabled={linkBusy || !server || !address.trim() || !piPassword}
           style={{ marginBlockStart: '0.8rem' }}
         >
           {linkBusy ? <><Spinner /> Adopting…</> : 'Adopt this screen'}
@@ -878,6 +890,7 @@ function TvModal({
   const [content, setContent] = useState<ContentRef>(tv?.defaultContent ?? { kind: 'off' });
   const [kind, setKind] = useState<TvKind>(tv?.kind ?? 'rtsp');
   const [rotate, setRotate] = useState<Tv['rotate']>(tv?.rotate ?? 0);
+  useUnsavedForm(name, room, content, kind, rotate);
   const [busy, setBusy] = useState(false);
   const portrait = content.kind === 'timetable' && timetables.find((t) => t.id === content.id)?.orientation === 'portrait';
 

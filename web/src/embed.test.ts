@@ -8,7 +8,7 @@ import test, { after, afterEach, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { act, createElement } from 'react';
 import { App } from './App';
-import { keepClaim, ownPath, readMessage, trustedParent } from './embed';
+import { directAddress, keepClaim, ownPath, readMessage, shareAddress, trustedParent } from './embed';
 import { addressOf, plainAddress, readJump } from './jump';
 import { ALL_CAPABILITIES } from './types';
 import { mount, type Mounted } from '../testing/dom';
@@ -76,7 +76,7 @@ globalThis.fetch = (async (url: string) => new Response(JSON.stringify(
   String(url).endsWith('/api/session') ? { authed: true, hasPassword: true, sso: { enabled: true, dashboard: 'http://192.168.1.10' }, capabilities: ALL_CAPABILITIES }
     : String(url).endsWith('/api/state') ? state : { hotspots: [] }))) as typeof fetch;
 
-type Said = { ns: string; v: number; type: string; path?: string };
+type Said = { ns: string; v: number; type: string; path?: string; dirty?: boolean };
 let said: { m: Said; to: string }[] = [];
 const parent = { postMessage: (m: Said, to: string) => void said.push({ m, to }) };
 /** The window as a page inside a frame at https://192.168.1.10:8446 sees it: jsdom's own is always the top. */
@@ -112,7 +112,11 @@ const press = async (label: string) => {
   assert.ok(b, `nothing called ${label}`);
   await act(async () => void b.dispatchEvent(new real.window.MouseEvent('click', { bubbles: true, cancelable: true })));
 };
-const sent = () => said.map(({ m: { type, path } }) => (path === undefined ? type : `${type} ${path}`));
+const sent = () => said.map(({ m: { type, path, dirty } }) => [type, path, dirty].filter((x) => x !== undefined).join(' '));
+const type = async (input: HTMLInputElement, value: string) => act(async () => {
+  Object.getOwnPropertyDescriptor(real.window.HTMLInputElement.prototype, 'value')!.set!.call(input, value);
+  input.dispatchEvent(new real.window.Event('input', { bubbles: true }));
+});
 const title = () => document.querySelector('h1')?.textContent;
 
 test('inside the dashboard: no second top bar, and every move is told to that one origin', async () => {
@@ -161,10 +165,7 @@ test('the editor opens and closes without a reload, and asks before something ty
   await press('Edit Main');
   assert.ok(document.querySelector('.tt-editor'));
   const name = document.querySelector<HTMLInputElement>('.tt-editor__panel input')!;
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(real.window.HTMLInputElement.prototype, 'value')!.set!.call(name, 'Changed');
-    name.dispatchEvent(new real.window.Event('input', { bubbles: true }));
-  });
+  await type(name, 'Changed');
   await tell({ type: 'navigate', path: '/?page=media' });
   assert.match(document.querySelector('[role=dialog]')?.textContent ?? '', /Leave without saving/);
   await press('Stay here');
@@ -172,7 +173,74 @@ test('the editor opens and closes without a reload, and asks before something ty
   await press('Close');
   await press('Leave');
   assert.match(title() ?? '', /^Timetables/);
-  assert.deepEqual(sent(), ['ready /?page=timetables', 'route /?edit=tt_1', 'route /?edit=tt_1', 'route /?timetable=tt_1']);
+  assert.deepEqual(sent(), ['ready /?page=timetables', 'route /?edit=tt_1', 'unsaved true', 'route /?edit=tt_1', 'unsaved false', 'route /?timetable=tt_1']);
+});
+
+test('the dashboard is told when something typed is not saved, and when that is over', async () => {
+  await open('/?page=screens');
+  await press('Add screen');
+  const name = document.querySelector<HTMLInputElement>('[role=dialog] input')!;
+  await type(name, 'Lobby');
+  await type(name, 'Lobby 2');
+  await type(name, '');
+  await type(name, 'Lobby');
+  await press('Cancel');
+  assert.deepEqual(sent(), ['ready /?page=screens', 'unsaved true', 'unsaved false', 'unsaved true', 'unsaved false']);
+  assert.ok(said.every(({ to }) => to === OS));
+
+  // Answered here, so the dashboard has nothing left to ask when it moves on.
+  said = [];
+  await press('Settings');
+  await press('Notifications');
+  await type(document.querySelector<HTMLInputElement>('.settings-pane input[type=password], .settings-pane input[inputmode=numeric]')!, '1234');
+  await press('OpenMasjidOS → Settings → Alerts');
+  assert.deepEqual(sent().slice(2), ['unsaved true']);
+  await press('Leave');
+  assert.deepEqual(sent().slice(2), ['unsaved true', 'unsaved false', 'open-os /alerts']);
+
+  // The same question before the rail throws it away; the panel is then where it was told to go.
+  await type(document.querySelector<HTMLInputElement>('.settings-pane input[type=password], .settings-pane input[inputmode=numeric]')!, '1234');
+  await press('Media');
+  assert.match(title() ?? '', /^Settings/);
+  await press('Leave');
+  assert.match(title() ?? '', /^Media/);
+  assert.deepEqual(sent().slice(-2), ['unsaved false', 'route /?page=media']);
+});
+
+test('ready is said before anything has been fetched, and once', async () => {
+  (globalThis as { __OMD_OS__?: string }).__OMD_OS__ = 'http://192.168.1.10';
+  (real.window as { __OMD_OS__?: string }).__OMD_OS__ = 'http://192.168.1.10';
+  const answer = globalThis.fetch;
+  let let_go = () => {};
+  const held = new Promise<void>((done) => { let_go = done; });
+  globalThis.fetch = (async (url: string) => { await held; return answer(url); }) as typeof fetch;
+  try {
+    history.replaceState(null, '', '/?page=media');
+    put(frameWindow());
+    keepClaim({ embed: 1, parentOrigin: OS });
+    m = await mount(createElement(App));
+    assert.deepEqual(sent(), ['ready /?page=media']);
+    assert.ok(document.querySelector('.c-rail'), 'the rail does not wait either');
+    assert.equal(document.querySelector('.c-topbar'), null);
+    let_go();
+    for (let i = 0; i < 50 && !title(); i++) await m.settle();
+    assert.match(title() ?? '', /^Media/);
+    assert.deepEqual(sent(), ['ready /?page=media']);
+  } finally {
+    globalThis.fetch = answer;
+    delete (globalThis as { __OMD_OS__?: string }).__OMD_OS__;
+    delete (real.window as { __OMD_OS__?: string }).__OMD_OS__;
+  }
+});
+
+test('an address for a television or a Pi is never the frame’s own', async () => {
+  await open('/?page=screens');
+  assert.equal(directAddress(), '');
+  assert.equal(shareAddress(), 'http://192.168.1.10:7860');
+  for (const [directOrigin, told] of [['https://192.168.1.10:8443', true], ['https://evil.test:8443', false], ['https://192.168.1.10:8443/x', false], ['javascript:alert(1)', false], [5, false]] as const) {
+    keepClaim({ embed: 1, parentOrigin: OS, directOrigin });
+    assert.equal(directAddress(), told ? directOrigin : '', String(directOrigin));
+  }
 });
 
 test('a page nobody vouches for, or no frame at all, is the panel as it always was', async () => {

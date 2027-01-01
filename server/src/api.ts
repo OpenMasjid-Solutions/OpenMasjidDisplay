@@ -28,6 +28,7 @@ import { handleFabricTimetable, TIMETABLE_METHOD_BY_PATH, TIMETABLE_MAX_BODY_BYT
 import { handleFabricTopology, TOPOLOGY_SNAPSHOT_PATH } from './fabricTopology';
 import {
   originFor,
+  sameHostOrigin,
   renderInstaller,
   installerTemplate,
   agentBundlePath,
@@ -322,7 +323,14 @@ function serveIndex(res: ServerResponse, basePrefix: string): void {
   const idx = path.join(config.publicDir, 'index.html');
   if (fs.existsSync(idx)) {
     res.writeHead(200, { ...SECURITY_HEADERS, 'content-type': MIME['.html'], 'cache-control': 'no-cache' });
-    res.end(pageUnderBase(fs.readFileSync(idx, 'utf8'), basePrefix));
+    let html = fs.readFileSync(idx, 'utf8');
+    // Who the dashboard is, so the panel can answer it before asking us anything. The same address
+    // /api/session gives, from our own settings and never the request; not for the tunnel.
+    if (config.omosBaseUrl && !basePrefix) {
+      const os = JSON.stringify(config.omosBaseUrl).replace(/</g, '\\u003c');
+      html = html.replace('</head>', () => `<script>window.__OMD_OS__=${os};</script></head>`);
+    }
+    res.end(pageUnderBase(html, basePrefix));
   } else {
     res.writeHead(200, { ...SECURITY_HEADERS, 'content-type': 'text/plain; charset=utf-8' });
     res.end('OpenMasjid Display is running. The control panel build was not found.');
@@ -2041,7 +2049,9 @@ export function createApi(deps: Deps) {
         // The address to give the Pi, worked out from how this panel is being reached. Refused
         // rather than guessed: a screen told a mangled address joins and then never connects.
         // The path as it ARRIVED, prefix and all: originFor keeps the prefix in the address.
-        const origin = originFor(req, requestPath, '/api/pi/link');
+        // Inside the dashboard's page that is a port only the admin can use, so the page names the right one.
+        const reached = originFor(req, requestPath, '/api/pi/link');
+        const origin = body.server === undefined ? reached : sameHostOrigin(body.server, reached);
         if (!origin) {
           return sendJson(res, 400, {
             error: 'Could not work out this server’s address from your request. Open the panel on an address the screen can reach.',

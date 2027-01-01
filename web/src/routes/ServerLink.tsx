@@ -23,7 +23,7 @@
  */
 import { useEffect, useState } from 'react';
 import { api } from '../api';
-import { Field, Spinner, useToast, IconCheck } from '../ui';
+import { Field, Spinner, useToast, useUnsaved, IconCheck } from '../ui';
 
 export interface LinkState {
   server: string;
@@ -55,6 +55,7 @@ export function ServerLinkSection() {
   const toast = useToast();
   const [st, setSt] = useState<LinkState | null>(null);
   const [address, setAddress] = useState('');
+  useUnsaved(address !== '');
   const [busy, setBusy] = useState(false);
 
   // Polled rather than fetched once: once an address is set, the interesting part — the pairing

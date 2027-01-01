@@ -22,7 +22,7 @@ import { useEffect, useRef, useState } from 'react';
 import { api } from '../api';
 import { withBase } from '../base';
 import type { PiDeviceInfo } from '../types';
-import { Modal, ConfirmModal, Spinner, useToast } from '../ui';
+import { Modal, ConfirmModal, Spinner, useToast, useUnsaved } from '../ui';
 
 /** The modes worth offering by name. Anything else can still be typed. */
 const MODES = ['auto', '1920x1080', '1920x1080@60', '1280x720', '1024x768', '800x600'];
@@ -156,6 +156,7 @@ export function PiDisplaySection({ device, screenName }: { device: PiDeviceInfo;
 
   // ── the forced mode ──
   const [mode, setMode] = useState(device.videoMode || 'auto');
+  useUnsaved(mode !== (device.videoMode || 'auto') || schOn !== !!sch?.enabled || offAt !== (sch?.offAt || '23:00') || onAt !== (sch?.onAt || '04:30'));
   // Follow the device: a mode nobody confirmed reverts itself on the screen, and a field still
   // showing the reverted-away value would have somebody pressing Apply on a setting they believe is
   // already active. Keyed on the incoming value, so typing survives a poll that changed nothing.

@@ -16,15 +16,16 @@ CLAUDE.md § *The changelog has two audiences*.
 - **The control panel has the new OpenMasjidOS look.** The pages are in a slim column at the side (along the
   bottom on a phone) with the masjid's name and the time at the top. Media and Schedule are now lists: press a
   row and its details open beside it. What your televisions show has not changed.
-- **Large live pictures of every screen.** Each screen is a card with a big picture of what it is set to show: its
+- **Large live pictures of every screen**, two or more side by side, the same size as your timetables. Each screen is a card with a big picture of what it is set to show: its
   timetable as it looks now, or the latest picture from its camera or HDMI device. A screen that is off or offline
   says so in large letters on the picture. **Change** and **Details** are on the card.
 - **Large live pictures of every timetable**, with Edit, Duplicate and Delete on each one.
 - **A much bigger preview while you edit a timetable.** It has most of the window and stays in view while the
   settings scroll beside it, landscape or portrait. On a phone or tablet it stays at the top.
 - **Ready to open inside your OpenMasjidOS dashboard (a trial, off unless OpenMasjidOS turns it on).** On the masjid's
-  own network, Display can appear under the dashboard's top bar without a second bar of its own. Opened any other
-  way, it is as it was.
+  own network, Display can appear under the dashboard's top bar without a second bar of its own. It opens at once, tells
+  the dashboard when you have changes that are not saved, and its links for televisions and websites use Display's own
+  address. To set up a new Raspberry Pi with the command, open Display on its own. Opened any other way, it is as it was.
 - **Colour.** The control panel now has Display's own blue, with cards that stand out from the page, in light and
   dark. If you prefer it neutral, choose **Plain** in OpenMasjidOS under Settings → Appearance and every app
   follows. On its own, or not matching OpenMasjidOS, the choice is here under Settings → Appearance.
@@ -41,7 +42,7 @@ CLAUDE.md § *The changelog has two audiences*.
   working, need a look, are off, or are one kind of screen.
 - **Undo, and a warning before you lose something.** The volunteer PIN, WhatsApp and Advanced settings show
   Undo and Save when you have changed something. Leaving the page, or a timetable you are editing, with
-  changes not saved now asks first.
+  changes not saved now asks first. So do the forms for a screen, a camera, a schedule rule and a Raspberry Pi.
 - **The dashboard can say what each screen shows next.** Along with what is on a screen now, OpenMasjidOS is
   told when it next changes within 7 days, and to what: a schedule starting or ending, or somebody's own
   choice running out. You see it once your OpenMasjidOS has the "On screens now" list.

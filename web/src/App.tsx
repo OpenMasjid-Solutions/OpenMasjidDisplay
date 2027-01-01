@@ -4,7 +4,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { useAppState, type UseApp } from './state';
 import { api } from './api';
 import { dashboardUrl } from './base';
-import { report, useFrame, visit } from './embed';
+import { leaving, report, useFrame, visit } from './embed';
 import { adoptLive, useOmosAppearanceSync } from './prefs';
 import { Modal, ToastProvider, MasjidMark, Spinner } from './ui';
 import { WhatsNewModal } from './whatsnew';
@@ -93,8 +93,17 @@ function Panel({ app, framed }: { app: UseApp; framed: boolean }) {
     );
   }
 
+  // In the dashboard's page the rail is there from the first moment, whatever is still loading.
+  const wait = framed && !editId ? (
+    <div className="c-shell c-shell--framed">
+      <Rail tab={jump.tab} setTab={(tab) => setJump({ tab })} />
+      <div className="c-say" />
+      <main className="c-main"><Splash /></main>
+    </div>
+  ) : <Splash />;
+
   if (authed) {
-    if (!state) return <Splash />;
+    if (!state) return wait;
     // Everything behind the sign-in reads the host's capabilities from here. The sign-in and
     // first-run screens do not need them yet; a Pi's first run will, in phase 2.
     const inner = editId ? (
@@ -104,7 +113,7 @@ function Panel({ app, framed }: { app: UseApp; framed: boolean }) {
     );
     return <CapabilitiesProvider value={caps}>{inner}</CapabilitiesProvider>;
   }
-  if (loading) return <Splash />;
+  if (loading) return wait;
   // Not signed in. Standalone first run → create a password — never from outside the masjid or
   // under OpenMasjidOS, where the server refuses one and the dashboard is the way in.
   if (passwordSignIn && !hasPassword && !ssoEnabled) {
@@ -178,7 +187,7 @@ function Shell({
   return (
     <div className={`c-shell${framed ? ' c-shell--framed' : ''}`}>
       {!framed && <TopBar state={state} onGo={find} onWhatsNew={() => setWhatsNew(true)} />}
-      <Rail tab={tab} setTab={(tab) => go({ tab })} />
+      <Rail tab={tab} setTab={(to) => (to === tab ? go({ tab }) : leaving(() => go({ tab: to })))} />
       <div className="c-say">
         {state.saveFailed && (
           <p className="form-error" role="alert">

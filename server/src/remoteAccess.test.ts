@@ -197,6 +197,7 @@ test('the panel opened through the tunnel names its assets under the prefix', as
     // And the bundle is told the prefix for its API calls, sockets and runtime-built asset URLs,
     // in a classic script — which runs before the deferred module bundle.
     assert.match(r.body, /<script>window\.__OMD_BASE__="\/display";<\/script><\/head>/, p);
+    assert.doesNotMatch(r.body, /__OMD_OS__/, p);
   }
   const js = await call('GET', '/display/assets/index-1.js', TUNNEL);
   assert.equal(js.status, 200);
@@ -209,6 +210,8 @@ test('on the masjid’s network the page is served at the root exactly as before
     assert.equal(r.status, 200);
     assert.match(r.body, /src="\/assets\/index-1\.js"/);
     assert.match(r.body, /<script>window\.__OMD_BASE__="";<\/script>/);
+    // Who the dashboard is, so the panel can answer it without waiting. Never from outside.
+    assert.ok(r.body.includes(`<script>window.__OMD_OS__="${process.env.OPENMASJID_BASE_URL}";</script>`));
   }
 });
 
